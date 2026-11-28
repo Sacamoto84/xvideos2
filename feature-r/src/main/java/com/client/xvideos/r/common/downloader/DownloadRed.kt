@@ -3,7 +3,7 @@ package com.client.xvideos.r.common.downloader
 import android.content.Context
 import com.client.xvideos.common.AppPath
 import com.client.xvideos.r.common.export.RED_EXPORT_DIRECTORY
-import com.client.xvideos.r.common.export.RifeExportModel
+import com.client.xvideos.r.common.export.RedExportModel
 import com.client.xvideos.common.di.ApplicationScope
 import com.client.xvideos.common.gallery.GallerySaver
 import com.client.xvideos.common.kdownloader.utils.getTempPath
@@ -525,13 +525,13 @@ internal data class RedDownloadsScan(
     val list: List<GifsInfo>,
     val videoSizes: Map<String, Long>,
     val totalBytes: Long,
-    val exportSizes: Map<String, Map<RifeExportModel, Long>> = emptyMap(),
+    val exportSizes: Map<String, Map<RedExportModel, Long>> = emptyMap(),
 ) {
     val videoKeys: Set<String> get() = videoSizes.keys
 
     fun videoSize(item: GifsInfo): Long? = videoSizes[downloadedVideoKey(item.userName, item.id)]
 
-    fun exportsFor(item: GifsInfo): Map<RifeExportModel, Long> =
+    fun exportsFor(item: GifsInfo): Map<RedExportModel, Long> =
         exportSizes[downloadedVideoKey(item.userName, item.id)].orEmpty()
 
     fun showsOriginal(item: GifsInfo): Boolean = videoSize(item) != null || exportsFor(item).isEmpty()
@@ -547,7 +547,7 @@ internal fun readRedDownloads(rootDir: File): RedDownloadsScan {
     val infoFiles = ArrayList<File>()
     val exportInfoFiles = ArrayList<File>()
     val videoSizes = HashMap<String, Long>()
-    val exportSizes = HashMap<String, MutableMap<RifeExportModel, Long>>()
+    val exportSizes = HashMap<String, MutableMap<RedExportModel, Long>>()
     var totalBytes = 0L
     for (f in rootDir.walkTopDown()) {
         if (!f.isFile || f.extension == "partial") continue
@@ -558,7 +558,7 @@ internal fun readRedDownloads(rootDir: File): RedDownloadsScan {
             if (f.extension == "info") exportInfoFiles.add(f)
             if (f.extension == "mp4") {
                 val name = f.nameWithoutExtension
-                val model = RifeExportModel.entries.firstOrNull { name.endsWith(it.fileSuffix) }
+                val model = RedExportModel.entries.firstOrNull { name.endsWith(it.fileSuffix) }
                 if (model != null) {
                     val key = downloadedVideoKey(f.parentFile?.name.orEmpty(), name.removeSuffix(model.fileSuffix))
                     exportSizes.getOrPut(key) { mutableMapOf() }[model] = size

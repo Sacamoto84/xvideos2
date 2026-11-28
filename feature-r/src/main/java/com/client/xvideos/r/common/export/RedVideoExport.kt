@@ -1,7 +1,6 @@
 package com.client.xvideos.r.common.export
 
 import android.content.Context
-import android.graphics.Matrix
 import android.media.MediaFormat
 import android.media.metrics.LogSessionId
 import androidx.annotation.OptIn
@@ -10,10 +9,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.GlEffect
-import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Codec
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -34,14 +30,13 @@ import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 @OptIn(UnstableApi::class)
 internal suspend fun exportRedVideo(
     context: Context,
     source: File,
     output: File,
-    model: RifeExportModel,
+    model: RedExportModel,
     onProgress: (Int) -> Unit,
 ) {
     val input = withContext(Dispatchers.IO) {
@@ -58,44 +53,30 @@ internal suspend fun exportRedVideo(
         val durationUs = format.getLong(MediaFormat.KEY_DURATION, 0L)
         require(durationUs > 0L) { "Не удалось определить длительность видео" }
         when (model) {
-            RifeExportModel.SMOOTH_MOTION -> Unit
-            RifeExportModel.ANVIL -> require(AnvilEngine.isSupported()) { "ANVIL‑S требует поддерживаемый NPU MediaTek" }
-            else -> RifeEngine.prepare(context, model)
+            RedExportModel.SMOOTH_MOTION -> Unit
+            RedExportModel.ANVIL -> require(AnvilEngine.isSupported()) { "ANVIL‑S требует поддерживаемый NPU MediaTek" }
+            else -> error("Этот профиль доступен только для готовых копий")
         }
         ExportInput(width, height, durationUs)
     }
 
     val result = withContext(Dispatchers.Main.immediate) {
-        val outputSize = exportSize(input.width, input.height, model.maxOutputSide)
         val settings = VideoEncoderSettings.Builder()
-            .setBitrate((outputSize.width * outputSize.height * 13).coerceIn(1_000_000, 27_000_000))
+            .setBitrate((input.width * input.height * 13).coerceIn(1_000_000, 27_000_000))
             .build()
         val encoderFactory = DefaultEncoderFactory.Builder(context)
             .setRequestedVideoEncoderSettings(settings)
             .setEnableFallback(false)
             .build()
-        val videoEffects = buildList<GlEffect> {
-            model.maxOutputSide?.let { maxSide ->
-                add(object : MatrixTransformation {
-                    private val identity = Matrix()
-
-                    override fun configure(inputWidth: Int, inputHeight: Int): Size =
-                        exportSize(inputWidth, inputHeight, maxSide)
-
-                    override fun getMatrix(presentationTimeUs: Long): Matrix = identity
-                })
-            }
-            add(Video120Effect(input.durationUs, model))
-        }
         val export = EditedMediaItem.Builder(MediaItem.fromUri(source.toUri()))
-            .setEffects(Effects(emptyList(), videoEffects))
+            .setEffects(Effects(emptyList(), listOf(Video120Effect(input.durationUs, model))))
             .build()
         coroutineScope {
             val transformer = Transformer.Builder(context)
                 .setEncoderFactory(object : Codec.EncoderFactory by encoderFactory {
                     override fun createForVideoEncoding(format: Format, logSessionId: LogSessionId?): Codec =
                         encoderFactory.createForVideoEncoding(
-                            format.buildUpon().setFrameRate(RIFE_EXPORT_FPS.toFloat()).build(),
+                            format.buildUpon().setFrameRate(RED_EXPORT_FPS.toFloat()).build(),
                             logSessionId,
                         )
                 })
@@ -119,7 +100,7 @@ internal suspend fun exportRedVideo(
         }
     }
 
-    val expected = (input.durationUs * RIFE_EXPORT_FPS + 999_999) / 1_000_000
+    val expected = (input.durationUs * RED_EXPORT_FPS + 999_999) / 1_000_000
     check(result.videoFrameCount > 0 && abs(result.videoFrameCount - expected) <= 2L) {
         "Экспорт записал ${result.videoFrameCount} кадров вместо ожидаемых $expected"
     }
@@ -147,13 +128,3 @@ private suspend fun Transformer.awaitExport(item: EditedMediaItem, output: File)
     }
 
 private data class ExportInput(val width: Int, val height: Int, val durationUs: Long)
-
-private fun exportSize(width: Int, height: Int, maxSide: Int?): Size {
-    val sourceSide = maxOf(width, height)
-    if (maxSide == null || sourceSide <= maxSide) return Size(width, height)
-    val scale = maxSide.toDouble() / sourceSide
-    return Size(
-        (width * scale / 2).roundToInt().coerceAtLeast(1) * 2,
-        (height * scale / 2).roundToInt().coerceAtLeast(1) * 2,
-    )
-}

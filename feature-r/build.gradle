@@ -13,9 +13,12 @@ plugins {
 
 android {
     namespace = 'com.client.xvideos.feature.r'
+    ndkVersion = '30.0.15729638'
+    externalNativeBuild.cmake {
+        path = file('src/main/cpp/CMakeLists.txt')
+        version = '3.22.1'
+    }
 }
-
-apply from: 'rife.gradle'
 
 // Список короткий: всё общее приходит транзитивно из :core, который отдаёт
 // свои зависимости через api.

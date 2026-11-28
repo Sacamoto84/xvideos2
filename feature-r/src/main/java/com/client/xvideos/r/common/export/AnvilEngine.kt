@@ -94,7 +94,7 @@ internal class AnvilEngine private constructor(
 @Keep
 internal object AnvilMotion {
     init {
-        System.loadLibrary("rife_android")
+        System.loadLibrary("red_anvil")
     }
 
     external fun create(width: Int, height: Int): Long

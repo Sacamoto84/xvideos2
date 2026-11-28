@@ -52,9 +52,13 @@ internal class RedVideoExportService : Service() {
 
         val key = downloadedVideoKey(userName, id)
         val modelName = intent.getStringExtra(MODEL)
-        val model = RifeExportModel.entries.firstOrNull { it.name == modelName }
-            ?: RifeExportModel.entries.firstOrNull { it.maxOutputSide == null && it.assetDirectory == modelName }
-            ?: RifeExportModel.V425
+        val model = RedExportModel.entries.firstOrNull { it.canGenerate && it.name.equals(modelName, ignoreCase = true) }
+            ?: RedExportModel.SMOOTH_MOTION.takeIf { modelName == "smoothmotion" }
+        if (model == null) {
+            exports.clear(key)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val notifications = getSystemService(NotificationManager::class.java)
         try {
             notifications.createNotificationChannel(
@@ -104,11 +108,10 @@ internal class RedVideoExportService : Service() {
                     .lastOrNull { !it.message.isNullOrBlank() }?.message
                 SnackBar.error(reason ?: "Не удалось создать копию 120 fps")
             } catch (error: LinkageError) {
-                Timber.w(error, "Practical-RIFE unavailable")
-                SnackBar.error("Practical-RIFE недоступен на этом устройстве")
+                Timber.w(error, "%s unavailable", model.label)
+                SnackBar.error("${model.label} недоступен на этом устройстве")
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) {
-                    RifeEngine.release()
                     files?.temporary?.delete()
                     files?.takeUnless { it.output.isFile }?.outputInfo?.delete()
                 }
@@ -129,7 +132,7 @@ internal class RedVideoExportService : Service() {
         super.onDestroy()
     }
 
-    private fun notification(model: RifeExportModel, percent: Int): Notification {
+    private fun notification(model: RedExportModel, percent: Int): Notification {
         val cancel = PendingIntent.getService(
             this, 0, Intent(this, RedVideoExportService::class.java).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE,
         )

@@ -32,7 +32,7 @@ import com.client.xvideos.r.common.downloader.RedDownloadRow
 import com.client.xvideos.r.common.downloader.downloadRows
 import com.client.xvideos.r.common.downloader.downloadedVideoKey
 import com.client.xvideos.r.common.export.RedExportFiles
-import com.client.xvideos.r.common.export.RifeExportModel
+import com.client.xvideos.r.common.export.RedExportModel
 import com.client.xvideos.r.model.GifsInfo
 import com.client.xvideos.r.ui.fullscreen.molecule.RedFullScreenFeed
 import com.client.xvideos.r.ui.fullscreen.molecule.RedFullScreenPageOverlay
@@ -49,7 +49,7 @@ internal class ScreenRedFullScreen(
     private val startIndex: Int = 0,
     private val downloadSort: DownloadSort? = null,
     @Transient private val downloadRows: List<RedDownloadRow>? = null,
-    private val downloadModel: RifeExportModel? = null,
+    private val downloadModel: RedExportModel? = null,
 ) : Screen, ScreenTransition {
 
     override val key: ScreenKey = "RedFullScreen:${item.id}:$startIndex" +
@@ -167,7 +167,7 @@ internal fun ScreenRedFullScreenContent(
 
 internal data class ExportedRedVideo(val path: String, val label: String)
 
-private fun exportedVideo(item: GifsInfo, model: RifeExportModel) = ExportedRedVideo(
+private fun exportedVideo(item: GifsInfo, model: RedExportModel) = ExportedRedVideo(
     path = RedExportFiles(item.userName, item.id, model).output.absolutePath,
     label = model.label,
 )

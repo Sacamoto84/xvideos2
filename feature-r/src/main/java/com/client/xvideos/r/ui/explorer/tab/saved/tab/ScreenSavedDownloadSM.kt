@@ -9,7 +9,7 @@ import com.client.xvideos.r.common.downloader.DownloadRed
 import com.client.xvideos.common.snackbar.SnackBar
 import com.client.xvideos.r.common.export.RedExportFiles
 import com.client.xvideos.r.common.export.RedOfflineExports
-import com.client.xvideos.r.common.export.RifeExportModel
+import com.client.xvideos.r.common.export.RedExportModel
 import com.client.xvideos.r.model.GifsInfo
 import dagger.Binds
 import dagger.Module
@@ -32,7 +32,7 @@ class ScreenSavedDownloadSM @Inject constructor(
         downloadRed.delete(item)
     }
 
-    internal fun deleteExport(item: GifsInfo, model: RifeExportModel) {
+    internal fun deleteExport(item: GifsInfo, model: RedExportModel) {
         screenModelScope.launch {
             val removed = withContext(Dispatchers.IO) {
                 val files = RedExportFiles(item.userName, item.id, model)

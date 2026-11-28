@@ -12,14 +12,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-internal data class RedExportProgress(val key: String, val model: RifeExportModel, val progress: Int = 0)
+internal data class RedExportProgress(val key: String, val model: RedExportModel, val progress: Int = 0)
 
 @Singleton
 class RedOfflineExports @Inject constructor(@param:ApplicationContext private val context: Context) {
     private val mutableProgress = MutableStateFlow<RedExportProgress?>(null)
     internal val progress = mutableProgress.asStateFlow()
 
-    internal fun start(item: GifsInfo, model: RifeExportModel) {
+    internal fun start(item: GifsInfo, model: RedExportModel) {
+        require(model.canGenerate)
         val key = downloadedVideoKey(item.userName, item.id)
         if (!mutableProgress.compareAndSet(null, RedExportProgress(key, model))) {
             SnackBar.error("Дождитесь завершения текущего экспорта")

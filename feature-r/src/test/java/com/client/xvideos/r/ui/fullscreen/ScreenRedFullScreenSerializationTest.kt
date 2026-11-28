@@ -2,7 +2,7 @@ package com.client.xvideos.r.ui.fullscreen
 
 import com.client.xvideos.r.common.downloader.DownloadSort
 import com.client.xvideos.r.common.downloader.RedDownloadRow
-import com.client.xvideos.r.common.export.RifeExportModel
+import com.client.xvideos.r.common.export.RedExportModel
 import com.client.xvideos.r.model.GifsInfo
 import com.client.xvideos.r.model.URL1
 import org.junit.Test
@@ -70,13 +70,13 @@ class ScreenRedFullScreenSerializationTest {
     @Test
     fun `экран загрузок сохраняется без снимка списка`() {
         val item = GifsInfo(id = "downloaded", userName = "creator")
-        val rows = listOf(RedDownloadRow(item, 20), RedDownloadRow(item, 50, RifeExportModel.ANVIL))
+        val rows = listOf(RedDownloadRow(item, 20), RedDownloadRow(item, 50, RedExportModel.ANVIL))
         val screen = ScreenRedFullScreen(
             item = item,
             startIndex = 1,
             downloadSort = DownloadSort.SIZE_DESCENDING,
             downloadRows = rows,
-            downloadModel = RifeExportModel.ANVIL,
+            downloadModel = RedExportModel.ANVIL,
         )
 
         val restored = roundTrip(screen)

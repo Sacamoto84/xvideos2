@@ -9,7 +9,7 @@ internal class RedExportFiles(
     root: File,
     userName: String,
     id: String,
-    model: RifeExportModel = RifeExportModel.V425,
+    model: RedExportModel = RedExportModel.V425,
 ) {
     init {
         require(isPathSegment(userName) && isPathSegment(id)) { "Недопустимое имя файла" }
@@ -21,10 +21,10 @@ internal class RedExportFiles(
     private val outputName = id + model.fileSuffix
     val output = File(folder, "$outputName.mp4")
     // Keep the metadata filename for copies made before the model selector.
-    val outputInfo = File(folder, if (model == RifeExportModel.V425) "$id.info" else "$outputName.info")
+    val outputInfo = File(folder, if (model == RedExportModel.V425) "$id.info" else "$outputName.info")
     val temporary = File(folder, "$outputName.partial")
 
-    constructor(userName: String, id: String, model: RifeExportModel) :
+    constructor(userName: String, id: String, model: RedExportModel) :
         this(File(AppPath.r_cache_download), userName, id, model)
 }
 

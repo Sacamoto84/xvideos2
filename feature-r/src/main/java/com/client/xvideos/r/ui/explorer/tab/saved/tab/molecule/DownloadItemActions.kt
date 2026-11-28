@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
@@ -19,7 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import com.client.xvideos.common.expandmenu.ExpandMenuActionItem
 import com.client.xvideos.r.common.export.AnvilEngine
-import com.client.xvideos.r.common.export.RifeExportModel
+import com.client.xvideos.r.common.export.RedExportModel
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.atom.SavedItemActionsMenu
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 
@@ -31,30 +32,31 @@ internal fun DownloadItemActions(
     modifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
     onInformation: () -> Unit = {},
+    onOpenInSvPlayer: (() -> Unit)? = null,
     isCopy: Boolean = false,
-    onExport: ((RifeExportModel) -> Unit)? = null,
-    exportedModels: Set<RifeExportModel> = emptySet(),
+    onExport: ((RedExportModel) -> Unit)? = null,
+    exportedModels: Set<RedExportModel> = emptySet(),
     onCancelExport: (() -> Unit)? = null,
 ) {
     SavedItemActionsMenu(modifier = modifier, iconModifier = iconModifier) { dismiss ->
         var choosingModel by remember { mutableStateOf(false) }
         if (choosingModel && onExport != null) {
-            val fast = RifeExportModel.SMOOTH_MOTION
+            val fast = RedExportModel.SMOOTH_MOTION
             val context = LocalContext.current
             val supportsSmoothMotion = remember(context) { SmoothMotion.isSupported(context) }
             val supportsAnvil = remember { AnvilEngine.isSupported() }
-            val choices = listOf(fast) + RifeExportModel.entries.filter { it != fast }
+            val choices = RedExportModel.entries.filter { it.canGenerate }
             for (model in choices) {
                 val exported = model in exportedModels
                 val available = when (model) {
                     fast -> supportsSmoothMotion
-                    RifeExportModel.ANVIL -> supportsAnvil
-                    else -> true
+                    RedExportModel.ANVIL -> supportsAnvil
+                    else -> false
                 }
                 val label = when {
                     exported -> "${model.label} · готово"
-                    model == RifeExportModel.ANVIL && !available -> "${model.label} · требуется NPU MediaTek"
-                    model == RifeExportModel.ANVIL -> "${model.label} · эксперимент"
+                    model == RedExportModel.ANVIL && !available -> "${model.label} · требуется NPU MediaTek"
+                    model == RedExportModel.ANVIL -> "${model.label} · эксперимент"
                     !available -> "${model.label} · требуется OpenGL ES 3.2"
                     model == fast -> "${model.label} · быстрый режим"
                     else -> model.label
@@ -74,6 +76,12 @@ internal fun DownloadItemActions(
         ExpandMenuActionItem(Icons.Outlined.Fullscreen, "Открыть во весь экран") {
             dismiss()
             onOpen()
+        }
+        if (onOpenInSvPlayer != null) {
+            ExpandMenuActionItem(Icons.Outlined.PlayCircleOutline, "Открыть в SVPlayer") {
+                dismiss()
+                onOpenInSvPlayer()
+            }
         }
         ExpandMenuActionItem(Icons.Outlined.Info, "Информация") {
             dismiss()

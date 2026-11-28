@@ -52,7 +52,7 @@ import com.client.xvideos.r.common.downloader.downloadedVideoKey
 import com.client.xvideos.common.share.useCaseShareFile
 import com.client.xvideos.r.common.export.RedExportFiles
 import com.client.xvideos.r.common.export.RedExportProgress
-import com.client.xvideos.r.common.export.RifeExportModel
+import com.client.xvideos.r.common.export.RedExportModel
 import com.client.xvideos.r.common.share.useCaseShareGifs
 import com.client.xvideos.r.model.GifsInfo
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.model.DownloadView
@@ -157,7 +157,7 @@ object R_Screen_Saved_DownloadTab : Screen {
             exportProgress = exportProgress,
             exportActions = exportActions,
             onInformation = { item, model ->
-                val files = RedExportFiles(item.userName, item.id, model ?: RifeExportModel.V425)
+                val files = RedExportFiles(item.userName, item.id, model ?: RedExportModel.V425)
                 informationFile = if (model == null) files.source else files.output
             },
         )
@@ -179,7 +179,7 @@ private fun SavedDownloadTabContent(
     modifier: Modifier = Modifier,
     exportProgress: RedExportProgress? = null,
     exportActions: DownloadExportActions? = null,
-    onInformation: (GifsInfo, RifeExportModel?) -> Unit = { _, _ -> },
+    onInformation: (GifsInfo, RedExportModel?) -> Unit = { _, _ -> },
 ) {
     val hazeState = remember { HazeState() }
     val rows = remember(downloads, sort) { downloads.downloadRows(sort) }
