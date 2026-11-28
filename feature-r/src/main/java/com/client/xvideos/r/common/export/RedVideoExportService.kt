@@ -51,8 +51,10 @@ internal class RedVideoExportService : Service() {
         }
 
         val key = downloadedVideoKey(userName, id)
-        val modelDirectory = intent?.getStringExtra(MODEL)
-        val model = RifeExportModel.entries.firstOrNull { it.assetDirectory == modelDirectory } ?: RifeExportModel.V425
+        val modelName = intent.getStringExtra(MODEL)
+        val model = RifeExportModel.entries.firstOrNull { it.name == modelName }
+            ?: RifeExportModel.entries.firstOrNull { it.maxOutputSide == null && it.assetDirectory == modelName }
+            ?: RifeExportModel.V425
         val notifications = getSystemService(NotificationManager::class.java)
         try {
             notifications.createNotificationChannel(

@@ -29,7 +29,7 @@ class RedOfflineExports @Inject constructor(@param:ApplicationContext private va
             val intent = Intent(context, RedVideoExportService::class.java)
                 .putExtra(RedVideoExportService.USER_NAME, item.userName)
                 .putExtra(RedVideoExportService.VIDEO_ID, item.id)
-                .putExtra(RedVideoExportService.MODEL, model.assetDirectory)
+                .putExtra(RedVideoExportService.MODEL, model.name)
             ContextCompat.startForegroundService(context, intent)
         } catch (error: Exception) {
             clear(key)

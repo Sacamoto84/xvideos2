@@ -52,6 +52,7 @@ fun ExpandMenuVideo(
     haptic : ()->Unit = {},
     accountLikes: Boolean = false,
     accountCollectionId: String? = null,
+    allowPlaybackInterpolation: Boolean? = null,
 ) {
 
     var expanded by remember { mutableStateOf(false) }
@@ -106,6 +107,9 @@ fun ExpandMenuVideo(
         onDismissRequest = { expanded = false },
         modifier = modifier
     ) {
+        if (allowPlaybackInterpolation != null) {
+            PlaybackInterpolationMenu(allowPlaybackInterpolation) { expanded = false }
+        }
         if (account != null && gifId != null) {
             AccountMembershipMenuItem(account, AccountMembership.LIKE, gifId, knownMember = true.takeIf { accountLikes }) {
                 expanded = false

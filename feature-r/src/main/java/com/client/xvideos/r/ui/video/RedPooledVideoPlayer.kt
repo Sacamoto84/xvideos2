@@ -48,6 +48,7 @@ import com.client.xvideos.common.videoplayer.feed.FeedPlayerState
 import com.client.xvideos.common.videoplayer.model.PlayerSpeed
 import com.client.xvideos.r.common.video.PlayerControls
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
+import com.client.xvideos.common.settings.Settings
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.rememberCoroutineScope
@@ -170,6 +171,13 @@ fun RedPooledVideoPlayer(
         },
     )
     val smoothMotion = player?.let(feedState::smoothMotionFor)
+    val interpolationEnabled by Settings.video_frame_interpolation.field.collectAsStateWithLifecycle()
+    val interpolationLimit by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
+    val interpolate = allowInterpolation && interpolationEnabled
+
+    LaunchedEffect(smoothMotion, interpolationLimit) {
+        smoothMotion?.maxFps = interpolationLimit.coerceIn(60, 120)
+    }
     val abPlayback = remember(player, mediaItem) {
         player?.let { exo ->
             RedAbPlayback(exo, mediaItem) { feedState.mediaSourceFor(mediaItem, index) }
@@ -198,9 +206,9 @@ fun RedPooledVideoPlayer(
     // Замок — на момент ON_START (`appLockActive.value`), а не из прошлой композиции:
     // MainActivity закрывает сеанс в onStart, и значение композиции ещё старое —
     // лента под экраном замка могла заиграть со звуком (проход 201, S1).
-    LifecycleStartEffect(player, mediaItem, play, isCurrentPage, isAppLockActive, allowInterpolation) {
+    LifecycleStartEffect(player, mediaItem, play, isCurrentPage, isAppLockActive, interpolate) {
         val shouldPlay = play && isCurrentPage && !appLockActive.value
-        smoothMotion?.enabled = shouldPlay && allowInterpolation
+        smoothMotion?.enabled = shouldPlay && interpolate
         player?.playWhenReady = shouldPlay
         onStopOrDispose {
             player?.playWhenReady = false

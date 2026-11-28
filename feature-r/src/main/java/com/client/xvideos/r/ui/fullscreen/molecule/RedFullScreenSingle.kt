@@ -33,7 +33,7 @@ internal fun RedFullScreenSingle(
     player: RedFullScreenPlayerState,
     downloadRed: DownloadRed,
     navigator: Navigator,
-    pageOverlay: @Composable (item: GifsInfo, onBack: () -> Unit) -> Unit,
+    pageOverlay: @Composable (item: GifsInfo, isExport: Boolean, onBack: () -> Unit) -> Unit,
     exportedVideo: ExportedRedVideo? = null,
 ) {
     var isVideoBuffering by remember { mutableStateOf(false) }
@@ -84,7 +84,7 @@ internal fun RedFullScreenSingle(
             onZoomChanged = handleZoomChanged,
             resetZoomTrigger = resetZoomTrigger,
             exportedVideo = exportedVideo,
-            overlay = { pageOverlay(item, handleBack) },
+            overlay = { pageOverlay(item, exportedVideo != null, handleBack) },
         )
     }
 }

@@ -116,7 +116,7 @@ internal fun ScreenRedFullScreenContent(
     downloadExports: Map<Int, ExportedRedVideo> = emptyMap(),
     standaloneExport: ExportedRedVideo? = null,
 ) {
-    val pageOverlay: @Composable (GifsInfo, () -> Unit) -> Unit = { overlayItem, onBack ->
+    val pageOverlay: @Composable (GifsInfo, Boolean, () -> Unit) -> Unit = { overlayItem, isExport, onBack ->
         RedFullScreenPageOverlay(
             item = overlayItem,
             player = vm.player,
@@ -129,6 +129,7 @@ internal fun ScreenRedFullScreenContent(
             onBack = onBack,
             accountLikes = host?.isAccountLikes == true,
             accountCollectionId = host?.accountCollectionId,
+            isExport = isExport,
         )
     }
 

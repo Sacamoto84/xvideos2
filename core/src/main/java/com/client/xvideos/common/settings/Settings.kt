@@ -153,6 +153,7 @@ object Settings {
     }
 
     val video_frame_interpolation by lazy { SettingElementBoolean(pref, "video_frame_interpolation") }
+    val video_frame_interpolation_max_fps by lazy { SettingElementInt(pref, "video_frame_interpolation_max_fps", 120) }
 
     /**
      * Включение/выключение DNS-over-HTTPS (DoH).

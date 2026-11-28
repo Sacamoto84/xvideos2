@@ -37,6 +37,7 @@ fun RedFullScreenPageOverlay(
     onBack: () -> Unit,
     accountLikes: Boolean = false,
     accountCollectionId: String? = null,
+    isExport: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val downloadList by downloadRed.downloadList.collectAsStateWithLifecycle()
@@ -93,6 +94,7 @@ fun RedFullScreenPageOverlay(
                 downloadRed = { downloadRed },
                 accountLikes = accountLikes,
                 accountCollectionId = accountCollectionId,
+                allowPlaybackInterpolation = !isExport,
             )
         }
     )

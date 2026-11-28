@@ -1,6 +1,7 @@
 package com.client.xvideos.r.common.export
 
 import android.content.Context
+import android.graphics.Matrix
 import android.media.MediaFormat
 import android.media.metrics.LogSessionId
 import androidx.annotation.OptIn
@@ -9,7 +10,10 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.GlEffect
+import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Codec
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -30,6 +34,7 @@ import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(UnstableApi::class)
 internal suspend fun exportRedVideo(
@@ -61,15 +66,29 @@ internal suspend fun exportRedVideo(
     }
 
     val result = withContext(Dispatchers.Main.immediate) {
+        val outputSize = exportSize(input.width, input.height, model.maxOutputSide)
         val settings = VideoEncoderSettings.Builder()
-            .setBitrate((input.width * input.height * 13).coerceIn(1_000_000, 27_000_000))
+            .setBitrate((outputSize.width * outputSize.height * 13).coerceIn(1_000_000, 27_000_000))
             .build()
         val encoderFactory = DefaultEncoderFactory.Builder(context)
             .setRequestedVideoEncoderSettings(settings)
             .setEnableFallback(false)
             .build()
+        val videoEffects = buildList<GlEffect> {
+            model.maxOutputSide?.let { maxSide ->
+                add(object : MatrixTransformation {
+                    private val identity = Matrix()
+
+                    override fun configure(inputWidth: Int, inputHeight: Int): Size =
+                        exportSize(inputWidth, inputHeight, maxSide)
+
+                    override fun getMatrix(presentationTimeUs: Long): Matrix = identity
+                })
+            }
+            add(Video120Effect(input.durationUs, model))
+        }
         val export = EditedMediaItem.Builder(MediaItem.fromUri(source.toUri()))
-            .setEffects(Effects(emptyList(), listOf(Video120Effect(input.durationUs, model))))
+            .setEffects(Effects(emptyList(), videoEffects))
             .build()
         coroutineScope {
             val transformer = Transformer.Builder(context)
@@ -128,3 +147,13 @@ private suspend fun Transformer.awaitExport(item: EditedMediaItem, output: File)
     }
 
 private data class ExportInput(val width: Int, val height: Int, val durationUs: Long)
+
+private fun exportSize(width: Int, height: Int, maxSide: Int?): Size {
+    val sourceSide = maxOf(width, height)
+    if (maxSide == null || sourceSide <= maxSide) return Size(width, height)
+    val scale = maxSide.toDouble() / sourceSide
+    return Size(
+        (width * scale / 2).roundToInt().coerceAtLeast(1) * 2,
+        (height * scale / 2).roundToInt().coerceAtLeast(1) * 2,
+    )
+}

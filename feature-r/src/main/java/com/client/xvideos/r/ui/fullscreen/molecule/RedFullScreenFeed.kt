@@ -51,7 +51,7 @@ internal fun RedFullScreenFeed(
     player: RedFullScreenPlayerState,
     downloadRed: DownloadRed,
     navigator: Navigator,
-    pageOverlay: @Composable (item: GifsInfo, onBack: () -> Unit) -> Unit,
+    pageOverlay: @Composable (item: GifsInfo, isExport: Boolean, onBack: () -> Unit) -> Unit,
     onPageChanged: (Int) -> Unit,
     downloadExports: Map<Int, ExportedRedVideo> = emptyMap(),
 ) {
@@ -168,7 +168,7 @@ internal fun RedFullScreenFeed(
                     },
                     resetZoomTrigger = if (isCurrentPage) resetZoomTrigger else 0,
                     exportedVideo = downloadExports[index],
-                    overlay = { pageOverlay(currentItem, handleBack) }
+                    overlay = { pageOverlay(currentItem, index in downloadExports, handleBack) }
                 )
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -197,7 +197,7 @@ internal fun RedFullScreenFeed(
                             },
                             resetZoomTrigger = if (isCurrentPage) resetZoomTrigger else 0,
                             exportedVideo = downloadExports[index],
-                            overlay = { pageOverlay(fallbackItem, handleBack) }
+                            overlay = { pageOverlay(fallbackItem, index in downloadExports, handleBack) }
                         )
                     } else {
                         CircularProgressIndicator(color = Color.White)
