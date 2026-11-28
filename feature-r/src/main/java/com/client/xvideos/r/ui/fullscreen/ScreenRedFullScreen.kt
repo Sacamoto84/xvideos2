@@ -28,7 +28,11 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.transitions.ScreenTransition
 import com.client.xvideos.common.ui.statusbar.HideStatusBarEffect
 import com.client.xvideos.r.common.downloader.DownloadSort
-import com.client.xvideos.r.common.downloader.sortedItems
+import com.client.xvideos.r.common.downloader.RedDownloadRow
+import com.client.xvideos.r.common.downloader.downloadRows
+import com.client.xvideos.r.common.downloader.downloadedVideoKey
+import com.client.xvideos.r.common.export.RedExportFiles
+import com.client.xvideos.r.common.export.RifeExportModel
 import com.client.xvideos.r.model.GifsInfo
 import com.client.xvideos.r.ui.fullscreen.molecule.RedFullScreenFeed
 import com.client.xvideos.r.ui.fullscreen.molecule.RedFullScreenPageOverlay
@@ -44,10 +48,12 @@ internal class ScreenRedFullScreen(
     private val feedKey: String? = null,
     private val startIndex: Int = 0,
     private val downloadSort: DownloadSort? = null,
-    @Transient private val downloadItems: List<GifsInfo>? = null,
+    @Transient private val downloadRows: List<RedDownloadRow>? = null,
+    private val downloadModel: RifeExportModel? = null,
 ) : Screen, ScreenTransition {
 
-    override val key: ScreenKey = "RedFullScreen:${item.id}:$startIndex"
+    override val key: ScreenKey = "RedFullScreen:${item.id}:$startIndex" +
+        if (downloadModel == null) "" else ":${downloadModel.name}"
 
     @Composable
     override fun Content() {
@@ -56,18 +62,26 @@ internal class ScreenRedFullScreen(
         val vm = getScreenModel<ScreenRedFullScreenSM>()
         val host = remember(feedKey) { feedKey?.let { RFeedSessionStore.get(it) } }
         var index = startIndex
-        var items = downloadItems
+        var rows = downloadRows
         // При восстановлении процесса перечитываем список с диска в исходном порядке сортировки.
         val sort = downloadSort
-        if (items == null && sort != null) {
+        if (rows == null && sort != null) {
             val downloads by vm.downloadRed.downloads.collectAsStateWithLifecycle()
-            val sortedItems = remember(downloads, sort) { downloads.sortedItems(sort) }
-            index = remember(sortedItems, item) {
-                sortedItems.indexOfFirst { it.id == item.id && it.userName == item.userName }
+            val restoredRows = remember(downloads, sort) { downloads.downloadRows(sort) }
+            index = remember(restoredRows, item, downloadModel) {
+                val source = downloadedVideoKey(item.userName, item.id)
+                restoredRows.indexOfFirst { it.sourceKey == source && it.model == downloadModel }
+                    .takeIf { it >= 0 } ?: restoredRows.indexOfFirst { it.sourceKey == source }
             }
-            if (index >= 0) items = sortedItems
+            if (index >= 0) rows = restoredRows
         }
-        val downloadPager = remember(items) { items?.let { flowOf(PagingData.from(it)) } }
+        val downloadPager = remember(rows) { rows?.let { flowOf(PagingData.from(it.map(RedDownloadRow::item))) } }
+        val downloadExports = remember(rows) {
+            rows.orEmpty().mapIndexedNotNull { position, row ->
+                row.model?.let { position to exportedVideo(row.item, it) }
+            }.toMap()
+        }
+        val standaloneExport = remember(item, downloadModel) { downloadModel?.let { exportedVideo(item, it) } }
 
         ScreenRedFullScreenContent(
             host = host,
@@ -76,6 +90,8 @@ internal class ScreenRedFullScreen(
             vm = vm,
             navigator = navigator,
             downloadPager = downloadPager,
+            downloadExports = downloadExports,
+            standaloneExport = standaloneExport,
         )
     }
 
@@ -89,7 +105,7 @@ internal class ScreenRedFullScreen(
 }
 
 @Composable
-fun ScreenRedFullScreenContent(
+internal fun ScreenRedFullScreenContent(
     host: LazyRow123Host?,
     startIndex: Int,
     item: GifsInfo,
@@ -97,6 +113,8 @@ fun ScreenRedFullScreenContent(
     navigator: Navigator,
     modifier: Modifier = Modifier,
     downloadPager: Flow<PagingData<GifsInfo>>? = null,
+    downloadExports: Map<Int, ExportedRedVideo> = emptyMap(),
+    standaloneExport: ExportedRedVideo? = null,
 ) {
     val pageOverlay: @Composable (GifsInfo, () -> Unit) -> Unit = { overlayItem, onBack ->
         RedFullScreenPageOverlay(
@@ -125,6 +143,7 @@ fun ScreenRedFullScreenContent(
                 downloadRed = vm.downloadRed,
                 navigator = navigator,
                 pageOverlay = pageOverlay,
+                downloadExports = downloadExports,
                 onPageChanged = { page ->
                     host?.let {
                         it.currentIndex = page
@@ -138,11 +157,19 @@ fun ScreenRedFullScreenContent(
                 player = vm.player,
                 downloadRed = vm.downloadRed,
                 navigator = navigator,
-                pageOverlay = pageOverlay
+                pageOverlay = pageOverlay,
+                exportedVideo = standaloneExport,
             )
         }
     }
 }
+
+internal data class ExportedRedVideo(val path: String, val label: String)
+
+private fun exportedVideo(item: GifsInfo, model: RifeExportModel) = ExportedRedVideo(
+    path = RedExportFiles(item.userName, item.id, model).output.absolutePath,
+    label = model.label,
+)
 
 @Preview
 @Composable

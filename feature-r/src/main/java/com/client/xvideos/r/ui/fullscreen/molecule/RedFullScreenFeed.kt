@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import com.client.xvideos.common.videoplayer.feed.rememberFeedPlayerState
 import com.client.xvideos.r.common.downloader.DownloadRed
 import com.client.xvideos.r.model.GifsInfo
 import com.client.xvideos.r.network.toRUserMessage
+import com.client.xvideos.r.ui.fullscreen.ExportedRedVideo
 import com.client.xvideos.r.ui.fullscreen.model.RedFullScreenPlayerState
 import com.client.xvideos.r.ui.fullscreen.peekUrl
 import com.client.xvideos.r.ui.ui.lazyrow123.molecule.RListLoadError
@@ -42,7 +44,7 @@ import kotlin.math.max
 @OptIn(UnstableApi::class)
 @Suppress("LongMethod")
 @Composable
-fun RedFullScreenFeed(
+internal fun RedFullScreenFeed(
     pager: Flow<PagingData<GifsInfo>>,
     startIndex: Int,
     fallbackItem: GifsInfo,
@@ -51,10 +53,14 @@ fun RedFullScreenFeed(
     navigator: Navigator,
     pageOverlay: @Composable (item: GifsInfo, onBack: () -> Unit) -> Unit,
     onPageChanged: (Int) -> Unit,
+    downloadExports: Map<Int, ExportedRedVideo> = emptyMap(),
 ) {
     val listGifs = pager.collectAsLazyPagingItems()
     val currentOnPageChanged by rememberUpdatedState(onPageChanged)
     val downloadedKeys by downloadRed.downloadedVideoKeys.collectAsStateWithLifecycle()
+    val resolveUrl by rememberUpdatedState<(Int) -> String?> { i ->
+        downloadExports[i]?.path ?: listGifs.peekUrl(i, downloadedKeys)
+    }
     val append = listGifs.loadState.append
     val appendExtra = if (append !is LoadState.NotLoading && listGifs.itemCount > 0) 1 else 0
     val pagerCount = max(startIndex + 1, listGifs.itemCount + appendExtra)
@@ -63,21 +69,23 @@ fun RedFullScreenFeed(
 
     val feedState = rememberFeedPlayerState()
 
-    SlidingWindowEffect(
-        itemCountProvider = { listGifs.itemCount },
-        currentItemProvider = { pagerState.currentPage },
-        maxLookbehind = 2,
-        maxLookahead = 4,
-        batchSize = 3,
-        onRangeEnterWindow = { range ->
-            feedState.addRange(range) { i ->
-                listGifs.peekUrl(i, downloadedKeys)
-            }
-        },
-        onRangeLeaveWindow = { range ->
-            feedState.removeRange(range)
-        },
-    )
+    key(feedState) {
+        SlidingWindowEffect(
+            itemCountProvider = { listGifs.itemCount },
+            currentItemProvider = { pagerState.currentPage },
+            maxLookbehind = 2,
+            maxLookahead = 4,
+            batchSize = 3,
+            onRangeEnterWindow = { range ->
+                feedState.addRange(range) { i ->
+                    resolveUrl(i)
+                }
+            },
+            onRangeLeaveWindow = { range ->
+                feedState.removeRange(range)
+            },
+        )
+    }
 
     // keysLoaded в ключах: пока набор скачанных не прочитан, peekUrl отдаёт null и
     // индексы окна ждут. Набор пришёл — эффект перезапускается и догревает их
@@ -87,7 +95,7 @@ fun RedFullScreenFeed(
         snapshotFlow { listGifs.itemCount }
             .distinctUntilChanged()
             .collect {
-                feedState.retryPending { i -> listGifs.peekUrl(i, downloadedKeys) }
+                feedState.retryPending(resolveUrl)
             }
     }
 
@@ -109,13 +117,13 @@ fun RedFullScreenFeed(
     }
     BackHandler(enabled = !isCurrentPageZoomed, onBack = handleBack)
 
-    LaunchedEffect(pagerState, listGifs) {
+    LaunchedEffect(pagerState, listGifs, feedState) {
         snapshotFlow { pagerState.currentPage }
             .distinctUntilChanged()
             .collect { page ->
                 isCurrentPageZoomed = false
                 feedState.updateCurrentPage(page)
-                feedState.retryPending { i -> listGifs.peekUrl(i, downloadedKeys) }
+                feedState.retryPending(resolveUrl)
                 if (page >= listGifs.itemCount) isVideoBuffering = false
                 currentOnPageChanged(page)
                 player.playPauseFeedback.clear()
@@ -159,6 +167,7 @@ fun RedFullScreenFeed(
                         }
                     },
                     resetZoomTrigger = if (isCurrentPage) resetZoomTrigger else 0,
+                    exportedVideo = downloadExports[index],
                     overlay = { pageOverlay(currentItem, handleBack) }
                 )
             } else {
@@ -187,6 +196,7 @@ fun RedFullScreenFeed(
                                 }
                             },
                             resetZoomTrigger = if (isCurrentPage) resetZoomTrigger else 0,
+                            exportedVideo = downloadExports[index],
                             overlay = { pageOverlay(fallbackItem, handleBack) }
                         )
                     } else {

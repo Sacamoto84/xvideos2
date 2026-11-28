@@ -1,9 +1,12 @@
 package com.client.xvideos.r.ui.fullscreen.molecule
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -11,15 +14,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.videoplayer.feed.FeedPlayerState
 import com.client.xvideos.common.videoplayer.feed.rememberFeedPlayerState
 import com.client.xvideos.r.model.GifsInfo
+import com.client.xvideos.r.ui.fullscreen.ExportedRedVideo
 import com.client.xvideos.r.ui.fullscreen.model.RedFullScreenPlayerState
 import com.client.xvideos.r.ui.fullscreen.redVideoUrl
 import com.client.xvideos.r.ui.video.RedPooledVideoPlayer
 
 @Composable
-fun RedFullScreenPage(
+internal fun RedFullScreenPage(
     item: GifsInfo,
     player: RedFullScreenPlayerState,
     feedState: FeedPlayerState,
@@ -32,6 +37,7 @@ fun RedFullScreenPage(
     onBuffering: (Boolean) -> Unit,
     onZoomChanged: (Boolean) -> Unit = {},
     resetZoomTrigger: Int = 0,
+    exportedVideo: ExportedRedVideo? = null,
     overlay: @Composable () -> Unit = {},
 ) {
     // Адрес — на момент входа страницы, `downloadedKeys` в ключах нет. Иначе
@@ -46,7 +52,7 @@ fun RedFullScreenPage(
     // процесса экран сам создаёт DownloadRed, и страница навсегда запоминала HLS у
     // скачанного ролика — без сети он не играл (проход 208, C1).
     val keysLoaded = downloadedKeys != null
-    val videoUri = remember(item.id, item.userName, keysLoaded) {
+    val videoUri = exportedVideo?.path ?: remember(item.id, item.userName, keysLoaded) {
         downloadedKeys?.let { redVideoUrl(item, it) }
     }
 
@@ -62,6 +68,7 @@ fun RedFullScreenPage(
                 play = play,
                 isMute = player.mute,
                 isCurrentPage = isCurrentPage,
+                allowInterpolation = exportedVideo == null,
                 autoRotate = player.autoRotate,
                 timeA = player.timeA,
                 timeB = player.timeB,
@@ -96,6 +103,15 @@ fun RedFullScreenPage(
 
         if (showOverlay) {
             overlay()
+            if (exportedVideo != null) {
+                Text(
+                    text = "120 fps · ${exportedVideo.label}",
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
+                        .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }

@@ -31,20 +31,34 @@ import androidx.compose.ui.unit.sp
 import com.client.xvideos.common.AppPath
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.util.formatBytesOrDefault
+import com.client.xvideos.r.common.export.RedExportProgress
+import com.client.xvideos.r.common.export.RifeExportModel
 import com.client.xvideos.r.model.GifsInfo
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.atom.DownloadThumbnail
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.model.DownloadView
 import com.client.xvideos.r.ui.video.player_row_mini.RED_VIDEO_PREVIEW_ASPECT_RATIO
+
+internal data class DownloadExportActions(
+    val start: (GifsInfo, RifeExportModel) -> Unit,
+    val cancel: () -> Unit,
+    val share: (GifsInfo, RifeExportModel) -> Unit,
+    val delete: (GifsInfo, RifeExportModel) -> Unit,
+)
 
 @Composable
 internal fun DownloadListItem(
     item: GifsInfo,
     view: DownloadView,
     videoSize: Long?,
-    onItemClick: (GifsInfo) -> Unit,
-    onShareClick: (GifsInfo) -> Unit,
-    onDeleteClick: (GifsInfo) -> Unit,
+    onItemClick: () -> Unit,
+    onShareClick: () -> Unit,
+    onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
+    model: RifeExportModel? = null,
+    onInformation: () -> Unit = {},
+    exportedModels: Set<RifeExportModel> = emptySet(),
+    exportProgress: RedExportProgress? = null,
+    exportActions: DownloadExportActions? = null,
 ) {
     val previewPath = if (LocalInspectionMode.current) null else remember(item.userName, item.id) {
         "${AppPath.r_cache_download}/${item.userName}/${item.id}.jpg"
@@ -56,15 +70,38 @@ internal fun DownloadListItem(
         .clip(shape)
         .background(Theme.tabLevel3)
         .border(1.dp, Theme.R.colorBorderGray, shape)
-        .clickable { onItemClick(item) }
+        .clickable(onClick = onItemClick)
     val actions: @Composable (Modifier) -> Unit = { actionsModifier ->
         DownloadItemActions(
             modifier = actionsModifier,
             iconModifier = if (view == DownloadView.GRID) Modifier.offset(x = 8.dp) else Modifier,
-            onOpen = { onItemClick(item) },
-            onShare = { onShareClick(item) },
-            onDelete = { onDeleteClick(item) },
+            onOpen = onItemClick,
+            onShare = onShareClick,
+            onDelete = onDeleteClick,
+            onInformation = onInformation,
+            isCopy = model != null,
+            onExport = exportActions?.takeIf { model == null && videoSize != null && exportProgress == null }
+                ?.let { callbacks -> { model -> callbacks.start(item, model) } },
+            exportedModels = exportedModels,
+            onCancelExport = exportActions?.cancel?.takeIf { exportProgress != null },
         )
+    }
+    val labels: @Composable () -> Unit = {
+        if (model != null) {
+            Text(
+                "120 fps · ${model.label}",
+                modifier = Modifier.background(Color(0xFF28584E), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        } else if (exportProgress != null) {
+            val progress = if (exportProgress.progress == 0) "подготовка" else "${exportProgress.progress}%"
+            Text("${exportProgress.model.label} · $progress", color = Color.LightGray, fontSize = 13.sp)
+        } else if (exportedModels.isNotEmpty()) {
+            Text("Оригинал", color = Color.LightGray, fontSize = 13.sp)
+        }
     }
 
     if (view == DownloadView.GRID) {
@@ -73,13 +110,10 @@ internal fun DownloadListItem(
                 DownloadThumbnail(previewPath, Modifier.fillMaxSize())
                 actions(Modifier.align(Alignment.TopEnd))
             }
-            Text(
-                text = sizeText,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                Text(sizeText, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                labels()
+            }
         }
     } else {
         val thumbnailSize = 96.dp
@@ -95,6 +129,7 @@ internal fun DownloadListItem(
                 Text(sizeText, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text(item.userName, color = Color.LightGray, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("ID: ${item.id}", color = Color.LightGray, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                labels()
             }
             actions(Modifier)
         }

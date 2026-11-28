@@ -2,6 +2,8 @@ package com.client.xvideos.r.common.downloader
 
 import android.content.Context
 import com.client.xvideos.common.AppPath
+import com.client.xvideos.r.common.export.RED_EXPORT_DIRECTORY
+import com.client.xvideos.r.common.export.RifeExportModel
 import com.client.xvideos.common.di.ApplicationScope
 import com.client.xvideos.common.gallery.GallerySaver
 import com.client.xvideos.common.kdownloader.utils.getTempPath
@@ -453,7 +455,8 @@ class DownloadRed internal constructor(
     private fun scanIncompleteDownloadsInternal(): RecoveryScan {
         val rootDir = File(AppPath.r_cache_download)
         val infoFiles = if (rootDir.exists() && rootDir.isDirectory) {
-            rootDir.walkTopDown().filter { it.isFile && it.extension.equals("info", ignoreCase = true) }.toList()
+            rootDir.walkTopDown().onEnter { it.name != RED_EXPORT_DIRECTORY }
+                .filter { it.isFile && it.extension.equals("info", ignoreCase = true) }.toList()
         } else {
             emptyList()
         }
@@ -522,10 +525,16 @@ internal data class RedDownloadsScan(
     val list: List<GifsInfo>,
     val videoSizes: Map<String, Long>,
     val totalBytes: Long,
+    val exportSizes: Map<String, Map<RifeExportModel, Long>> = emptyMap(),
 ) {
     val videoKeys: Set<String> get() = videoSizes.keys
 
     fun videoSize(item: GifsInfo): Long? = videoSizes[downloadedVideoKey(item.userName, item.id)]
+
+    fun exportsFor(item: GifsInfo): Map<RifeExportModel, Long> =
+        exportSizes[downloadedVideoKey(item.userName, item.id)].orEmpty()
+
+    fun showsOriginal(item: GifsInfo): Boolean = videoSize(item) != null || exportsFor(item).isEmpty()
 }
 
 /**
@@ -536,13 +545,27 @@ internal fun readRedDownloads(rootDir: File): RedDownloadsScan {
     if (!rootDir.isDirectory) return RedDownloadsScan(emptyList(), emptyMap(), totalBytes = 0L)
 
     val infoFiles = ArrayList<File>()
+    val exportInfoFiles = ArrayList<File>()
     val videoSizes = HashMap<String, Long>()
+    val exportSizes = HashMap<String, MutableMap<RifeExportModel, Long>>()
     var totalBytes = 0L
     for (f in rootDir.walkTopDown()) {
-        if (!f.isFile) continue
+        if (!f.isFile || f.extension == "partial") continue
         val size = f.length()
         if (size <= 0L) continue
         totalBytes += size
+        if (f.parentFile?.parentFile?.name == RED_EXPORT_DIRECTORY) {
+            if (f.extension == "info") exportInfoFiles.add(f)
+            if (f.extension == "mp4") {
+                val name = f.nameWithoutExtension
+                val model = RifeExportModel.entries.firstOrNull { name.endsWith(it.fileSuffix) }
+                if (model != null) {
+                    val key = downloadedVideoKey(f.parentFile?.name.orEmpty(), name.removeSuffix(model.fileSuffix))
+                    exportSizes.getOrPut(key) { mutableMapOf() }[model] = size
+                }
+            }
+            continue
+        }
         when (f.extension) {
             "info" -> infoFiles.add(f)
             "mp4" -> videoSizes[downloadedVideoKey(f)] = size
@@ -552,17 +575,19 @@ internal fun readRedDownloads(rootDir: File): RedDownloadsScan {
     if (infoFiles.size > 1) {
         infoFiles.sortByDescending { it.lastModified() }
     }
-    val result = ArrayList<GifsInfo>(infoFiles.size)
-    for (file in infoFiles) {
-        try {
-            val content = file.readText()
-            val obj = AppJson.decodeFromString<GifsInfo>(content)
-            result.add(obj)
-        } catch (e: Exception) {
-            // Битый .info пропускаем, но в лог приложения, а не в stdout.
-            Timber.w(e, "Ошибка при чтении файла ${file.absolutePath}")
-        }
-    }
+    val known = HashSet<String>()
+    val result = ArrayList<GifsInfo>(infoFiles.size + exportInfoFiles.size)
+    for (file in infoFiles) readInfo(file, known, result)
+    for (file in exportInfoFiles) readInfo(file, known, result, exportSizes.keys)
+    return RedDownloadsScan(result, videoSizes, totalBytes, exportSizes)
+}
 
-    return RedDownloadsScan(result, videoSizes, totalBytes)
+private fun readInfo(file: File, known: MutableSet<String>, result: MutableList<GifsInfo>, exports: Set<String>? = null) {
+    try {
+        val item = AppJson.decodeFromString<GifsInfo>(file.readText())
+        val key = downloadedVideoKey(item.userName, item.id)
+        if ((exports == null || key in exports) && known.add(key)) result.add(item)
+    } catch (error: Exception) {
+        Timber.w(error, "Ошибка при чтении файла ${file.absolutePath}")
+    }
 }

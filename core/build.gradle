@@ -102,6 +102,7 @@ dependencies {
     // Транзитивно библиотека приходит версии 1.4.1, явная запись держит 1.5.1.
     api libs.androidx.annotation.experimental
     api libs.androidx.media3.effect
+    api libs.smoothmotion.media3
 
     api(libs.coil.compose)
     api(libs.coil.network.okhttp)

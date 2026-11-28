@@ -15,12 +15,17 @@ android {
     namespace = 'com.client.xvideos.feature.r'
 }
 
+apply from: 'rife.gradle'
+
 // Список короткий: всё общее приходит транзитивно из :core, который отдаёт
 // свои зависимости через api.
 dependencies {
 
     api project(':core')
     implementation libs.androidx.webkit
+    implementation libs.androidx.media3.transformer
+    implementation 'com.google.ai.edge.litert:litert:2.4.1'
+    runtimeOnly 'com.google.ai.edge.litert:litert-npu-runtime-mediatek:2.4.1'
 
     coreLibraryDesugaring libs.desugar.jdk.libs
 

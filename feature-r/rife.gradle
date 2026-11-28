@@ -1,0 +1,107 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+
+def rifeInputs = rootProject.layout.buildDirectory.dir('rife-upstream')
+def rifeModelInputs = rootProject.layout.buildDirectory.dir('rife425')
+def rifeAssets = layout.buildDirectory.dir('generated/rife425/assets')
+def ncnnVersion = '20261020'
+def rifeRevision = '7db9c18d6278bbad9c3eda0e4e4ae210f9a688eb'
+def ncnnDir = layout.buildDirectory.dir("rife/ncnn-${ncnnVersion}-android-vulkan")
+def ncnnLicense = file('src/main/cpp/third_party/NCNN-LICENSE.txt')
+def rifeLicense = file('src/main/cpp/third_party/rife/LICENSE')
+def practicalRifeLicense = file('src/main/cpp/third_party/PRACTICAL-RIFE-LICENSE.txt')
+
+def checkedDownload = { String url, File file, String sha256 ->
+    def verify = { File candidate ->
+        candidate.isFile() && MessageDigest.getInstance('SHA-256')
+            .digest(candidate.bytes).encodeHex().toString() == sha256
+    }
+    if (verify(file)) return file
+
+    file.parentFile.mkdirs()
+    def temp = File.createTempFile('rife-download-', '.part', file.parentFile)
+    try {
+        def connection = URI.create(url).toURL().openConnection()
+        connection.connectTimeout = 30_000
+        connection.readTimeout = 60_000
+        connection.inputStream.withCloseable { input -> temp.withOutputStream { input.transferTo(it) } }
+        if (!verify(temp)) throw new GradleException("SHA-256 mismatch for ${url}")
+        Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        return file
+    } finally {
+        temp.delete()
+    }
+}
+
+def prepareNcnn = tasks.register('prepareRifeNcnn') {
+    inputs.property('version', ncnnVersion)
+    outputs.dir(ncnnDir)
+    doLast {
+        def archive = checkedDownload(
+            "https://github.com/Tencent/ncnn/releases/download/${ncnnVersion}/ncnn-${ncnnVersion}-android-vulkan.zip",
+            rifeInputs.get().file("ncnn-${ncnnVersion}-android-vulkan.zip").asFile,
+            '6e0c5f9b397faf32b923de2ef6210af9bf375851869dceff06a8005331981086',
+        )
+        project.copy {
+            from zipTree(archive)
+            into ncnnDir.get().asFile.parentFile
+        }
+    }
+}
+
+def prepareModel = tasks.register('prepareRifeModel') {
+    inputs.property('revision', rifeRevision)
+    inputs.files(ncnnLicense, rifeLicense, practicalRifeLicense)
+    outputs.dir(rifeAssets)
+    doLast {
+        def models = [
+            'rife-v4.25': [
+                'flownet.bin': '10de487a095e61cb2971c39e3b5e17005a70fba6201c77fb96e063f4423b583f',
+                'flownet.param': '6ba231fb00e4ae82b120f938d9b2df91db32fbf322bd110f29450efaf61848d6',
+            ],
+            'rife-v4.25-lite': [
+                'flownet.bin': '350a15e464bea5ad378e06c0fb43996e90a0d35653d5a6ef6bc980d832538fb7',
+                'flownet.param': 'e55b76f197b89637dc824ce89e64878df419214d3cf6a10aea0283c61b93a908',
+            ],
+            'rife-v4.26': [
+                'flownet.bin': '94d58e30b75d7c7609cfa6f3bdad524deddd14f5f75e85c36d2f827ef5c64731',
+                'flownet.param': '79f16c28903f93f8308f0c4c947f8c7e0c17d99a57b85473e5f298dd578d137b',
+            ],
+        ]
+        models.each { model, weights ->
+            def assets = rifeAssets.get().dir(model).asFile
+            assets.mkdirs()
+            weights.each { name, hash ->
+                def modelFile = checkedDownload(
+                    "https://raw.githubusercontent.com/k4yt3x/video2x/${rifeRevision}/models/rife/${model}/${name}",
+                    rifeModelInputs.get().file("${model}/${name}").asFile,
+                    hash,
+                )
+                Files.copy(modelFile.toPath(), new File(assets, name).toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+        def licenses = rifeAssets.get().dir('licenses').asFile
+        licenses.mkdirs()
+        Files.copy(ncnnLicense.toPath(), new File(licenses, 'ncnn.txt').toPath(), StandardCopyOption.REPLACE_EXISTING)
+        Files.copy(rifeLicense.toPath(), new File(licenses, 'rife.txt').toPath(), StandardCopyOption.REPLACE_EXISTING)
+        Files.copy(practicalRifeLicense.toPath(), new File(licenses, 'practical-rife.txt').toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+android {
+    ndkVersion = '30.0.15729638'
+    defaultConfig {
+        externalNativeBuild.cmake.arguments "-DRIFE_NCNN_DIR=${ncnnDir.get().asFile.absolutePath}"
+    }
+    externalNativeBuild.cmake {
+        path = file('src/main/cpp/CMakeLists.txt')
+        version = '3.22.1'
+    }
+    sourceSets.main.assets.srcDir(rifeAssets.get().asFile)
+}
+
+tasks.configureEach {
+    if (name.startsWith('configureCMake') || name.startsWith('generateJsonModel')) dependsOn(prepareNcnn)
+    if (name.startsWith('merge') && name.endsWith('Assets')) dependsOn(prepareModel)
+}

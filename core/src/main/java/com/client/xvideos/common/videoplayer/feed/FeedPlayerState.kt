@@ -21,6 +21,8 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.TargetPreloadStatusControl
 import com.client.xvideos.common.videoplayer.net.VideoHttpDataSource
+import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
+import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
 import timber.log.Timber
 import java.util.Collections
 import java.util.WeakHashMap
@@ -41,8 +43,11 @@ import java.util.WeakHashMap
 class FeedPlayerState(
     context: Context,
     private val poolCapacity: Int = DEFAULT_POOL_CAPACITY,
+    enableInterpolation: Boolean = false,
 ) {
     private val appContext = context.applicationContext
+    private val useSmoothMotion = enableInterpolation && SmoothMotion.isSupported(appContext)
+    private val smoothMotionPlayers = mutableMapOf<ExoPlayer, SmoothMotion>()
 
     private val statusControl =
         object : TargetPreloadStatusControl<Int, DefaultPreloadManager.PreloadStatus> {
@@ -74,7 +79,9 @@ class FeedPlayerState(
         DefaultPreloadManager.Builder(appContext, statusControl)
             .setRenderersFactory(
                 DefaultRenderersFactory(appContext)
-                    .experimentalSetEnableMediaCodecVideoRendererPrewarming(true)
+                    // Media3 1.11.1 sends resize messages to both video renderers.
+                    // An effects sink on the prewarming renderer has no display surface yet.
+                    .experimentalSetEnableMediaCodecVideoRendererPrewarming(!useSmoothMotion)
             )
             .setLoadControl(
                 DefaultLoadControl.Builder()
@@ -110,6 +117,9 @@ class FeedPlayerState(
      */
     val playerPool: PlayerPool<ExoPlayer> = PlayerPool(poolCapacity) {
         builder.buildExoPlayer().apply {
+            if (useSmoothMotion) {
+                smoothMotionPlayers[this] = SmoothMotion.install(this, appContext, SmoothMotionConfig(enabled = false))
+            }
             repeatMode = Player.REPEAT_MODE_ONE
             videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
             setHandleAudioBecomingNoisy(true)
@@ -120,6 +130,11 @@ class FeedPlayerState(
     }
 
     val preloadManager: DefaultPreloadManager = builder.build()
+
+    fun smoothMotionFor(player: ExoPlayer): SmoothMotion? {
+        verifyMainThread()
+        return smoothMotionPlayers[player]
+    }
 
     /** Учёт отданного в прогрев. Вся арифметика — в [FeedPreloadRegistry]. */
     private val registry = FeedPreloadRegistry<MediaItem>()
@@ -280,6 +295,8 @@ class FeedPlayerState(
     fun release() {
         verifyMainThread()
         registry.clear()
+        smoothMotionPlayers.values.forEach(SmoothMotion::release)
+        smoothMotionPlayers.clear()
         playerPool.release()
         preloadManager.release()
     }

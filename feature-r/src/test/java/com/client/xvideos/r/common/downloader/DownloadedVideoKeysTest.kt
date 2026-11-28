@@ -1,6 +1,10 @@
 package com.client.xvideos.r.common.downloader
 
+import com.client.xvideos.r.common.export.RedExportFiles
+import com.client.xvideos.r.common.export.RifeExportModel
+import com.client.xvideos.r.model.GifsInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +56,90 @@ class DownloadedVideoKeysTest {
         val scan = readRedDownloads(tempDir.root)
         assertTrue(scan.videoKeys.isEmpty())
         assertEquals(0L, scan.totalBytes)
+    }
+
+    @Test
+    fun `готовая копия 120 fps остаётся доступной после удаления оригинала`() {
+        val files = RedExportFiles(tempDir.root, "author", "abc")
+        files.source.parentFile!!.mkdirs()
+        files.output.parentFile!!.mkdirs()
+        files.source.writeBytes(ByteArray(20))
+        files.sourceInfo.writeText("""{"userName":"author","id":"abc"}""")
+        files.sourceInfo.copyTo(files.outputInfo)
+        files.output.writeBytes(ByteArray(50))
+        files.temporary.writeBytes(ByteArray(80))
+
+        val withOriginal = readRedDownloads(tempDir.root)
+        assertEquals(listOf("abc"), withOriginal.list.map { it.id })
+        assertTrue(withOriginal.showsOriginal(withOriginal.list.single()))
+        assertEquals(mapOf("author/abc" to 20L), withOriginal.videoSizes)
+        assertEquals(mapOf("author/abc" to mapOf(RifeExportModel.V425 to 50L)), withOriginal.exportSizes)
+        assertEquals(70L + files.sourceInfo.length() + files.outputInfo.length(), withOriginal.totalBytes)
+
+        files.source.delete()
+        files.sourceInfo.delete()
+        val copyOnly = readRedDownloads(tempDir.root)
+        assertEquals(listOf("abc"), copyOnly.list.map { it.id })
+        assertTrue(copyOnly.videoKeys.isEmpty())
+        assertFalse(copyOnly.showsOriginal(copyOnly.list.single()))
+        assertEquals(mapOf(RifeExportModel.V425 to 50L), copyOnly.exportsFor(copyOnly.list.single()))
+        assertEquals(listOf("author/abc/V425"), copyOnly.downloadRows(DownloadSort.DATE).map(RedDownloadRow::key))
+    }
+
+    @Test
+    fun `просмотр загрузок использует тот же порядок оригиналов и копий что и список`() {
+        val first = GifsInfo(userName = "author", id = "first")
+        val second = GifsInfo(userName = "author", id = "second")
+        val scan = RedDownloadsScan(
+            list = listOf(second, first),
+            videoSizes = mapOf("author/first" to 20L, "author/second" to 10L),
+            totalBytes = 100L,
+            exportSizes = mapOf("author/first" to mapOf(RifeExportModel.ANVIL to 70L)),
+        )
+
+        assertEquals(
+            listOf("author/second", "author/first", "author/first/ANVIL"),
+            scan.downloadRows(DownloadSort.DATE).map(RedDownloadRow::key),
+        )
+    }
+
+    @Test
+    fun `копии разных моделей учитываются и удаляются отдельно`() {
+        val original = RedExportFiles(tempDir.root, "author", "abc")
+        val lite = RedExportFiles(tempDir.root, "author", "abc", RifeExportModel.V425_LITE)
+        val newer = RedExportFiles(tempDir.root, "author", "abc", RifeExportModel.V426)
+        val fast = RedExportFiles(tempDir.root, "author", "abc", RifeExportModel.SMOOTH_MOTION)
+        val anvil = RedExportFiles(tempDir.root, "author", "abc", RifeExportModel.ANVIL)
+        original.output.parentFile!!.mkdirs()
+        listOf(original, lite, newer, fast, anvil).forEachIndexed { index, files ->
+            files.output.writeBytes(ByteArray(index + 1))
+            files.outputInfo.writeText("""{"userName":"author","id":"abc"}""")
+        }
+
+        val all = readRedDownloads(tempDir.root)
+        assertEquals(listOf("abc"), all.list.map { it.id })
+        assertEquals(
+            mapOf(
+                RifeExportModel.V425 to 1L,
+                RifeExportModel.V425_LITE to 2L,
+                RifeExportModel.V426 to 3L,
+                RifeExportModel.SMOOTH_MOTION to 4L,
+                RifeExportModel.ANVIL to 5L,
+            ),
+            all.exportsFor(all.list.single()),
+        )
+        original.output.delete()
+        original.outputInfo.delete()
+        val remaining = readRedDownloads(tempDir.root)
+        assertEquals(
+            mapOf(
+                RifeExportModel.V425_LITE to 2L,
+                RifeExportModel.V426 to 3L,
+                RifeExportModel.SMOOTH_MOTION to 4L,
+                RifeExportModel.ANVIL to 5L,
+            ),
+            remaining.exportsFor(remaining.list.single()),
+        )
     }
 
     @Test

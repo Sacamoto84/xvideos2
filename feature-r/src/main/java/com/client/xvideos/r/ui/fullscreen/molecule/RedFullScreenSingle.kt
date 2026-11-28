@@ -21,18 +21,20 @@ import cafe.adriel.voyager.navigator.Navigator
 import com.client.xvideos.common.videoplayer.feed.rememberFeedPlayerState
 import com.client.xvideos.r.common.downloader.DownloadRed
 import com.client.xvideos.r.model.GifsInfo
+import com.client.xvideos.r.ui.fullscreen.ExportedRedVideo
 import com.client.xvideos.r.ui.fullscreen.model.RedFullScreenPlayerState
 
 /**
  * Экран одного ролика — вход без ленты (`feedKey == null`).
  */
 @Composable
-fun RedFullScreenSingle(
+internal fun RedFullScreenSingle(
     item: GifsInfo,
     player: RedFullScreenPlayerState,
     downloadRed: DownloadRed,
     navigator: Navigator,
     pageOverlay: @Composable (item: GifsInfo, onBack: () -> Unit) -> Unit,
+    exportedVideo: ExportedRedVideo? = null,
 ) {
     var isVideoBuffering by remember { mutableStateOf(false) }
     var isZoomed by remember { mutableStateOf(false) }
@@ -57,7 +59,7 @@ fun RedFullScreenSingle(
     }
     BackHandler(enabled = !isZoomed, onBack = handleBack)
 
-    val feedState = rememberFeedPlayerState(poolCapacity = 1)
+    val feedState = rememberFeedPlayerState(poolCapacity = 1, allowInterpolation = exportedVideo == null)
 
     // Без этого statusControl.currentPlayingIndex остаётся C.INDEX_UNSET, политика
     // всегда отдаёт CACHED_ONLY, и preload-менеджер на этом экране не делает ничего.
@@ -81,6 +83,7 @@ fun RedFullScreenSingle(
             onBuffering = handleBuffering,
             onZoomChanged = handleZoomChanged,
             resetZoomTrigger = resetZoomTrigger,
+            exportedVideo = exportedVideo,
             overlay = { pageOverlay(item, handleBack) },
         )
     }
