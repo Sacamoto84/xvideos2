@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import com.client.xvideos.r.common.export.EngineBenchmarkResult
+import com.client.xvideos.r.common.export.INTERPOLATION_BENCHMARK_SOURCE_FPS
 import com.client.xvideos.r.common.export.InterpolationBenchmarkMode
 import com.client.xvideos.r.common.export.OpenSvpFlowOptions
 import com.client.xvideos.r.common.export.OpenSvpFlowPreset
@@ -45,6 +47,7 @@ import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 
 @Composable
 fun InterpolationBenchmarkDialog(
@@ -55,7 +58,8 @@ fun InterpolationBenchmarkDialog(
 ) {
     val context = LocalContext.current
     val export = mode == InterpolationBenchmarkMode.OPEN_SVPFLOW_EXPORT
-    val fps = if (export) RED_EXPORT_FPS else targetFps
+    val fps = if (!export && (targetFps == 60 || targetFps == 90)) targetFps else RED_EXPORT_FPS
+    val intermediateFrames = fps / INTERPOLATION_BENCHMARK_SOURCE_FPS - 1
     var measuring by remember { mutableStateOf(true) }
     var benchmark by remember { mutableStateOf<EngineBenchmarkResult?>(null) }
     var engineError by remember { mutableStateOf<String?>(null) }
@@ -83,22 +87,34 @@ fun InterpolationBenchmarkDialog(
         title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1080×1920 · 30 → $fps fps")
+                Text("1080×1920 · $INTERPOLATION_BENCHMARK_SOURCE_FPS → $fps fps")
                 if (export) {
                     val profile = OpenSvpFlowPreset.fromOptions(options)?.label ?: "Пользовательский"
                     Text("$profile · синтез ${options.processingPercent}% · блок ${options.blockSize}×${options.blockSize}")
-                    Text("Замер синтеза без кодирования MP4")
                 }
                 if (measuring) {
-                    Text("Замер времени обработки пары кадров…")
+                    Text("Замер скорости обработки…")
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 engineError?.let { Text(it) }
                 benchmark?.let { result ->
-                    Text("На пару кадров — медиана ${decimal(result.medianMs)} мс, P95 ${decimal(result.p95Ms)} мс")
-                    Text("Первая пара с запуском — ${decimal(result.firstPairMs)} мс")
-                    Text("Скорость — ${decimal(1000 / result.meanMs)} пар/с")
-                    if (!export) Text("Дольше бюджета 33,3 мс — ${result.latePairs} из ${result.pairs} пар")
+                    Text("Score — ${result.score}", style = MaterialTheme.typography.titleMedium)
+                    Text("Скорость обработки — ${decimal(result.outputFramesPerSecond)} выходных кадров/с")
+                    Text("На 1 с исходного видео — ≈ ${decimal(result.secondsPerSourceSecond, 2)} с обработки")
+                    Text("100 баллов — обработка 1 с видео за 1 с. Сравнивай Score при одинаковом целевом fps.")
+                    Text(if (intermediateFrames == 1) {
+                        "Между двумя соседними исходными кадрами строится 1 промежуточный кадр."
+                    } else {
+                        "Между двумя соседними исходными кадрами строятся $intermediateFrames промежуточных кадра."
+                    })
+                    Text("На этот шаг — медиана ${decimal(result.medianMs)} мс, P95 ${decimal(result.p95Ms)} мс")
+                    Text("Первый шаг с запуском — ${decimal(result.firstIntervalMs)} мс")
+                    if (export) {
+                        Text("Скорость измерена без декодирования и кодирования MP4.")
+                    } else {
+                        val budgetMs = 1_000.0 / INTERPOLATION_BENCHMARK_SOURCE_FPS
+                        Text("Дольше бюджета ${decimal(budgetMs)} мс — ${result.lateIntervals} из ${result.intervals} шагов")
+                    }
                 }
                 if (runningPlayback) {
                     Text("Воспроизведение тестового ролика · 8 с")
@@ -112,6 +128,7 @@ fun InterpolationBenchmarkDialog(
                 }
                 playbackError?.let { Text(it) }
                 playback?.let { result ->
+                    Text("Вывод плеера — ${result.outputFps?.let { "${decimal(it)} кадров/с" } ?: "нет данных"}")
                     Text("Время воспроизведения — ${decimal(result.elapsedMs / 1000.0)} с")
                     Text("Пропущено плеером — ${result.dropped ?: "нет данных"}")
                     Text("Промежуточных кадров передано плееру — ${result.generated}")
@@ -125,6 +142,7 @@ fun InterpolationBenchmarkDialog(
 
 private data class PlaybackBenchmarkResult(
     val elapsedMs: Long,
+    val outputFps: Double?,
     val dropped: Int?,
     val generated: Long,
     val note: String?,
@@ -142,16 +160,27 @@ private fun BenchmarkPlayback(
         ExoPlayer.Builder(context, DefaultRenderersFactory(context)
             .experimentalSetEnableMediaCodecVideoRendererPrewarming(false)).build()
     }
-    val smooth = remember { SmoothMotion.install(player, context, SmoothMotionConfig(maxFps = targetFps)) }
+    val smooth = remember {
+        SmoothMotion.install(player, context, SmoothMotionConfig(
+            maxFps = targetFps,
+            redrawPausedFrameOnSurfaceChange = false,
+        ))
+    }
 
     DisposableEffect(player) {
-        var started = SystemClock.elapsedRealtime()
+        var started: Long? = null
+        val outputFrames = AtomicInteger()
+        player.setVideoFrameMetadataListener { _, _, _, _ -> outputFrames.incrementAndGet() }
         val listener = object : Player.Listener {
-            override fun onRenderedFirstFrame() { started = SystemClock.elapsedRealtime() }
+            override fun onRenderedFirstFrame() {
+                if (started == null) started = SystemClock.elapsedRealtime()
+            }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState != Player.STATE_ENDED) return
                 val counters = player.videoDecoderCounters?.also { it.ensureUpdated() }
+                val elapsedMs = started?.let { SystemClock.elapsedRealtime() - it } ?: 0L
+                val frames = outputFrames.get()
                 val note = when (smooth.status.value) {
                     FrameInterpolationStatus.CannotKeepUp -> "SmoothMotion приостановил интерполяцию из-за нагрузки"
                     FrameInterpolationStatus.Hot -> "SmoothMotion ограничен температурой устройства"
@@ -159,7 +188,8 @@ private fun BenchmarkPlayback(
                     else -> null
                 }
                 onResult(PlaybackBenchmarkResult(
-                    elapsedMs = SystemClock.elapsedRealtime() - started,
+                    elapsedMs = elapsedMs,
+                    outputFps = if (elapsedMs > 0 && frames > 0) frames * 1_000.0 / elapsedMs else null,
                     dropped = counters?.droppedBufferCount,
                     generated = smooth.control.synthesized,
                     note = note,
@@ -194,4 +224,4 @@ private fun BenchmarkPlayback(
     )
 }
 
-private fun decimal(value: Double): String = String.format(Locale.getDefault(), "%.1f", value)
+private fun decimal(value: Double, digits: Int = 1): String = String.format(Locale.getDefault(), "%.${digits}f", value)

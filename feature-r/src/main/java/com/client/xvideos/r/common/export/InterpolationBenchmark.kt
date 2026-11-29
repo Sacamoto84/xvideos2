@@ -12,6 +12,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+internal const val INTERPOLATION_BENCHMARK_SOURCE_FPS = 30
 
 enum class InterpolationBenchmarkMode {
     SMOOTH_MOTION,
@@ -19,13 +22,18 @@ enum class InterpolationBenchmarkMode {
 }
 
 internal data class EngineBenchmarkResult(
-    val firstPairMs: Double,
+    val targetFps: Int,
+    val firstIntervalMs: Double,
     val medianMs: Double,
     val p95Ms: Double,
-    val meanMs: Double,
-    val latePairs: Int,
-    val pairs: Int,
-)
+    private val meanMs: Double,
+    val lateIntervals: Int,
+    val intervals: Int,
+) {
+    val secondsPerSourceSecond: Double get() = meanMs * INTERPOLATION_BENCHMARK_SOURCE_FPS / 1_000
+    val outputFramesPerSecond: Double get() = targetFps / secondsPerSourceSecond
+    val score: Int get() = (100 / secondsPerSourceSecond).roundToInt()
+}
 
 @OptIn(UnstableApi::class)
 internal suspend fun benchmarkInterpolationEngine(
@@ -36,7 +44,7 @@ internal suspend fun benchmarkInterpolationEngine(
 ): EngineBenchmarkResult = withContext(Dispatchers.Default) {
     val width = 1080
     val height = 1920
-    val phases = targetFps.coerceIn(60, 120) / 30
+    val phases = targetFps / INTERPOLATION_BENCHMARK_SOURCE_FPS
     val display = GlUtil.getDefaultEglDisplay()
     val egl = GlUtil.createEglContext(EGL14.EGL_NO_CONTEXT, display, 3, GlUtil.EGL_CONFIG_ATTRIBUTES_RGBA_8888)
     var surface: EGLSurface? = null
@@ -57,28 +65,30 @@ internal suspend fun benchmarkInterpolationEngine(
         frames.swap()
         val startupNs = System.nanoTime() - startup
         val samples = DoubleArray(24)
-        var firstPairMs = 0.0
-        for (pair in 0..samples.size + 1) {
+        var firstIntervalMs = 0.0
+        for (interval in 0..samples.size + 1) {
             ensureActive()
-            drawBenchmarkPattern(texture, pair + 1)
+            drawBenchmarkPattern(texture, interval + 1)
             GL.glFinish()
             val started = System.nanoTime()
             frames.read(texture)
-            for (phase in 1 until phases) frames.render(phase.toFloat() / phases, 1f / phases)
+            // Count the original at the end of each interval along with its synthesized frames.
+            for (phase in 1..phases) frames.render(phase.toFloat() / phases, 1f / phases)
             frames.swap()
             GL.glFinish()
             val elapsed = System.nanoTime() - started
-            if (pair == 0) firstPairMs = (elapsed + startupNs) / 1_000_000.0
-            if (pair >= 2) samples[pair - 2] = elapsed / 1_000_000.0
+            if (interval == 0) firstIntervalMs = (elapsed + startupNs) / 1_000_000.0
+            if (interval >= 2) samples[interval - 2] = elapsed / 1_000_000.0
         }
         samples.sort()
         EngineBenchmarkResult(
-            firstPairMs = firstPairMs,
+            targetFps = targetFps,
+            firstIntervalMs = firstIntervalMs,
             medianMs = (samples[samples.size / 2 - 1] + samples[samples.size / 2]) / 2,
             p95Ms = samples[ceil(0.95 * samples.size).toInt() - 1],
             meanMs = samples.average(),
-            latePairs = samples.count { it > 1000.0 / 30 },
-            pairs = samples.size,
+            lateIntervals = samples.count { it > 1000.0 / INTERPOLATION_BENCHMARK_SOURCE_FPS },
+            intervals = samples.size,
         )
     } finally {
         try {
@@ -98,15 +108,15 @@ internal suspend fun benchmarkInterpolationEngine(
 }
 
 @OptIn(UnstableApi::class)
-private fun drawBenchmarkPattern(texture: GlTextureInfo, pair: Int) {
+private fun drawBenchmarkPattern(texture: GlTextureInfo, frameIndex: Int) {
     GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, texture.fboId)
     GL.glDisable(GL.GL_SCISSOR_TEST)
     GL.glClearColor(0.16f, 0.24f, 0.34f, 1f)
     GL.glClear(GL.GL_COLOR_BUFFER_BIT)
     GL.glEnable(GL.GL_SCISSOR_TEST)
     for (block in 0 until 48) {
-        val x = (block * 137 + pair * (4 + block % 17)) % texture.width
-        val y = (block * 181 + pair * (6 + block % 13)) % texture.height
+        val x = (block * 137 + frameIndex * (4 + block % 17)) % texture.width
+        val y = (block * 181 + frameIndex * (6 + block % 13)) % texture.height
         GL.glScissor(x, y, 82 + block * 7 % 113, 64 + block * 11 % 171)
         GL.glClearColor(block % 5 / 4f, block % 7 / 6f, block % 11 / 10f, 1f)
         GL.glClear(GL.GL_COLOR_BUFFER_BIT)
