@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.client.xvideos.common.videoplayer.filters.VideoFilterMode
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -61,6 +62,7 @@ fun ComposeVideoPlayer(
     resetZoomTrigger: Int = 0,
     onZoomChanged: ((Boolean) -> Unit)? = null,
     swipeSeekSeconds: Int? = null,
+    videoFilterMode: VideoFilterMode = VideoFilterMode.Disabled,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -134,7 +136,7 @@ fun ComposeVideoPlayer(
                     }
                 )
         ) {
-            StaticPlayer(playerHost = playerHost, autoRotate = autoRotate)
+            StaticPlayer(playerHost, autoRotate, videoFilterMode)
         }
 
         // Всплывающий индикатор масштаба (HUD)

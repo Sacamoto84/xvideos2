@@ -16,7 +16,7 @@ import kotlin.math.pow
 @OptIn(UnstableApi::class)
 fun createVideoFilterEffect(context: Context): Effect {
     val preferences = VideoFilterPreferences.get(context)
-    return VideoFilterEffect(preferences) { preferences.values }
+    return VideoFilterEffect(preferences) { preferences.appliedValues }
 }
 
 @OptIn(UnstableApi::class)

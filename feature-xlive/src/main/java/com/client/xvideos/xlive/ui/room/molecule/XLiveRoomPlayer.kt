@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.client.xvideos.common.videoplayer.filters.VideoFilterMode
 import com.client.xvideos.common.videoplayer.local.molecule.LocalPlayerFullScreenTopBar
 import com.client.xvideos.common.videoplayer.model.PlayerPlaybackCallbacks
 import com.client.xvideos.common.videoplayer.model.PlayerPlaybackConfig
@@ -106,6 +107,7 @@ fun XLiveRoomPlayer(
     }
 
     var areControlsVisible by remember { mutableStateOf(true) }
+    var showFilters by remember(isFullScreen) { mutableStateOf(false) }
     val zoomState = rememberZoomState(maxScale = MAX_ZOOM_SCALE)
     val scope = rememberCoroutineScope()
 
@@ -115,8 +117,8 @@ fun XLiveRoomPlayer(
         zoomState.reset()
     }
 
-    LaunchedEffect(isFullScreen, areControlsVisible) {
-        if (isFullScreen && areControlsVisible) {
+    LaunchedEffect(isFullScreen, areControlsVisible, showFilters) {
+        if (isFullScreen && areControlsVisible && !showFilters) {
             delay(CONTROLS_AUTO_HIDE_DELAY_MS)
             areControlsVisible = false
         }
@@ -139,7 +141,12 @@ fun XLiveRoomPlayer(
                     onTap = { if (isFullScreen) areControlsVisible = !areControlsVisible },
                 )
         ) {
-            CMPPlayer2(modifier = Modifier.fillMaxSize(), config = config, callbacks = callbacks)
+            CMPPlayer2(
+                modifier = Modifier.fillMaxSize(),
+                config = config,
+                callbacks = callbacks,
+                videoFilterMode = VideoFilterMode.forFullscreen(isFullScreen),
+            )
         }
         if (hlsUrl.isBlank()) {
             CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
@@ -162,7 +169,12 @@ fun XLiveRoomPlayer(
             ) {
                 LocalPlayerFullScreenTopBar(
                     title = title,
-                    onBack = onExitFullScreen
+                    onBack = onExitFullScreen,
+                    filtersExpanded = showFilters,
+                    onFiltersExpandedChange = { expanded ->
+                        if (expanded) areControlsVisible = true
+                        showFilters = expanded
+                    },
                 )
             }
         }

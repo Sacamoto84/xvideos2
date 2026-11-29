@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.client.xvideos.common.videoplayer.filters.VideoFilterMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
@@ -114,6 +115,7 @@ fun LocalVideoPlayerContent(
 
     // Видимость панелей: на весь экран они прячутся по таймеру и возвращаются тапом.
     var areControlsVisible by remember { mutableStateOf(true) }
+    var showFilters by remember(isFullScreen) { mutableStateOf(false) }
 
     // Палец ведёт ползунок: позиция под пальцем для превью кадра из сетки,
     // собранной из самого файла. Ролик перематывается один раз — при отпускании.
@@ -147,8 +149,9 @@ fun LocalVideoPlayerContent(
 
     // Автоскрытие панелей через 3,5 с на весь экран, пока ролик играет и меню скорости/ползунок не открыты.
     val isScrubbing by remember { derivedStateOf { scrub != null } }
-    LaunchedEffect(isFullScreen, areControlsVisible, host.isPaused, isSpeedMenuOpen, isScrubbing) {
-        if (shouldAutoHideControls(isFullScreen, areControlsVisible, host.isPaused, isSpeedMenuOpen, isScrubbing)) {
+    val isPlayerMenuOpen = isSpeedMenuOpen || showFilters
+    LaunchedEffect(isFullScreen, areControlsVisible, host.isPaused, isPlayerMenuOpen, isScrubbing) {
+        if (shouldAutoHideControls(isFullScreen, areControlsVisible, host.isPaused, isPlayerMenuOpen, isScrubbing)) {
             delay(3500)
             areControlsVisible = false
         }
@@ -241,6 +244,7 @@ fun LocalVideoPlayerContent(
             onTap = onTap,
             // Свайп по видео влево-вправо — ±5 с.
             swipeSeekSeconds = 5,
+            videoFilterMode = VideoFilterMode.forFullscreen(isFullScreen),
             overlay = {
                 LocalVideoPlayerOverlay(
                     host = host,
@@ -253,6 +257,11 @@ fun LocalVideoPlayerContent(
                     scrubProvider = scrubProvider,
                     muted = muted,
                     actions = overlayActions,
+                    filtersExpanded = showFilters,
+                    onFiltersExpandedChange = { expanded ->
+                        if (expanded) areControlsVisible = true
+                        showFilters = expanded
+                    },
                 )
             }
         )

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.client.xvideos.common.videoplayer.filters.VideoFiltersControl
 import androidx.compose.ui.unit.sp
 import com.client.xvideos.common.videoplayer.local.model.panelTouchTarget
 
@@ -41,6 +42,8 @@ fun LocalPlayerFullScreenTopBar(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    filtersExpanded: Boolean = false,
+    onFiltersExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -76,12 +79,17 @@ fun LocalPlayerFullScreenTopBar(
             Text(
                 text = title,
                 color = Color.White,
+                modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        } else {
+            Spacer(Modifier.weight(1f))
         }
+
+        onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it) }
     }
 }
 

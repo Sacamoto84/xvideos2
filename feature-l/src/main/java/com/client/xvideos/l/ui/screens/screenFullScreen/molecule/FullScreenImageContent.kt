@@ -1,7 +1,12 @@
 package com.client.xvideos.l.ui.screens.screenFullScreen.molecule
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -19,6 +24,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.noRippleClickable
 import com.client.xvideos.common.settings.Settings
+import com.client.xvideos.common.videoplayer.filters.VideoFiltersControl
+import com.client.xvideos.l.model.lAnimationVideoUrl
 import com.client.xvideos.l.ui.element.expandMenu.ExpandMenu
 import com.client.xvideos.l.ui.element.expandMenu.ExpandMenuP2pHost
 import com.client.xvideos.l.ui.element.expandMenu.ExpandMenuViewModel
@@ -43,6 +50,9 @@ internal fun FullScreenImageContent(
 ) {
     val coroutineScope = rememberCoroutineScope()
     var rotate by remember { mutableStateOf(false) }
+    val currentItem = state.filteredPic.getOrNull(pagerState.settledPage) ?: state.item
+    val hasVideo = currentItem.lAnimationVideoUrl() != null
+    var showFilters by remember(currentItem, state.isFullScreen) { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -132,6 +142,8 @@ internal fun FullScreenImageContent(
             onVideoMutedToggle = onVideoMutedToggle,
             onShowInfoDialog = onShowInfo,
             modifier = Modifier.align(Alignment.TopStart),
+            filtersExpanded = showFilters && !state.isFullScreen,
+            onFiltersExpandedChange = if (hasVideo && !state.isFullScreen) ({ showFilters = it }) else null,
             expandMenuContent = {
                 ExpandMenu(
                     state.expandMenu,
@@ -142,6 +154,15 @@ internal fun FullScreenImageContent(
                 )
             }
         )
+
+        if (state.isFullScreen && hasVideo) {
+            VideoFiltersControl(
+                expanded = showFilters,
+                onExpandedChange = { showFilters = it },
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.End)),
+            )
+        }
 
         ExpandMenuP2pHost(expandMenuViewModel)
 

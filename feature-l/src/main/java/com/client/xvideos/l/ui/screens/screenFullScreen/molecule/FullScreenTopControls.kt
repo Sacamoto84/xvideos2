@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.client.xvideos.common.videoplayer.filters.VideoFiltersControl
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,9 @@ fun FullScreenTopControls(
     onVideoMutedToggle: () -> Unit,
     onShowInfoDialog: () -> Unit,
     modifier: Modifier = Modifier,
-    expandMenuContent: @Composable () -> Unit = {}
+    expandMenuContent: @Composable () -> Unit = {},
+    filtersExpanded: Boolean = false,
+    onFiltersExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -88,6 +91,7 @@ fun FullScreenTopControls(
                 modifier = Modifier.avoidCamera(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it) }
                 HintTooltip(text = "Информация о картинке") {
                     IconButton(onClick = onShowInfoDialog) {
                         Icon(

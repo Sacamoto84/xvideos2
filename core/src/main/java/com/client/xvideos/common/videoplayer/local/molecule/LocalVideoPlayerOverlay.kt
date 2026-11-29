@@ -36,6 +36,8 @@ internal fun BoxScope.LocalVideoPlayerOverlay(
     scrubProvider: () -> SeekScrub?,
     muted: Boolean,
     actions: LocalVideoPlayerOverlayActions,
+    filtersExpanded: Boolean,
+    onFiltersExpandedChange: (Boolean) -> Unit,
 ) {
     PlayPauseFeedback(playbackFeedback, Modifier.align(Alignment.Center))
 
@@ -48,7 +50,12 @@ internal fun BoxScope.LocalVideoPlayerOverlay(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
         ) {
-            LocalPlayerFullScreenTopBar(title = title, onBack = actions.onExitFullScreen)
+            LocalPlayerFullScreenTopBar(
+                title = title,
+                onBack = actions.onExitFullScreen,
+                filtersExpanded = filtersExpanded,
+                onFiltersExpandedChange = onFiltersExpandedChange,
+            )
         }
     }
 

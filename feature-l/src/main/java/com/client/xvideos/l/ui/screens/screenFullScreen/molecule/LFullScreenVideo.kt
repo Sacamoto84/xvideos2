@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.client.xvideos.common.noRippleClickable
+import com.client.xvideos.common.videoplayer.filters.VideoFilterMode
 import com.client.xvideos.common.videoplayer.host.MediaPlayerHost
 import com.client.xvideos.common.videoplayer.model.ScreenResize
 import com.client.xvideos.common.videoplayer.ui.VideoPlayerWithMenuContent
@@ -105,7 +106,8 @@ internal fun LFullScreenVideo(
             autoRotate = rotate,
             seekDragEnabled = seekDragEnabled,
             resetZoomTrigger = resetZoomTrigger,
-            onZoomChanged = onZoomChanged
+            onZoomChanged = onZoomChanged,
+            videoFilterMode = VideoFilterMode.Active,
         )
 
         AnimatedVisibility(

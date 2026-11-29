@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.client.xvideos.common.videoplayer.filters.VideoFiltersControl
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -47,6 +48,8 @@ fun PlayerFullScreenTopBar(
     onExpandedChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    filtersExpanded: Boolean = false,
+    onFiltersExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -96,6 +99,8 @@ fun PlayerFullScreenTopBar(
         }
 
         Spacer(modifier = Modifier.width(8.dp))
+
+        onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it) }
 
         X_DashboardExpandMenu(
             isFavorite = isFavorite,

@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.client.xvideos.common.videoplayer.filters.VideoFilterMode
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -184,6 +185,7 @@ fun VideoPlayerContentView(
 
     // Состояния видимости элементов управления и масштабирования (pinch-to-zoom)
     var areControlsVisible by remember { mutableStateOf(true) }
+    var showFilters by remember(isFullScreen) { mutableStateOf(false) }
     var isMenuExpanded by remember { mutableStateOf(false) }
     var isZoomed by remember { mutableStateOf(false) }
     var resetZoomTrigger by remember { mutableIntStateOf(0) }
@@ -225,8 +227,9 @@ fun VideoPlayerContentView(
     // Автоматическое скрытие контроллеров через 3.5 секунды неактивности при воспроизведении на полном экране
     // (если меню не открыто и палец не ведёт ползунок)
     val isScrubbing = scrub != null
-    LaunchedEffect(isFullScreen, areControlsVisible, host.isPaused, isMenuExpanded, isScrubbing) {
-        if (shouldAutoHideControls(isFullScreen, areControlsVisible, host.isPaused, isMenuExpanded, isScrubbing)) {
+    val isPlayerMenuOpen = isMenuExpanded || showFilters
+    LaunchedEffect(isFullScreen, areControlsVisible, host.isPaused, isPlayerMenuOpen, isScrubbing) {
+        if (shouldAutoHideControls(isFullScreen, areControlsVisible, host.isPaused, isPlayerMenuOpen, isScrubbing)) {
             delay(3500)
             areControlsVisible = false
         }
@@ -326,6 +329,7 @@ fun VideoPlayerContentView(
             onTap = onTap,
             // Свайп по видео влево-вправо — ±5 с.
             swipeSeekSeconds = 5,
+            videoFilterMode = VideoFilterMode.forFullscreen(isFullScreen),
             overlay = {
                 PlayPauseFeedback(playbackFeedback, Modifier.align(Alignment.Center))
 
@@ -350,6 +354,11 @@ fun VideoPlayerContentView(
                             onSaveToGallery = onSaveToGallery,
                             onExpandedChange = { isMenuExpanded = it },
                             onBack = onExitFullScreen,
+                            filtersExpanded = showFilters,
+                            onFiltersExpandedChange = { expanded ->
+                                if (expanded) areControlsVisible = true
+                                showFilters = expanded
+                            },
                         )
                     }
                 } else {

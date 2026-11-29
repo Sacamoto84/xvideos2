@@ -14,7 +14,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.Navigator
-import com.client.xvideos.common.videoplayer.filters.VideoFiltersSheet
 import com.client.xvideos.r.common.UsersRed
 import com.client.xvideos.r.common.block.BlockRed
 import com.client.xvideos.r.common.downloader.DownloadRed
@@ -71,7 +70,8 @@ fun RedFullScreenPageOverlay(
         isDownloaded = isDownloaded,
         onAvatarClick = { navigator.push(ScreenRedProfile(item.userName)) },
         onBack = onBack,
-        onShowFilters = { showFilters = true },
+        filtersExpanded = showFilters,
+        onFiltersExpandedChange = { showFilters = it },
         onToggleRotate = {
             player.autoRotate = !player.autoRotate
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -103,7 +103,6 @@ fun RedFullScreenPageOverlay(
             )
         }
     )
-    if (showFilters) VideoFiltersSheet(onDismiss = { showFilters = false })
 }
 
 @Preview

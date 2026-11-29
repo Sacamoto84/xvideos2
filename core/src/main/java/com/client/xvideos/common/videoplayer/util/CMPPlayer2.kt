@@ -20,6 +20,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.ui.compose.ContentFrame
+import com.client.xvideos.common.videoplayer.filters.VideoFilterMode
+import com.client.xvideos.common.videoplayer.filters.rememberVideoFilterEffect
 import com.client.xvideos.common.videoplayer.model.PlayerPlaybackCallbacks
 import com.client.xvideos.common.videoplayer.model.PlayerPlaybackConfig
 import com.client.xvideos.common.videoplayer.model.PlayerSpeed
@@ -36,7 +38,8 @@ import kotlinx.coroutines.isActive
 fun CMPPlayer2(
     modifier: Modifier = Modifier,
     config: PlayerPlaybackConfig,
-    callbacks: PlayerPlaybackCallbacks = PlayerPlaybackCallbacks()
+    callbacks: PlayerPlaybackCallbacks = PlayerPlaybackCallbacks(),
+    videoFilterMode: VideoFilterMode = VideoFilterMode.Disabled,
 ) {
     val context = LocalContext.current
     // Буфер берётся при создании плеера (remember(context)), поэтому превью
@@ -45,6 +48,15 @@ fun CMPPlayer2(
     val bufferWindow = playerBufferWindow(hasClips = config.clips.isNotEmpty())
     val minBufferMs = bufferWindow.minMs
     val maxBufferMs = bufferWindow.maxMs
+    val supportsFilters = videoFilterMode != VideoFilterMode.Disabled && config.drmConfig == null
+    val filter = if (supportsFilters) rememberVideoFilterEffect() else null
+    val activeFilter = filter.takeIf { videoFilterMode == VideoFilterMode.Active }
+    val fullscreenEffects = remember(activeFilter, config.autoRotate) {
+        val rotation = rotationToApply(config.autoRotate, effectsApplied = false)?.let { degrees ->
+            ScaleAndRotateTransformation.Builder().setRotationDegrees(degrees).build()
+        }
+        listOfNotNull(rotation, activeFilter)
+    }
 
     val exoPlayer = rememberExoPlayerWithLifecycle(
         config.url,
@@ -61,6 +73,7 @@ fun CMPPlayer2(
         bufferForPlaybackAfterRebufferM = 100,
         playFromTime = config.playFromTime,
         clips = config.clips,
+        initialVideoEffects = fullscreenEffects.takeIf { supportsFilters },
     )
 
     val currentCallbacks by rememberUpdatedState(callbacks)
@@ -88,11 +101,14 @@ fun CMPPlayer2(
         }
     }
 
-    // Эффекты ставим, только когда поворот понадобился: непустой список
-    // включает конвейер обработки кадров, а раньше он включался у каждого
-    // плеера — и у мини-плееров в списках — ради поворота на ноль градусов.
+    // Плеерам с фильтрами конвейер настроен до prepare, чтобы переключать их на ходу.
+    // Остальные плееры запрашивают эффекты только при повороте кадра.
     var rotationEffectsApplied by remember(exoPlayer) { mutableStateOf(false) }
-    LaunchedEffect(exoPlayer, config.autoRotate) {
+    LaunchedEffect(exoPlayer, config.autoRotate, supportsFilters, fullscreenEffects) {
+        if (supportsFilters) {
+            exoPlayer.setVideoEffects(fullscreenEffects)
+            return@LaunchedEffect
+        }
         val degrees = rotationToApply(config.autoRotate, rotationEffectsApplied) ?: return@LaunchedEffect
         val rotateEffect = ScaleAndRotateTransformation.Builder().setRotationDegrees(degrees).build()
         exoPlayer.setVideoEffects(listOf(rotateEffect))
