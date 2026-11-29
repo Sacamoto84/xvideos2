@@ -152,8 +152,9 @@ object Settings {
         SettingElementString(pref, "scroll_buttons_effect", ScrollButtonEffect.BLUR.name)
     }
 
-    val video_frame_interpolation by lazy { SettingElementBoolean(pref, "video_frame_interpolation") }
+    val video_frame_interpolation by lazy { SettingElementBoolean(pref, "video_frame_interpolation", true) }
     val video_frame_interpolation_max_fps by lazy { SettingElementInt(pref, "video_frame_interpolation_max_fps", 120) }
+    val open_svpflow_options by lazy { SettingElementString(pref, "open_svpflow_options") }
 
     /**
      * Включение/выключение DNS-over-HTTPS (DoH).

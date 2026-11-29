@@ -37,6 +37,7 @@ internal suspend fun exportRedVideo(
     source: File,
     output: File,
     model: RedExportModel,
+    openSvpFlowOptions: OpenSvpFlowOptions,
     onProgress: (Int) -> Unit,
 ) {
     val input = withContext(Dispatchers.IO) {
@@ -54,7 +55,10 @@ internal suspend fun exportRedVideo(
         require(durationUs > 0L) { "Не удалось определить длительность видео" }
         when (model) {
             RedExportModel.SMOOTH_MOTION -> Unit
-            RedExportModel.ANVIL -> require(AnvilEngine.isSupported()) { "ANVIL‑S требует поддерживаемый NPU MediaTek" }
+            RedExportModel.OPEN_SVPFLOW -> {
+                require(OpenSvpFlowOptions.isSupported(context)) { "OpenSVPFlow требует ARM64 и OpenGL ES 3.0" }
+                require(!openSvpFlowOptions.gpu || OpenSvpFlowOptions.gpuAvailable()) { "Для экспорта на GPU требуется OpenCL" }
+            }
             else -> error("Этот профиль доступен только для готовых копий")
         }
         ExportInput(width, height, durationUs)
@@ -69,7 +73,7 @@ internal suspend fun exportRedVideo(
             .setEnableFallback(false)
             .build()
         val export = EditedMediaItem.Builder(MediaItem.fromUri(source.toUri()))
-            .setEffects(Effects(emptyList(), listOf(Video120Effect(input.durationUs, model))))
+            .setEffects(Effects(emptyList(), listOf(Video120Effect(input.durationUs, model, openSvpFlowOptions))))
             .build()
         coroutineScope {
             val transformer = Transformer.Builder(context)

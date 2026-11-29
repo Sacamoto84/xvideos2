@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import com.client.xvideos.common.settings.Settings
 import androidx.core.app.NotificationCompat
 import com.client.xvideos.common.snackbar.SnackBar
 import com.client.xvideos.r.common.downloader.DownloadRed
@@ -76,6 +77,9 @@ internal class RedVideoExportService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        val openSvpFlowOptions = if (model == RedExportModel.OPEN_SVPFLOW) {
+            OpenSvpFlowOptions.decode(Settings.open_svpflow_options.field.value)
+        } else OpenSvpFlowOptions.defaultProfile
         task = scope.launch {
             var files: RedExportFiles? = null
             val started = SystemClock.elapsedRealtime()
@@ -87,7 +91,7 @@ internal class RedVideoExportService : Service() {
                     paths.output.parentFile?.mkdirs()
                     paths.temporary.delete()
                 }
-                exportRedVideo(applicationContext, paths.source, paths.temporary, model) { percent ->
+                exportRedVideo(applicationContext, paths.source, paths.temporary, model, openSvpFlowOptions) { percent ->
                     val old = exports.progress.value?.progress
                     if (old != null && percent > old) {
                         exports.update(key, percent)

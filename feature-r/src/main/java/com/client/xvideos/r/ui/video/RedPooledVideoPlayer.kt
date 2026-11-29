@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -33,11 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
@@ -47,7 +48,6 @@ import com.client.xvideos.common.util.KeepScreenOn
 import com.client.xvideos.common.videoplayer.feed.FeedPlayerState
 import com.client.xvideos.common.videoplayer.model.PlayerSpeed
 import com.client.xvideos.r.common.video.PlayerControls
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 import com.client.xvideos.common.settings.Settings
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.padding
@@ -55,14 +55,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
 import com.client.xvideos.common.videoplayer.ui.VideoZoomHud
 import com.client.xvideos.common.videoplayer.ui.isZoomActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import net.engawapg.lib.zoomable.rememberZoomState
 import net.engawapg.lib.zoomable.zoomable
+import timber.log.Timber
 import kotlin.coroutines.resume
 import kotlin.math.absoluteValue
-import com.client.xvideos.common.videoplayer.util.rotationToApply
 
 /**
  * Прежний плеер клампил перемотку длительностью (`coerceAtMost(duration)`).
@@ -156,6 +157,7 @@ fun RedPooledVideoPlayer(
     resetZoomTrigger: Int = 0,
     speed: PlayerSpeed = PlayerSpeed.DEFAULT,
     allowInterpolation: Boolean = true,
+    enableVideoFilters: Boolean = false,
 ) {
     val mediaItem = remember(feedState, index, url) { feedState.mediaItemFor(index, url) }
 
@@ -166,6 +168,7 @@ fun RedPooledVideoPlayer(
         // Всё, что страница ставит на плеер, она выставляет заново при получении —
         // эффектами с ключом `player` ниже, а не снимает при возврате в пул.
         playerSetup = { exo ->
+            feedState.applyVideoEffects(exo, autoRotate, enableVideoFilters)
             exo.setMediaSource(feedState.mediaSourceFor(mediaItem, index))
             exo.prepare()
         },
@@ -185,9 +188,14 @@ fun RedPooledVideoPlayer(
     }
 
     val currentOnBufferingChanged by rememberUpdatedState(onBufferingChanged)
-    var isBuffering by remember(player) { mutableStateOf(true) }
-    LaunchedEffect(isBuffering, isCurrentPage) {
-        if (isCurrentPage) currentOnBufferingChanged(isBuffering)
+    val currentPlay by rememberUpdatedState(play)
+    val currentIsCurrentPage by rememberUpdatedState(isCurrentPage)
+    var isBuffering by remember(player, mediaItem) { mutableStateOf(true) }
+    var playbackError by remember(player, mediaItem) { mutableStateOf<PlaybackException?>(null) }
+    var autoRetried by remember(player, mediaItem) { mutableStateOf(false) }
+
+    LaunchedEffect(isBuffering, playbackError, isCurrentPage) {
+        if (isCurrentPage) currentOnBufferingChanged(isBuffering && playbackError == null)
     }
 
     val appLockActive = LocalAppLockActive.current
@@ -228,19 +236,21 @@ fun RedPooledVideoPlayer(
         player?.setPlaybackSpeed(speed.speed)
     }
 
-    // Эффекты ставим, только когда поворот понадобился: непустой список
-    // включает конвейер обработки кадров, а раньше он включался у каждого
-    // плеера ленты ради поворота на ноль градусов. Плеер из пула мог получить
-    // эффекты на прежней странице — это помнит пул.
-    LaunchedEffect(player, autoRotate) {
-        val exo = player ?: return@LaunchedEffect
-        val degrees = rotationToApply(autoRotate, feedState.hasVideoEffects(exo)) ?: return@LaunchedEffect
-        val rotate = ScaleAndRotateTransformation.Builder().setRotationDegrees(degrees).build()
-        exo.setVideoEffects(listOfNotNull(rotate, smoothMotion?.effect))
-        feedState.markVideoEffects(exo)
+    // Начальная цепочка эффектов ставится в playerSetup до prepare; при смене autoRotate
+    // или enableVideoFilters FeedPlayerState применяет её повторно только при реальном отличии.
+    LaunchedEffect(player, autoRotate, enableVideoFilters) {
+        player?.let { feedState.applyVideoEffects(it, autoRotate, enableVideoFilters) }
     }
 
-    DisposableEffect(player) {
+    fun startOrRetryPlayback(exo: ExoPlayer) {
+        playbackError = null
+        isBuffering = true
+        exo.setMediaSource(feedState.mediaSourceFor(mediaItem, index))
+        exo.prepare()
+        exo.playWhenReady = currentPlay && currentIsCurrentPage && !appLockActive.value
+    }
+
+    DisposableEffect(player, mediaItem) {
         val exo = player
         if (exo == null) {
             onDispose { }
@@ -248,10 +258,36 @@ fun RedPooledVideoPlayer(
             val listener = object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     isBuffering = playbackState == Player.STATE_BUFFERING
+                    if (playbackState == Player.STATE_READY) {
+                        playbackError = null
+                    }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    Timber.w(
+                        error,
+                        "RedPooledVideoPlayer: playback error index=%d code=%s",
+                        index,
+                        error.errorCodeName,
+                    )
+                    if (!autoRetried) {
+                        autoRetried = true
+                        startOrRetryPlayback(exo)
+                    } else {
+                        isBuffering = false
+                        playbackError = error
+                    }
                 }
             }
             exo.addListener(listener)
-            isBuffering = exo.playbackState == Player.STATE_BUFFERING
+            val existingError = exo.playerError
+            if (existingError != null && !autoRetried) {
+                autoRetried = true
+                startOrRetryPlayback(exo)
+            } else {
+                playbackError = existingError
+                isBuffering = existingError == null && exo.playbackState == Player.STATE_BUFFERING
+            }
             onDispose { exo.removeListener(listener) }
         }
     }
@@ -415,13 +451,20 @@ fun RedPooledVideoPlayer(
             )
         }
 
+    val presentation = rememberPresentationState(player, keepContentOnReset = true)
+    val emptyRatioFlow = remember { MutableStateFlow<Float?>(null) }
+    val aspectRatio by (smoothMotion?.videoAspectRatio ?: emptyRatioFlow)
+        .collectAsStateWithLifecycle()
+    // Media3 может отдавать размер 0×0 после подключения конвейера эффектов.
+    val videoSize = presentation.videoSizeDp ?: aspectRatio?.let { ratio ->
+        if (autoRotate) Size(100f, 100f * ratio) else Size(100f * ratio, 100f)
+    }
+
     // clipToBounds — как в прежнем `Box(modifier.clipToBounds())`: увеличенный зумом кадр
     // не должен выезжать поверх оверлея и нижней панели.
     Box(modifier = modifier.fillMaxSize().clipToBounds().background(Color.Black)) {
-        RedVideoContentFrame(
+        PlayerSurface(
             player = player,
-            smoothMotion = smoothMotion,
-            autoRotate = autoRotate,
             modifier = Modifier
                 .fillMaxSize()
                 .zoomable(
@@ -429,8 +472,10 @@ fun RedPooledVideoPlayer(
                     enableOneFingerZoom = false,
                     onTap = { currentOnClick() },
                     onDoubleTap = onDoubleTapZoom,
-                ),
+                )
+                .resizeWithContentScale(ContentScale.Fit, videoSize),
         )
+        if (presentation.coverSurface) Box(Modifier.fillMaxSize().background(Color.Black))
 
         // Всплывающий индикатор масштаба (HUD)
         VideoZoomHud(
@@ -457,7 +502,13 @@ fun RedPooledVideoPlayer(
             )
         }
 
-        if (isBuffering) {
+        if (playbackError != null) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                TextButton(onClick = { player?.let(::startOrRetryPlayback) }) {
+                    Text("Ошибка воспроизведения — повторить", color = Color.White)
+                }
+            }
+        } else if (isBuffering) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(40.dp),
@@ -466,29 +517,6 @@ fun RedPooledVideoPlayer(
             }
         }
     }
-}
-
-@OptIn(UnstableApi::class)
-@Composable
-private fun RedVideoContentFrame(
-    player: Player?,
-    smoothMotion: SmoothMotion?,
-    autoRotate: Boolean,
-    modifier: Modifier,
-) {
-    if (smoothMotion == null) {
-        ContentFrame(player, modifier, contentScale = ContentScale.Fit, keepContentOnReset = true)
-        return
-    }
-
-    val presentation = rememberPresentationState(player, keepContentOnReset = true)
-    val aspectRatio by smoothMotion.videoAspectRatio.collectAsStateWithLifecycle()
-    // Media3 может отдавать размер 0×0 после подключения конвейера эффектов.
-    val videoSize = presentation.videoSizeDp ?: aspectRatio?.let { ratio ->
-        if (autoRotate) Size(100f, 100f * ratio) else Size(100f * ratio, 100f)
-    }
-    PlayerSurface(player, modifier.resizeWithContentScale(ContentScale.Fit, videoSize))
-    if (presentation.coverSurface) Box(Modifier.fillMaxSize().background(Color.Black))
 }
 
 

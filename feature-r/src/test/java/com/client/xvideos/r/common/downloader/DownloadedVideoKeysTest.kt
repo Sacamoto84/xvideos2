@@ -111,8 +111,9 @@ class DownloadedVideoKeysTest {
         val fast = RedExportFiles(tempDir.root, "author", "abc", RedExportModel.SMOOTH_MOTION)
         val anvil = RedExportFiles(tempDir.root, "author", "abc", RedExportModel.ANVIL)
         val lite512 = RedExportFiles(tempDir.root, "author", "abc", RedExportModel.V425_LITE_512)
+        val openSvpFlow = RedExportFiles(tempDir.root, "author", "abc", RedExportModel.OPEN_SVPFLOW)
         original.output.parentFile!!.mkdirs()
-        listOf(original, lite, newer, fast, anvil, lite512).forEachIndexed { index, files ->
+        listOf(original, lite, newer, fast, anvil, lite512, openSvpFlow).forEachIndexed { index, files ->
             files.output.writeBytes(ByteArray(index + 1))
             files.outputInfo.writeText("""{"userName":"author","id":"abc"}""")
         }
@@ -129,6 +130,7 @@ class DownloadedVideoKeysTest {
                 RedExportModel.SMOOTH_MOTION to 4L,
                 RedExportModel.ANVIL to 5L,
                 RedExportModel.V425_LITE_512 to 6L,
+                RedExportModel.OPEN_SVPFLOW to 7L,
             ),
             all.exportsFor(all.list.single()),
         )
@@ -142,6 +144,7 @@ class DownloadedVideoKeysTest {
                 RedExportModel.SMOOTH_MOTION to 4L,
                 RedExportModel.ANVIL to 5L,
                 RedExportModel.V425_LITE_512 to 6L,
+                RedExportModel.OPEN_SVPFLOW to 7L,
             ),
             remaining.exportsFor(remaining.list.single()),
         )

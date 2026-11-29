@@ -1,16 +1,14 @@
 package com.client.xvideos.r.ui.expand_menu_video
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -21,7 +19,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.theme.Theme
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpandMenuVideoContent(
     expanded: Boolean,
@@ -30,16 +27,10 @@ fun ExpandMenuVideoContent(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = onExpandedChange,
-        modifier = Modifier.then(modifier)
-    ) {
+    Box(modifier) {
         IconButton(
-            modifier = Modifier
-                .size(48.dp)
-                .menuAnchor(ExposedDropdownMenuAnchorType.SecondaryEditable),
-            onClick = {}
+            modifier = Modifier.size(48.dp),
+            onClick = { onExpandedChange(!expanded) },
         ) {
             Icon(
                 Icons.Default.MoreVert,
@@ -49,14 +40,13 @@ fun ExpandMenuVideoContent(
             )
         }
 
-        ExposedDropdownMenu(
+        DropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
             modifier = Modifier.width(IntrinsicSize.Min),
             containerColor = Theme.ExpandMenu.backgroundColor,
-        ) {
-            content()
-        }
+            content = content,
+        )
     }
 }
 

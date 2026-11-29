@@ -27,8 +27,6 @@ dependencies {
     api project(':core')
     implementation libs.androidx.webkit
     implementation libs.androidx.media3.transformer
-    implementation 'com.google.ai.edge.litert:litert:2.4.1'
-    runtimeOnly 'com.google.ai.edge.litert:litert-npu-runtime-mediatek:2.4.1'
 
     coreLibraryDesugaring libs.desugar.jdk.libs
 

@@ -143,11 +143,20 @@ internal fun RedFullScreenFeed(
             beyondViewportPageCount = 1
         ) { index ->
             val currentItem = if (index < listGifs.itemCount) listGifs[index] else null
+            val showAppendError =
+                currentItem == null && append is LoadState.Error && index == listGifs.itemCount && appendExtra != 0
+            val resolvedItem = resolveFeedPageItem(
+                currentItem = currentItem,
+                fallbackItem = fallbackItem,
+                index = index,
+                startIndex = startIndex,
+                showAppendError = showAppendError,
+            )
             val isCurrentPage = pagerState.currentPage == index
 
-            if (currentItem != null) {
+            if (resolvedItem != null) {
                 RedFullScreenPage(
-                    item = currentItem,
+                    item = resolvedItem,
                     player = player,
                     feedState = feedState,
                     downloadedKeys = downloadedKeys,
@@ -168,37 +177,12 @@ internal fun RedFullScreenFeed(
                     },
                     resetZoomTrigger = if (isCurrentPage) resetZoomTrigger else 0,
                     exportedVideo = downloadExports[index],
-                    overlay = { pageOverlay(currentItem, index in downloadExports, handleBack) }
+                    overlay = { pageOverlay(resolvedItem, index in downloadExports, handleBack) }
                 )
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (append is LoadState.Error && index == listGifs.itemCount && appendExtra != 0) {
+                    if (showAppendError) {
                         RListLoadError(message = append.error.toRUserMessage(), onRetry = listGifs::retry)
-                    } else if (index == startIndex) {
-                        RedFullScreenPage(
-                            item = fallbackItem,
-                            player = player,
-                            feedState = feedState,
-                            downloadedKeys = downloadedKeys,
-                            index = index,
-                            bottomPadding = bottomPadding,
-                            play = player.play && isCurrentPage,
-                            isCurrentPage = isCurrentPage,
-                            showOverlay = isCurrentPage,
-                            onBuffering = { buffering ->
-                                if (isCurrentPage) {
-                                    isVideoBuffering = buffering
-                                }
-                            },
-                            onZoomChanged = { zoomed ->
-                                if (isCurrentPage) {
-                                    isCurrentPageZoomed = zoomed
-                                }
-                            },
-                            resetZoomTrigger = if (isCurrentPage) resetZoomTrigger else 0,
-                            exportedVideo = downloadExports[index],
-                            overlay = { pageOverlay(fallbackItem, index in downloadExports, handleBack) }
-                        )
                     } else {
                         CircularProgressIndicator(color = Color.White)
                     }
@@ -207,6 +191,14 @@ internal fun RedFullScreenFeed(
         }
     }
 }
+
+internal fun resolveFeedPageItem(
+    currentItem: GifsInfo?,
+    fallbackItem: GifsInfo,
+    index: Int,
+    startIndex: Int,
+    showAppendError: Boolean,
+): GifsInfo? = currentItem ?: fallbackItem.takeIf { index == startIndex && !showAppendError }
 
 @Preview
 @Composable

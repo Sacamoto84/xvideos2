@@ -48,6 +48,7 @@ internal fun PlaybackInterpolationMenu(allowInterpolation: Boolean, closeParent:
                 Text(when {
                     !allowInterpolation -> "Готовые 120 fps"
                     !supported -> "Интерполяция недоступна"
+                    enabled -> "Интерполяция · $limit fps"
                     else -> "Интерполяция"
                 })
             },
@@ -72,7 +73,7 @@ internal fun PlaybackInterpolationMenu(allowInterpolation: Boolean, closeParent:
                 ) {
                     for (fps in listOf(0, 60, 90, 120)) {
                         DropdownMenuItem(
-                            text = { Text(if (fps == 0) "Выключено" else "SmoothMotion до $fps fps") },
+                            text = { Text(if (fps == 0) "Без интерполяции" else "$fps fps") },
                             modifier = Modifier.semantics { selected = active == fps },
                             trailingIcon = if (active == fps) {
                                 { Icon(Icons.Default.Check, contentDescription = null) }

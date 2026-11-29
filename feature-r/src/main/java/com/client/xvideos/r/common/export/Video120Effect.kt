@@ -16,10 +16,14 @@ import java.util.concurrent.Executor
 internal const val RED_EXPORT_FPS = 120
 
 @OptIn(UnstableApi::class)
-internal class Video120Effect(private val durationUs: Long, private val model: RedExportModel) : GlEffect {
+internal class Video120Effect(
+    private val durationUs: Long,
+    private val model: RedExportModel,
+    private val openSvpFlowOptions: OpenSvpFlowOptions,
+) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
         if (useHdr) throw VideoFrameProcessingException("Экспорт HDR пока недоступен")
-        return Video120Program(context, durationUs, model)
+        return Video120Program(context, durationUs, model, openSvpFlowOptions)
     }
 }
 
@@ -32,6 +36,7 @@ private class Video120Program(
     private val context: Context,
     private val durationUs: Long,
     private val model: RedExportModel,
+    private val openSvpFlowOptions: OpenSvpFlowOptions,
 ) : GlShaderProgram {
     private var inputListener: GlShaderProgram.InputListener = object : GlShaderProgram.InputListener {}
     private var outputListener: GlShaderProgram.OutputListener = object : GlShaderProgram.OutputListener {}
@@ -64,7 +69,7 @@ private class Video120Program(
         processSafely(timeUs) {
             val frames = buffers ?: when (model) {
                 RedExportModel.SMOOTH_MOTION -> SmoothMotionExportFrames(texture.width, texture.height)
-                RedExportModel.ANVIL -> AnvilExportFrames(context, texture.width, texture.height)
+                RedExportModel.OPEN_SVPFLOW -> OpenSvpFlowExportFrames(context, texture.width, texture.height, openSvpFlowOptions)
                 else -> error("Этот профиль доступен только для готовых копий")
             }.also { buffers = it }
             check(texture.width == frames.width && texture.height == frames.height) {

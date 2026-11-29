@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,8 +33,6 @@ import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.util.formatBytesOrDefault
 import com.client.xvideos.r.common.export.RedExportProgress
 import com.client.xvideos.r.common.export.RedExportModel
-import com.client.xvideos.r.common.export.RedExportFiles
-import com.client.xvideos.r.common.video.openInSvPlayer
 import com.client.xvideos.r.model.GifsInfo
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.atom.DownloadThumbnail
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.model.DownloadView
@@ -63,7 +60,6 @@ internal fun DownloadListItem(
     exportProgress: RedExportProgress? = null,
     exportActions: DownloadExportActions? = null,
 ) {
-    val context = LocalContext.current
     val previewPath = if (LocalInspectionMode.current) null else remember(item.userName, item.id) {
         "${AppPath.r_cache_download}/${item.userName}/${item.id}.jpg"
     }
@@ -83,12 +79,6 @@ internal fun DownloadListItem(
             onShare = onShareClick,
             onDelete = onDeleteClick,
             onInformation = onInformation,
-            onOpenInSvPlayer = if (videoSize != null && previewPath != null) {
-                {
-                    val files = RedExportFiles(item.userName, item.id, model ?: RedExportModel.V425)
-                    openInSvPlayer(context, if (model == null) files.source else files.output)
-                }
-            } else null,
             isCopy = model != null,
             onExport = exportActions?.takeIf { model == null && videoSize != null && exportProgress == null }
                 ?.let { callbacks -> { model -> callbacks.start(item, model) } },

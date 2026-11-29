@@ -14,5 +14,6 @@ internal enum class RifeExportModel(
     V425_LITE("RIFE 4.25 Lite", "_120fps_RIFE-4.25-Lite", canGenerate = false),
     V426("RIFE 4.26", "_120fps_RIFE-4.26", canGenerate = false),
     SMOOTH_MOTION("SmoothMotion", "_120fps_SmoothMotion"),
-    ANVIL("ANVIL‑S", "_120fps_ANVIL-S"),
+    ANVIL("ANVIL‑S", "_120fps_ANVIL-S", canGenerate = false),
+    OPEN_SVPFLOW("OpenSVPFlow", "_120fps_OpenSVPFlow"),
 }

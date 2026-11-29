@@ -13,6 +13,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.client.xvideos.common.videoplayer.filters.VideoFiltersButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,7 @@ fun RedFullScreenOverlay(
     onTagClick: (String) -> Unit,
     actionsMenu: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onShowFilters: (() -> Unit)? = null,
 ) {
     Row(
         modifier.fillMaxWidth(),
@@ -64,6 +66,7 @@ fun RedFullScreenOverlay(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            onShowFilters?.let { VideoFiltersButton(onClick = it) }
             IconButton(onClick = onToggleRotate) {
                 Icon(
                     Icons.Default.ScreenRotation,

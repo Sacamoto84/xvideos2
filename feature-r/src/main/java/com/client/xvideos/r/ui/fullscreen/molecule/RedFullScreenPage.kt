@@ -69,6 +69,7 @@ internal fun RedFullScreenPage(
                 isMute = player.mute,
                 isCurrentPage = isCurrentPage,
                 allowInterpolation = exportedVideo == null,
+                enableVideoFilters = true,
                 autoRotate = player.autoRotate,
                 timeA = player.timeA,
                 timeB = player.timeB,

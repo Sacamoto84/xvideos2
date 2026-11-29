@@ -3,7 +3,9 @@ package com.client.xvideos.r.ui.fullscreen.molecule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -12,6 +14,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.Navigator
+import com.client.xvideos.common.videoplayer.filters.VideoFiltersSheet
 import com.client.xvideos.r.common.UsersRed
 import com.client.xvideos.r.common.block.BlockRed
 import com.client.xvideos.r.common.downloader.DownloadRed
@@ -42,6 +45,7 @@ fun RedFullScreenPageOverlay(
     val haptic = LocalHapticFeedback.current
     val downloadList by downloadRed.downloadList.collectAsStateWithLifecycle()
     val navigationState = LocalRNavigationState.current
+    var showFilters by remember(item.id) { mutableStateOf(false) }
     val user = remember(item.userName) { UsersRed.listAllUsers.firstOrNull { it.username == item.userName } }
     // Списки SavedRed — SnapshotStateList: ключом remember они не годятся (сравнение по ссылке),
     // изменения содержимого отслеживает только derivedStateOf.
@@ -67,6 +71,7 @@ fun RedFullScreenPageOverlay(
         isDownloaded = isDownloaded,
         onAvatarClick = { navigator.push(ScreenRedProfile(item.userName)) },
         onBack = onBack,
+        onShowFilters = { showFilters = true },
         onToggleRotate = {
             player.autoRotate = !player.autoRotate
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -98,6 +103,7 @@ fun RedFullScreenPageOverlay(
             )
         }
     )
+    if (showFilters) VideoFiltersSheet(onDismiss = { showFilters = false })
 }
 
 @Preview

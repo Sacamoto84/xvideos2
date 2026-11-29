@@ -1,0 +1,28 @@
+--- a/crates/svpflow-host/src/opencl.rs
++++ b/crates/svpflow-host/src/opencl.rs
+@@ -234,6 +234,8 @@
+             "OpenCL.dll"
+         } else if cfg!(target_os = "macos") {
+             "/System/Library/Frameworks/OpenCL.framework/OpenCL"
++        } else if cfg!(target_os = "android") {
++            "libOpenCL.so"
+         } else {
+             "libOpenCL.so.1"
+         };
+--- a/crates/svpflow2/src/metadata.rs
++++ b/crates/svpflow2/src/metadata.rs
+@@ -4,7 +4,13 @@
+     if handle == 0 {
+         return VectorRecord::Missing;
+     }
+-    let Ok(address) = usize::try_from(handle) else {
++    let address = if cfg!(all(target_os = "android", target_pointer_width = "64")) {
++        // Bionic tags native heap pointers in the high byte. The host carries
++        // the pointer bits in a signed VapourSynth integer.
++        handle as u64 as usize
++    } else if let Ok(address) = usize::try_from(handle) {
++        address
++    } else {
+         return VectorRecord::Invalid;
+     };
+     let data = unsafe { std::slice::from_raw_parts(address as *const u8, VECTOR_DATA_LEN) };

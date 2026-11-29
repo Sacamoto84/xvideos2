@@ -131,7 +131,7 @@ android {
         buildConfig = true
     }
     packaging {
-        // LiteRT discovers the MediaTek compiler and dispatch plugins in nativeLibraryDir.
+        // OpenSVPFlow loads its native plugins from nativeLibraryDir.
         jniLibs.useLegacyPackaging = true
     }
     lint {

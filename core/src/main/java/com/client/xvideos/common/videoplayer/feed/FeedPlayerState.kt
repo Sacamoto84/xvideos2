@@ -20,12 +20,11 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.TargetPreloadStatusControl
+import com.client.xvideos.common.videoplayer.filters.createVideoFilterEffect
 import com.client.xvideos.common.videoplayer.net.VideoHttpDataSource
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
 import timber.log.Timber
-import java.util.Collections
-import java.util.WeakHashMap
 
 /**
  * Пул плееров + менеджер предзагрузки для вертикальной ленты.
@@ -118,7 +117,18 @@ class FeedPlayerState(
     val playerPool: PlayerPool<ExoPlayer> = PlayerPool(poolCapacity) {
         builder.buildExoPlayer().apply {
             if (useSmoothMotion) {
-                smoothMotionPlayers[this] = SmoothMotion.install(this, appContext, SmoothMotionConfig(enabled = false))
+                val smoothMotion = SmoothMotion.install(
+                    this,
+                    appContext,
+                    SmoothMotionConfig(
+                        enabled = false,
+                        redrawPausedFrameOnSurfaceChange = false,
+                    ),
+                )
+                smoothMotionPlayers[this] = smoothMotion
+                if (smoothMotion.isSupported) {
+                    effectsTracker.markSmoothMotionInstalled(this)
+                }
             }
             repeatMode = Player.REPEAT_MODE_ONE
             videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
@@ -223,23 +233,28 @@ class FeedPlayerState(
         preloadManager.setCurrentPlayingIndex(index)
     }
 
+    private val effectsTracker = FeedVideoEffectsTracker(
+        filterEffectFactory = { createVideoFilterEffect(appContext) },
+    )
+
     /**
-     * Плееры пула, которым уже ставили видеоэффекты. Плеер переходит от
-     * страницы к странице, поэтому помнит это пул, а не страница. Ключи слабые:
-     * запись уходит вместе с плеером. Только с главного потока.
+     * Синхронизирует видеоэффекты [player] без лишних повторных вызовов `setVideoEffects`.
+     * Повторный вызов при уже живом видеографе блокирует поток плеера и на свайпе
+     * приводит к `ERROR_CODE_TIMEOUT` на отцеплении surface.
      */
-    private val playersWithVideoEffects = Collections.newSetFromMap(WeakHashMap<ExoPlayer, Boolean>())
-
-    /** Ставили ли [player] видеоэффекты — см. `rotationToApply`. */
-    fun hasVideoEffects(player: ExoPlayer): Boolean {
+    fun applyVideoEffects(
+        player: ExoPlayer,
+        autoRotate: Boolean,
+        enableVideoFilters: Boolean,
+    ) {
         verifyMainThread()
-        return player in playersWithVideoEffects
-    }
-
-    /** Запоминает, что [player] получил видеоэффекты. */
-    fun markVideoEffects(player: ExoPlayer) {
-        verifyMainThread()
-        playersWithVideoEffects += player
+        val smoothMotionEffect = smoothMotionPlayers[player]?.takeIf { it.isSupported }?.effect
+        effectsTracker.apply(
+            player = player,
+            smoothMotionEffect = smoothMotionEffect,
+            autoRotate = autoRotate,
+            enableVideoFilters = enableVideoFilters,
+        )
     }
 
     /**
@@ -297,6 +312,7 @@ class FeedPlayerState(
         registry.clear()
         smoothMotionPlayers.values.forEach(SmoothMotion::release)
         smoothMotionPlayers.clear()
+        effectsTracker.clear()
         playerPool.release()
         preloadManager.release()
     }
