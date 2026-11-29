@@ -22,6 +22,7 @@ import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.screenSettings.components.SettingsDivider
 import com.client.xvideos.screenSettings.components.SettingsGroup
 import com.client.xvideos.screenSettings.components.SettingsSectionTitle
+import com.client.xvideos.screenSettings.components.SettingsSwitchRow
 import com.client.xvideos.screenSettings.molecule.RotationLockRow
 import com.client.xvideos.screenSettings.molecule.ScrollButtonPreviewCard
 import com.client.xvideos.screenSettings.molecule.ScrollEffectItem
@@ -51,6 +52,7 @@ internal fun AppearanceSettingsSection(
     val onOpenRotationPermission: () -> Unit = remember(context) {
         { SystemRotationSettings.openPermissionScreen(context) }
     }
+    val frameDropMonitor by Settings.player_frame_drop_monitor.field.collectAsStateWithLifecycle()
 
     Column(modifier = modifier.fillMaxWidth()) {
         SettingsSectionTitle("Предпросмотр")
@@ -80,6 +82,18 @@ internal fun AppearanceSettingsSection(
         Spacer(Modifier.height(8.dp))
 
         VideoInterpolationSettings()
+
+        Spacer(Modifier.height(8.dp))
+
+        SettingsSectionTitle("Диагностика плеера")
+        SettingsGroup {
+            SettingsSwitchRow(
+                text = "Мониторинг пропуска кадров",
+                subtitle = "Показывать skip и fps в мониторе сети",
+                value = frameDropMonitor,
+                onValueChange = { Settings.player_frame_drop_monitor.setValue(it) },
+            )
+        }
 
         Spacer(Modifier.height(8.dp))
 

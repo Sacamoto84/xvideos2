@@ -47,6 +47,7 @@ import com.client.xvideos.common.applock.LocalAppLockActive
 import com.client.xvideos.common.util.KeepScreenOn
 import com.client.xvideos.common.videoplayer.feed.FeedPlayerState
 import com.client.xvideos.common.videoplayer.model.PlayerSpeed
+import com.client.xvideos.common.videoplayer.stats.ObserveExoPlayerFrameStats
 import com.client.xvideos.r.common.video.PlayerControls
 import com.client.xvideos.common.settings.Settings
 import kotlinx.coroutines.delay
@@ -174,6 +175,11 @@ fun RedPooledVideoPlayer(
         },
     )
     val smoothMotion = player?.let(feedState::smoothMotionFor)
+    ObserveExoPlayerFrameStats(
+        player = player,
+        videoKey = mediaItem,
+        active = isCurrentPage,
+    )
     val interpolationEnabled by Settings.video_frame_interpolation.field.collectAsStateWithLifecycle()
     val interpolationLimit by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
     val interpolate = allowInterpolation && interpolationEnabled

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.edge.avoidCameraAndCorner
 import com.client.xvideos.common.util.formatBytes
+import com.client.xvideos.common.videoplayer.stats.PlayerFrameStats
 import kotlin.math.roundToInt
 
 private fun formatTrafficSpeed(bytesPerSecond: Long): String {
@@ -44,7 +45,8 @@ private val styleW = style.copy(color = Color.White)
 @Composable
 fun AppNetworkSpeedMonitorLiteContent(
     downloadSpeed: Long,
-    sessionDownloaded: Long
+    sessionDownloaded: Long,
+    frameStats: PlayerFrameStats? = null,
 ) {
     val formattedSpeed = remember(downloadSpeed) { formatTrafficSpeed(downloadSpeed) }
     val formattedBytes = remember(sessionDownloaded) { formatBytes(sessionDownloaded) }
@@ -59,6 +61,13 @@ fun AppNetworkSpeedMonitorLiteContent(
                 Text(" / $formattedBytes", style = style, modifier = Modifier.offset(0.5.dp, 0.5.dp))
                 Text(" / $formattedBytes", style = styleW)
             }
+            if (frameStats != null) {
+                val frameText = " · skip:${frameStats.droppedFrames} · ${frameStats.fps} fps"
+                Box {
+                    Text(frameText, style = style, modifier = Modifier.offset(0.5.dp, 0.5.dp))
+                    Text(frameText, style = styleW)
+                }
+            }
         }
     }
 }
@@ -68,6 +77,7 @@ fun AppNetworkSpeedMonitorLiteContent(
 private fun AppNetworkSpeedMonitorLitePreview() {
     AppNetworkSpeedMonitorLiteContent(
         downloadSpeed = 1024 * 1024 * 2L,
-        sessionDownloaded = 1024 * 1024 * 150L
+        sessionDownloaded = 1024 * 1024 * 150L,
+        frameStats = PlayerFrameStats(droppedFrames = 3, fps = 60),
     )
 }

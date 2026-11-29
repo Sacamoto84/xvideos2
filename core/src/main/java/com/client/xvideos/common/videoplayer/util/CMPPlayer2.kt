@@ -30,6 +30,7 @@ import com.client.xvideos.common.videoplayer.model.ScreenResize
 import com.client.xvideos.common.applock.LocalAppLockActive
 import com.client.xvideos.common.util.KeepScreenOn
 import com.client.xvideos.common.videoplayer.rememberExoPlayerWithLifecycle
+import com.client.xvideos.common.videoplayer.stats.ObserveExoPlayerFrameStats
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -74,6 +75,12 @@ fun CMPPlayer2(
         playFromTime = config.playFromTime,
         clips = config.clips,
         initialVideoEffects = fullscreenEffects.takeIf { supportsFilters },
+    )
+
+    ObserveExoPlayerFrameStats(
+        player = exoPlayer,
+        videoKey = config.url,
+        active = config.url.isNotBlank(),
     )
 
     val currentCallbacks by rememberUpdatedState(callbacks)
