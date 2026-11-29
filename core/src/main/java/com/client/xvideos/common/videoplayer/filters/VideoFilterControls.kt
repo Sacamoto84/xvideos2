@@ -47,6 +47,7 @@ internal data class VideoFilterState(
     val saved: VideoFilterValues,
     val bypassed: Set<VideoFilterParameter> = emptySet(),
     val preferCas: Boolean = false,
+    val enhancementMode: VideoEnhancementMode = VideoEnhancementMode.Standard,
 ) {
     val applied = bypassed.fold(saved) { values, parameter -> parameter.write(values, 0) }
 
@@ -71,11 +72,13 @@ internal class VideoFilterPreferences(context: Context) {
                 VideoFilterParameter.entries.filterTo(mutableSetOf()) { it.name in names }
             },
             preferCas = preferences.getBoolean("prefer_cas", false),
+            enhancementMode = VideoEnhancementMode.fromName(preferences.getString("enhancement_mode", null)),
         )
     )
     val flow = current.asStateFlow()
     val appliedValues: VideoFilterValues get() = current.value.applied
     val preferCas: Boolean get() = current.value.preferCas
+    val enhancementMode: VideoEnhancementMode get() = current.value.enhancementMode
 
     fun update(change: (VideoFilterState) -> VideoFilterState) {
         val updated = change(current.value)
@@ -85,6 +88,7 @@ internal class VideoFilterPreferences(context: Context) {
             .putString("values", updated.saved.encode())
             .putStringSet("bypassed", updated.bypassed.mapTo(mutableSetOf()) { it.name })
             .putBoolean("prefer_cas", updated.preferCas)
+            .putString("enhancement_mode", updated.enhancementMode.name)
             .apply()
     }
 

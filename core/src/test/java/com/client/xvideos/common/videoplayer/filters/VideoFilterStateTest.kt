@@ -56,4 +56,16 @@ class VideoFilterStateTest {
         assertEquals(saved, VideoFilterValues.decode(saved.encode()))
         assertEquals(saved, VideoFilterValues.decode("0,0,0,0,0,21"))
     }
+
+    @Test
+    fun `режимы улучшения переключаются по кругу и восстанавливаются по имени`() {
+        assertEquals(VideoEnhancementMode.DeblockDebandCas, VideoEnhancementMode.Standard.next())
+        assertEquals(VideoEnhancementMode.CnnRestore, VideoEnhancementMode.DeblockDebandCas.next())
+        assertEquals(VideoEnhancementMode.TemporalCas, VideoEnhancementMode.CnnRestore.next())
+        assertEquals(VideoEnhancementMode.Standard, VideoEnhancementMode.TemporalCas.next())
+
+        assertEquals(VideoEnhancementMode.CnnRestore, VideoEnhancementMode.fromName("CnnRestore"))
+        assertEquals(VideoEnhancementMode.Standard, VideoEnhancementMode.fromName("unknown"))
+        assertEquals(VideoEnhancementMode.Standard, VideoEnhancementMode.fromName(null))
+    }
 }

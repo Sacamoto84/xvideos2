@@ -16,7 +16,13 @@ import kotlin.math.pow
 @OptIn(UnstableApi::class)
 fun createVideoFilterEffect(context: Context, allowCas: Boolean = false): Effect {
     val preferences = VideoFilterPreferences.get(context)
-    return VideoFilterEffect(preferences, allowCas, { preferences.preferCas }) { preferences.appliedValues }
+    return VideoFilterEffect(
+        key = preferences,
+        allowCas = allowCas,
+        preferCas = { preferences.preferCas },
+        enhancementMode = { preferences.enhancementMode },
+        values = { preferences.appliedValues },
+    )
 }
 
 @OptIn(UnstableApi::class)
@@ -28,10 +34,11 @@ private class VideoFilterEffect(
     private val key: Any,
     private val allowCas: Boolean = false,
     private val preferCas: () -> Boolean = { false },
+    private val enhancementMode: () -> VideoEnhancementMode = { VideoEnhancementMode.Standard },
     private val values: () -> VideoFilterValues,
 ) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): BaseGlShaderProgram = try {
-        FilterShader(useHdr, { allowCas && !useHdr && preferCas() }, values)
+        FilterShader(useHdr, { allowCas && !useHdr && preferCas() }, enhancementMode, values)
     } catch (error: GlUtil.GlException) {
         throw VideoFrameProcessingException(error)
     }
@@ -44,12 +51,14 @@ private class VideoFilterEffect(
 
 @OptIn(UnstableApi::class)
 private class FilterShader(
-    useHdr: Boolean,
+    private val useHdr: Boolean,
     private val useCas: () -> Boolean,
+    private val enhancementMode: () -> VideoEnhancementMode,
     private val values: () -> VideoFilterValues,
 ) :
     BaseGlShaderProgram(useHdr, 1) {
     private val program = GlProgram(VERTEX_SHADER, FRAGMENT_SHADER)
+    private val enhancementPipeline = VideoEnhancementPipeline()
     private val pixelSize = FloatArray(2)
     private val color = FloatArray(4)
     private val detail = FloatArray(2)
@@ -61,7 +70,13 @@ private class FilterShader(
     override fun configure(inputWidth: Int, inputHeight: Int): Size {
         pixelSize[0] = 1f / inputWidth
         pixelSize[1] = 1f / inputHeight
+        enhancementPipeline.configure(inputWidth, inputHeight)
         return Size(inputWidth, inputHeight)
+    }
+
+    override fun flush() {
+        super.flush()
+        enhancementPipeline.resetTemporalHistory()
     }
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
@@ -72,6 +87,17 @@ private class FilterShader(
         color[3] = settings.hue * (Math.PI.toFloat() / 100f)
         detail[0] = 2f.pow(-settings.gamma / 100f)
         detail[1] = settings.sharpness / 5f
+
+        val mode = if (useHdr) VideoEnhancementMode.Standard else enhancementMode()
+        if (mode != VideoEnhancementMode.Standard) {
+            val strength = if (settings.sharpness > 0) detail[1].coerceAtLeast(0.4f) else 0.9f
+            try {
+                enhancementPipeline.draw(mode, inputTexId, color, detail[0], strength)
+            } catch (error: GlUtil.GlException) {
+                throw VideoFrameProcessingException(error, presentationTimeUs)
+            }
+            return
+        }
 
         try {
             program.use()
@@ -98,6 +124,7 @@ private class FilterShader(
         }
         try {
             program.delete()
+            enhancementPipeline.release()
         } catch (error: GlUtil.GlException) {
             if (releaseError != null) {
                 releaseError.addSuppressed(error)
