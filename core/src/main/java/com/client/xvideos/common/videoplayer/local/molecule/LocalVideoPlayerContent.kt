@@ -232,6 +232,10 @@ fun LocalVideoPlayerContent(
             onScrub = onScrub,
             onToggleMute = currentOnToggleMute?.let { { currentOnToggleMute?.invoke() } },
             onSpeedMenuExpandedChange = onSpeedMenuExpandedChange,
+            onFiltersExpandedChange = { expanded ->
+                if (expanded) areControlsVisible = true
+                showFilters = expanded
+            },
         )
     }
 
@@ -258,10 +262,6 @@ fun LocalVideoPlayerContent(
                     muted = muted,
                     actions = overlayActions,
                     filtersExpanded = showFilters,
-                    onFiltersExpandedChange = { expanded ->
-                        if (expanded) areControlsVisible = true
-                        showFilters = expanded
-                    },
                 )
             }
         )

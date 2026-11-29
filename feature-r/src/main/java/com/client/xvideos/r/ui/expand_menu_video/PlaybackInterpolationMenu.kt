@@ -28,11 +28,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.util.UnstableApi
 import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.account.accountMenuItemColors
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 
 @OptIn(ExperimentalMaterial3Api::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun PlaybackInterpolationMenu(allowInterpolation: Boolean, closeParent: () -> Unit) {
     val context = LocalContext.current

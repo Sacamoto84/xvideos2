@@ -1,10 +1,6 @@
 package com.client.xvideos.screenSettings.section
 
-import androidx.compose.foundation.layout.Box
 import androidx.annotation.OptIn
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +13,6 @@ import androidx.media3.common.util.UnstableApi
 import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.r.common.export.InterpolationBenchmarkMode
 import com.client.xvideos.r.common.export.OpenSvpFlowOptions
-import com.client.xvideos.r.common.export.OpenSvpFlowPreset
 import com.client.xvideos.r.ui.video.InterpolationBenchmarkDialog
 import com.client.xvideos.screenSettings.components.SettingsDivider
 import com.client.xvideos.screenSettings.components.SettingsGroup
@@ -64,74 +59,4 @@ internal fun VideoInterpolationSettings() {
         )
     }
     benchmark?.let { mode -> InterpolationBenchmarkDialog(mode, options, targetFps) { benchmark = null } }
-}
-
-@Composable
-private fun OpenSvpFlowSettings(options: OpenSvpFlowOptions, preview: Boolean, onChange: (OpenSvpFlowOptions) -> Unit) {
-    val gpuAvailable = remember(preview) { preview || OpenSvpFlowOptions.gpuAvailable() }
-    val preset = OpenSvpFlowPreset.fromOptions(options)
-    InterpolationChoice("Вычислитель", if (options.gpu) "GPU · OpenCL" else "CPU", listOf(false, true), {
-        when {
-            !it -> "CPU"
-            gpuAvailable -> "GPU · OpenCL"
-            else -> "GPU · OpenCL недоступен"
-        }
-    }, enabled = { !it || gpuAvailable }) { onChange(options.copy(gpu = it)) }
-    InterpolationChoice("Пресет OpenSVPFlow", preset?.label ?: "Пользовательский", OpenSvpFlowPreset.entries, { it.label }) {
-        onChange(it.forBackend(options.gpu))
-    }
-    InterpolationChoice("Уровень ускорения", "fast ${options.fast}", (0..3).toList(), { "fast $it" }) {
-        onChange(options.copy(fast = it))
-    }
-    InterpolationChoice("Масштаб синтеза кадров", "${options.processingPercent}%", listOf(50, 75, 100), { "$it%" }) {
-        onChange(options.copy(processingPercent = it))
-    }
-    InterpolationChoice(
-        "Разрешение поиска движения", if (options.halfAnalysis) "Половинное" else "Полное",
-        listOf(true, false), { if (it) "Половинное" else "Полное" },
-    ) { onChange(options.copy(halfAnalysis = it)) }
-    InterpolationChoice("Размер блока", "${options.blockSize}×${options.blockSize}", listOf(8, 16, 32), { "$it×$it" }) {
-        onChange(options.copy(blockSize = it))
-    }
-    val overlapLabels = listOf("Нет", "⅛ блока", "¼ блока", "½ блока")
-    InterpolationChoice("Перекрытие блоков", overlapLabels[options.overlap.coerceIn(0, 3)], (0..3).toList(), { overlapLabels[it] }) {
-        onChange(options.copy(overlap = it))
-    }
-    InterpolationChoice(
-        "Точность движения", if (options.pel == 2) "До половины пикселя" else "Целый пиксель",
-        listOf(1, 2), { if (it == 2) "До половины пикселя" else "Целый пиксель" },
-    ) { onChange(options.copy(pel = it)) }
-    if (options.gpu) {
-        InterpolationChoice(
-            "Поиск движения на GPU", if (options.exact) "Точный" else "Ускоренный",
-            listOf(true, false), { if (it) "Точный" else "Ускоренный" },
-        ) { onChange(options.copy(exact = it)) }
-    }
-    InterpolationChoice(
-        "На смене сцены", if (options.sceneBlend) "Смешивание" else "Без смешивания",
-        listOf(true, false), { if (it) "Смешивание" else "Без смешивания" },
-    ) { onChange(options.copy(sceneBlend = it)) }
-}
-
-@Composable
-private fun <T> InterpolationChoice(
-    title: String,
-    current: String,
-    entries: List<T>,
-    label: (T) -> String,
-    enabled: (T) -> Boolean = { true },
-    onSelect: (T) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        SettingsListItem(text = title, subtitle = current, onClick = { expanded = true })
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            for (entry in entries) {
-                DropdownMenuItem(text = { Text(label(entry)) }, enabled = enabled(entry), onClick = {
-                    expanded = false
-                    onSelect(entry)
-                })
-            }
-        }
-    }
 }

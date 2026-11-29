@@ -10,4 +10,5 @@ internal class LocalVideoPlayerOverlayActions(
     val onScrub: (SeekScrub?) -> Unit,
     val onToggleMute: (() -> Unit)?,
     val onSpeedMenuExpandedChange: (Boolean) -> Unit = {},
+    val onFiltersExpandedChange: (Boolean) -> Unit = {},
 )

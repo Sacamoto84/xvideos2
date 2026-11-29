@@ -37,7 +37,6 @@ internal fun BoxScope.LocalVideoPlayerOverlay(
     muted: Boolean,
     actions: LocalVideoPlayerOverlayActions,
     filtersExpanded: Boolean,
-    onFiltersExpandedChange: (Boolean) -> Unit,
 ) {
     PlayPauseFeedback(playbackFeedback, Modifier.align(Alignment.Center))
 
@@ -54,7 +53,7 @@ internal fun BoxScope.LocalVideoPlayerOverlay(
                 title = title,
                 onBack = actions.onExitFullScreen,
                 filtersExpanded = filtersExpanded,
-                onFiltersExpandedChange = onFiltersExpandedChange,
+                onFiltersExpandedChange = actions.onFiltersExpandedChange,
             )
         }
     }

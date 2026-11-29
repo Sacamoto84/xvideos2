@@ -165,44 +165,35 @@ fun XLiveRoomPlayer(
                 visible = areControlsVisible,
                 enter = fadeIn(),
                 exit = fadeOut(),
-                modifier = Modifier.align(Alignment.TopCenter)
+                modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 LocalPlayerFullScreenTopBar(
                     title = title,
                     onBack = onExitFullScreen,
                     filtersExpanded = showFilters,
                     onFiltersExpandedChange = { expanded ->
-                        if (expanded) areControlsVisible = true
-                        showFilters = expanded
+                        areControlsVisible = areControlsVisible || expanded; showFilters = expanded
                     },
                 )
             }
         }
 
+        val cutoutInsets = if (isFullScreen) {
+            WindowInsets.displayCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
+        } else WindowInsets(0, 0, 0, 0)
         AnimatedVisibility(
             visible = !isFullScreen || areControlsVisible,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomEnd)
+            modifier = Modifier.align(Alignment.BottomEnd),
         ) {
             Row(
-                modifier = Modifier
-                    .windowInsetsPadding(
-                        if (isFullScreen) WindowInsets.displayCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
-                        else WindowInsets(0, 0, 0, 0)
-                    )
-                    .padding(8.dp),
+                modifier = Modifier.windowInsetsPadding(cutoutInsets).padding(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                XLiveMuteButton(
-                    muted = muted,
-                    onClick = onToggleMute,
-                )
-                XLiveFullScreenButton(
-                    isFullScreen = isFullScreen,
-                    onClick = onToggleFullScreen,
-                )
+                XLiveMuteButton(muted = muted, onClick = onToggleMute)
+                XLiveFullScreenButton(isFullScreen = isFullScreen, onClick = onToggleFullScreen)
             }
         }
 

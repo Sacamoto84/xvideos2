@@ -6,6 +6,17 @@ import org.junit.Test
 class VideoFilterStateTest {
 
     @Test
+    fun `переключение на CAS сохраняет силу резкости и временное отключение`() {
+        val values = VideoFilterValues(sharpness = 20)
+        val standard = VideoFilterState(values).toggle(VideoFilterParameter.Sharpness)
+        val cas = standard.copy(preferCas = true)
+
+        assertEquals(values, cas.saved)
+        assertEquals(VideoFilterValues.Neutral, cas.applied)
+        assertEquals(VideoFilterState(values, preferCas = true), cas.toggle(VideoFilterParameter.Sharpness))
+    }
+
+    @Test
     fun `отключение подставляет ноль только для выбранного фильтра`() {
         val saved = VideoFilterValues(brightness = 12, contrast = 6)
         val initial = VideoFilterState(saved)
@@ -28,11 +39,21 @@ class VideoFilterStateTest {
     }
 
     @Test
-    fun `резкость ограничена диапазоном от минус пяти до пяти`() {
+    fun `резкость ограничена диапазоном от минус пяти до двадцати`() {
         val minimum = VideoFilterState(VideoFilterValues(sharpness = -5))
-        val maximum = VideoFilterState(VideoFilterValues(sharpness = 5))
+        val maximum = VideoFilterState(VideoFilterValues(sharpness = 20))
+        val previousMaximum = VideoFilterState(VideoFilterValues(sharpness = 10), preferCas = true)
 
         assertEquals(minimum, minimum.adjust(VideoFilterParameter.Sharpness, -1))
         assertEquals(maximum, maximum.adjust(VideoFilterParameter.Sharpness, 1))
+        assertEquals(11, previousMaximum.adjust(VideoFilterParameter.Sharpness, 1).applied.sharpness)
+    }
+
+    @Test
+    fun `резкость плюс двадцать сохраняется и восстанавливается`() {
+        val saved = VideoFilterValues(sharpness = 20)
+
+        assertEquals(saved, VideoFilterValues.decode(saved.encode()))
+        assertEquals(saved, VideoFilterValues.decode("0,0,0,0,0,21"))
     }
 }

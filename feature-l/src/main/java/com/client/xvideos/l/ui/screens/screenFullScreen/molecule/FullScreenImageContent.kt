@@ -70,29 +70,32 @@ internal fun FullScreenImageContent(
             )
         }
 
+        val pageContent: @Composable androidx.compose.foundation.pager.PagerScope.(Int) -> Unit = { page ->
+            LFullScreenPage(
+                pageItem = state.filteredPic.getOrNull(page) ?: state.item,
+                page = page,
+                currentIndex = state.currentIndex,
+                pagerState = pagerState,
+                rotate = rotate,
+                albumName = state.albumName,
+                autoPlay = state.autoPlay,
+                videoMuted = state.videoMuted,
+                seekDragEnabled = state.verticalPager,
+                resetZoomTrigger = state.resetZoomTrigger,
+                onZoomChanged = onZoomChanged,
+                onToggleFullScreen = onToggleFullScreen
+            )
+        }
+        val pageKey: (Int) -> Any = { page -> "${state.filteredPic.getOrNull(page)?.url_to_original}#$page" }
         if (state.verticalPager) {
             VerticalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
                 pageSpacing = 0.dp,
                 beyondViewportPageCount = 1,
-                key = { page -> "${state.filteredPic.getOrNull(page)?.url_to_original}#$page" }
-            ) { page ->
-                LFullScreenPage(
-                    pageItem = state.filteredPic.getOrNull(page) ?: state.item,
-                    page = page,
-                    currentIndex = state.currentIndex,
-                    pagerState = pagerState,
-                    rotate = rotate,
-                    albumName = state.albumName,
-                    autoPlay = state.autoPlay,
-                    videoMuted = state.videoMuted,
-                    seekDragEnabled = true,
-                    resetZoomTrigger = state.resetZoomTrigger,
-                    onZoomChanged = onZoomChanged,
-                    onToggleFullScreen = onToggleFullScreen
-                )
-            }
+                key = pageKey,
+                pageContent = pageContent
+            )
         } else {
             HorizontalPager(
                 state = pagerState,
@@ -100,23 +103,9 @@ internal fun FullScreenImageContent(
                 pageSpacing = 0.dp,
                 beyondViewportPageCount = 1,
                 reverseLayout = false,
-                key = { page -> "${state.filteredPic.getOrNull(page)?.url_to_original}#$page" }
-            ) { page ->
-                LFullScreenPage(
-                    pageItem = state.filteredPic.getOrNull(page) ?: state.item,
-                    page = page,
-                    currentIndex = state.currentIndex,
-                    pagerState = pagerState,
-                    rotate = rotate,
-                    albumName = state.albumName,
-                    autoPlay = state.autoPlay,
-                    videoMuted = state.videoMuted,
-                    seekDragEnabled = false,
-                    resetZoomTrigger = state.resetZoomTrigger,
-                    onZoomChanged = onZoomChanged,
-                    onToggleFullScreen = onToggleFullScreen
-                )
-            }
+                key = pageKey,
+                pageContent = pageContent
+            )
         }
 
         FullScreenPositionLabel(

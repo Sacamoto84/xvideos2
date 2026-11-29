@@ -8,6 +8,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.util.formatBytes
 import com.client.xvideos.common.videoplayer.util.formatMinSec
@@ -70,4 +71,10 @@ private fun codecName(mimeType: String): String = when (mimeType) {
     "video/mp4v-es" -> "MPEG-4 Visual"
     "" -> UNKNOWN
     else -> mimeType
+}
+
+@Preview
+@Composable
+private fun DownloadVideoInfoDialogPreview() {
+    DownloadVideoInfoDialog(file = File(""), onDismiss = {})
 }

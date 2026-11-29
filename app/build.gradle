@@ -61,6 +61,7 @@ if (hasReleaseKeystore) {
 android {
     namespace = 'com.client.xvideos'
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.client.xvideos"

@@ -154,6 +154,8 @@ class GlobalStateTest {
             "common/settings/Settings.kt::securePref",
             // Процессный дисковый кеш видео предзагрузки ExoPlayer.
             "common/videoplayer/feed/FeedVideoCache.kt::instance",
+            // Состояние фильтров изображения плееров в :core без DI, общее для UI и Media3-эффекта.
+            "common/videoplayer/filters/VideoFilterControls.kt::instance",
             // Сессионное состояние процесса: «пропустил логин» живёт до
             // перезапуска и не принадлежит ни одному экрану.
             "l/LSession.kt::loginSkipped",

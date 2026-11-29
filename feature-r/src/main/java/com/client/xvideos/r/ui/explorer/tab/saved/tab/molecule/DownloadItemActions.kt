@@ -17,12 +17,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.media3.common.util.UnstableApi
 import com.client.xvideos.common.expandmenu.ExpandMenuActionItem
 import com.client.xvideos.r.common.export.OpenSvpFlowOptions
 import com.client.xvideos.r.common.export.RedExportModel
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.atom.SavedItemActionsMenu
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun DownloadItemActions(
     onOpen: () -> Unit,

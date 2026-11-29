@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = 'com.client.xvideos.baselineprofile'
     compileSdk = 37
+    compileSdkMinor = 1
     targetProjectPath = ':app'
     experimentalProperties['android.experimental.self-instrumenting'] = true
 

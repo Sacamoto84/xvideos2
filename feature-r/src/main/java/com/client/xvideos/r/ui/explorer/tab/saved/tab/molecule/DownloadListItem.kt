@@ -38,13 +38,6 @@ import com.client.xvideos.r.ui.explorer.tab.saved.tab.atom.DownloadThumbnail
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.model.DownloadView
 import com.client.xvideos.r.ui.video.player_row_mini.RED_VIDEO_PREVIEW_ASPECT_RATIO
 
-internal data class DownloadExportActions(
-    val start: (GifsInfo, RedExportModel) -> Unit,
-    val cancel: () -> Unit,
-    val share: (GifsInfo, RedExportModel) -> Unit,
-    val delete: (GifsInfo, RedExportModel) -> Unit,
-)
-
 @Composable
 internal fun DownloadListItem(
     item: GifsInfo,

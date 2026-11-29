@@ -14,34 +14,40 @@ import androidx.media3.effect.GlEffect
 import kotlin.math.pow
 
 @OptIn(UnstableApi::class)
-fun createVideoFilterEffect(context: Context): Effect {
+fun createVideoFilterEffect(context: Context, allowCas: Boolean = false): Effect {
     val preferences = VideoFilterPreferences.get(context)
-    return VideoFilterEffect(preferences) { preferences.appliedValues }
+    return VideoFilterEffect(preferences, allowCas, { preferences.preferCas }) { preferences.appliedValues }
 }
 
 @OptIn(UnstableApi::class)
 internal fun createVideoFilterEffectForTest(key: Any, values: () -> VideoFilterValues): Effect =
-    VideoFilterEffect(key, values)
+    VideoFilterEffect(key, values = values)
 
 @OptIn(UnstableApi::class)
 private class VideoFilterEffect(
     private val key: Any,
+    private val allowCas: Boolean = false,
+    private val preferCas: () -> Boolean = { false },
     private val values: () -> VideoFilterValues,
 ) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): BaseGlShaderProgram = try {
-        FilterShader(useHdr, values)
+        FilterShader(useHdr, { allowCas && !useHdr && preferCas() }, values)
     } catch (error: GlUtil.GlException) {
         throw VideoFrameProcessingException(error)
     }
 
     override fun equals(other: Any?): Boolean =
-        other === this || (other is VideoFilterEffect && other.key === key)
+        other === this || (other is VideoFilterEffect && other.key === key && other.allowCas == allowCas)
 
-    override fun hashCode(): Int = System.identityHashCode(key)
+    override fun hashCode(): Int = 31 * System.identityHashCode(key) + allowCas.hashCode()
 }
 
 @OptIn(UnstableApi::class)
-private class FilterShader(useHdr: Boolean, private val values: () -> VideoFilterValues) :
+private class FilterShader(
+    useHdr: Boolean,
+    private val useCas: () -> Boolean,
+    private val values: () -> VideoFilterValues,
+) :
     BaseGlShaderProgram(useHdr, 1) {
     private val program = GlProgram(VERTEX_SHADER, FRAGMENT_SHADER)
     private val pixelSize = FloatArray(2)
@@ -73,6 +79,7 @@ private class FilterShader(useHdr: Boolean, private val values: () -> VideoFilte
             program.setFloatsUniform("uPixel", pixelSize)
             program.setFloatsUniform("uColor", color)
             program.setFloatsUniform("uDetail", detail)
+            program.setFloatUniform("uCas", if (settings.sharpness > 0 && useCas()) 1f else 0f)
             program.setFloatUniform("uEnabled", if (settings == VideoFilterValues.Neutral) 0f else 1f)
             program.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
@@ -118,7 +125,26 @@ private const val FRAGMENT_SHADER = """
     uniform vec4 uColor;
     uniform vec2 uDetail;
     uniform float uEnabled;
+    uniform float uCas;
     varying vec2 vUv;
+
+    // FidelityFX CAS sharpen-only, green coefficient and four axial neighbors.
+    // The license is in assets/licenses/fidelityfx-cas.txt.
+    vec3 sharpenCas(vec3 center, vec3 left, vec3 right, vec3 up, vec3 down, float strength) {
+        // Media3 playback uses the SDR transfer. Approximate its inverse with gamma 2.
+        center *= center;
+        left *= left;
+        right *= right;
+        up *= up;
+        down *= down;
+        float low = min(center.g, min(min(left.g, right.g), min(up.g, down.g)));
+        float high = max(center.g, max(max(left.g, right.g), max(up.g, down.g)));
+        float headroom = clamp(min(low, 1.0 - high) / max(high, 0.000001), 0.0, 1.0);
+        // Above level 5, boost the sharpening blend while keeping the CAS kernel bounded.
+        float w = -sqrt(headroom) / mix(8.0, 5.0, min(strength, 1.0));
+        vec3 sharpened = (center + (left + right + up + down) * w) / (1.0 + 4.0 * w);
+        return sqrt(clamp(mix(center, sharpened, strength), 0.0, 1.0));
+    }
 
     void main() {
         vec4 source = texture2D(uTexture, vUv);
@@ -129,11 +155,15 @@ private const val FRAGMENT_SHADER = """
 
         vec3 rgb = source.rgb;
         if (uDetail.y != 0.0) {
-            vec3 neighbors = texture2D(uTexture, vUv + vec2(uPixel.x, 0.0)).rgb
-                + texture2D(uTexture, vUv - vec2(uPixel.x, 0.0)).rgb
-                + texture2D(uTexture, vUv + vec2(0.0, uPixel.y)).rgb
-                + texture2D(uTexture, vUv - vec2(0.0, uPixel.y)).rgb;
-            rgb += (rgb - neighbors * 0.25) * uDetail.y;
+            vec3 left = texture2D(uTexture, vUv - vec2(uPixel.x, 0.0)).rgb;
+            vec3 right = texture2D(uTexture, vUv + vec2(uPixel.x, 0.0)).rgb;
+            vec3 up = texture2D(uTexture, vUv + vec2(0.0, uPixel.y)).rgb;
+            vec3 down = texture2D(uTexture, vUv - vec2(0.0, uPixel.y)).rgb;
+            if (uCas == 1.0) {
+                rgb = sharpenCas(rgb, left, right, up, down, uDetail.y);
+            } else {
+                rgb += (rgb - (left + right + up + down) * 0.25) * uDetail.y;
+            }
         }
 
         // Rotate chroma without changing luma, then apply saturation.

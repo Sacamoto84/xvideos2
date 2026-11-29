@@ -1,15 +1,18 @@
 package com.client.xvideos.r.common.export
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import com.client.xvideos.common.settings.Settings
 import androidx.core.app.NotificationCompat
 import com.client.xvideos.common.snackbar.SnackBar
@@ -77,10 +80,21 @@ internal class RedVideoExportService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        task = launchExport(key, userName, id, model, notifications)
+        return START_NOT_STICKY
+    }
+
+    private fun launchExport(
+        key: String,
+        userName: String,
+        id: String,
+        model: RedExportModel,
+        notifications: NotificationManager,
+    ): Job {
         val openSvpFlowOptions = if (model == RedExportModel.OPEN_SVPFLOW) {
             OpenSvpFlowOptions.decode(Settings.open_svpflow_options.field.value)
         } else OpenSvpFlowOptions.defaultProfile
-        task = scope.launch {
+        return scope.launch {
             var files: RedExportFiles? = null
             val started = SystemClock.elapsedRealtime()
             try {
@@ -95,7 +109,14 @@ internal class RedVideoExportService : Service() {
                     val old = exports.progress.value?.progress
                     if (old != null && percent > old) {
                         exports.update(key, percent)
-                        notifications.notify(NOTIFICATION_ID, notification(model, percent))
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                            ContextCompat.checkSelfPermission(
+                                this@RedVideoExportService,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notifications.notify(NOTIFICATION_ID, notification(model, percent))
+                        }
                     }
                 }
                 withContext(Dispatchers.IO) {
@@ -123,7 +144,6 @@ internal class RedVideoExportService : Service() {
                 stopSelf()
             }
         }
-        return START_NOT_STICKY
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {

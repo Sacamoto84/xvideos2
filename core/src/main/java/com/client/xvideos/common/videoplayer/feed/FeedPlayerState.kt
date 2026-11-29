@@ -234,7 +234,7 @@ class FeedPlayerState(
     }
 
     private val effectsTracker = FeedVideoEffectsTracker(
-        filterEffectFactory = { createVideoFilterEffect(appContext) },
+        filterEffectFactory = { createVideoFilterEffect(appContext, allowCas = true) },
     )
 
     /**

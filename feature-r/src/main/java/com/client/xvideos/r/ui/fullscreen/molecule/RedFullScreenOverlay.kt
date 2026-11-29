@@ -67,7 +67,7 @@ fun RedFullScreenOverlay(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it) }
+            onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it, showCas = true) }
             IconButton(onClick = onToggleRotate) {
                 Icon(
                     Icons.Default.ScreenRotation,
