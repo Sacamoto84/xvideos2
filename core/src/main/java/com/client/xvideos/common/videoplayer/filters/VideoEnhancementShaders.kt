@@ -75,8 +75,6 @@ internal class VideoEnhancementPipeline {
 
     private var deblockDebandProgram: GlProgram? = null
     private var casColorProgram: GlProgram? = null
-    private var cnnFeaturesProgram: GlProgram? = null
-    private var cnnRestoreProgram: GlProgram? = null
     private var anime4kPass1Program: GlProgram? = null
     private var anime4kPass2Program: GlProgram? = null
     private var anime4kPass3Program: GlProgram? = null
@@ -111,13 +109,6 @@ internal class VideoEnhancementPipeline {
 
         when (mode) {
             VideoEnhancementMode.DeblockDebandCas -> drawDeblockDebandCas(
-                inputTexId = inputTexId,
-                outputFbo = outputFbo,
-                color = color,
-                gamma = gamma,
-                strength = strength,
-            )
-            VideoEnhancementMode.CnnRestore -> drawCnnRestore(
                 inputTexId = inputTexId,
                 outputFbo = outputFbo,
                 color = color,
@@ -173,38 +164,6 @@ internal class VideoEnhancementPipeline {
         GLES20.glViewport(0, 0, width, height)
         pass2.use()
         pass2.setSamplerTexIdUniform("uTexture", scratch.texId, 0)
-        pass2.setFloatsUniform("uPixel", pixelSize)
-        pass2.setFloatsUniform("uColor", color)
-        pass2.setFloatsUniform("uDetail", floatArrayOf(gamma, strength))
-        pass2.bindAttributesAndUniforms()
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-        GlUtil.checkGlError()
-    }
-
-    private fun drawCnnRestore(
-        inputTexId: Int,
-        outputFbo: Int,
-        color: FloatArray,
-        gamma: Float,
-        strength: Float,
-    ) {
-        val featuresTarget = ensureScratchTarget()
-        val pass1 = ensureCnnFeaturesProgram()
-        val pass2 = ensureCnnRestoreProgram()
-
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, featuresTarget.fboId)
-        GLES20.glViewport(0, 0, width, height)
-        pass1.use()
-        pass1.setSamplerTexIdUniform("uTexture", inputTexId, 0)
-        pass1.setFloatsUniform("uPixel", pixelSize)
-        pass1.bindAttributesAndUniforms()
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, outputFbo)
-        GLES20.glViewport(0, 0, width, height)
-        pass2.use()
-        pass2.setSamplerTexIdUniform("uTexture", inputTexId, 0)
-        pass2.setSamplerTexIdUniform("uFeatures", featuresTarget.texId, 1)
         pass2.setFloatsUniform("uPixel", pixelSize)
         pass2.setFloatsUniform("uColor", color)
         pass2.setFloatsUniform("uDetail", floatArrayOf(gamma, strength))
@@ -355,12 +314,6 @@ internal class VideoEnhancementPipeline {
     private fun ensureCasColorProgram(): GlProgram =
         casColorProgram ?: createProgram(CAS_COLOR_FRAGMENT_SHADER).also { casColorProgram = it }
 
-    private fun ensureCnnFeaturesProgram(): GlProgram =
-        cnnFeaturesProgram ?: createProgram(CNN_FEATURES_FRAGMENT_SHADER).also { cnnFeaturesProgram = it }
-
-    private fun ensureCnnRestoreProgram(): GlProgram =
-        cnnRestoreProgram ?: createProgram(CNN_RESTORE_FRAGMENT_SHADER).also { cnnRestoreProgram = it }
-
     private fun ensureAnime4kPass1Program(): GlProgram =
         anime4kPass1Program ?: createProgram(ANIME4K_PASS1_FRAGMENT_SHADER).also { anime4kPass1Program = it }
 
@@ -399,8 +352,6 @@ internal class VideoEnhancementPipeline {
         val programs = listOfNotNull(
             deblockDebandProgram,
             casColorProgram,
-            cnnFeaturesProgram,
-            cnnRestoreProgram,
             anime4kPass1Program,
             anime4kPass2Program,
             anime4kPass3Program,
@@ -411,8 +362,6 @@ internal class VideoEnhancementPipeline {
         )
         deblockDebandProgram = null
         casColorProgram = null
-        cnnFeaturesProgram = null
-        cnnRestoreProgram = null
         anime4kPass1Program = null
         anime4kPass2Program = null
         anime4kPass3Program = null
@@ -542,95 +491,6 @@ private const val CAS_COLOR_FRAGMENT_SHADER = """
 
         vec3 rgb = sharpenCas(src.rgb, left, right, up, down, uDetail.y);
         rgb = applyColorAndGamma(rgb, uColor, uDetail.x);
-        gl_FragColor = vec4(rgb, src.a);
-    }
-"""
-
-// Вариант 2 (Pass 1): Свёрточный экстрактор признаков (Sobel X/Y, Laplacian, Edge Strength).
-private const val CNN_FEATURES_FRAGMENT_SHADER = """
-    precision highp float;
-    uniform sampler2D uTexture;
-    uniform vec2 uPixel;
-    varying vec2 vUv;
-
-    float luma(vec2 offset) {
-        return dot(texture2D(uTexture, vUv + offset).rgb, vec3(0.299, 0.587, 0.114));
-    }
-
-    void main() {
-        float tl = luma(vec2(-uPixel.x,  uPixel.y));
-        float t  = luma(vec2( 0.0,       uPixel.y));
-        float tr = luma(vec2( uPixel.x,  uPixel.y));
-        float l  = luma(vec2(-uPixel.x,  0.0));
-        float c  = luma(vec2( 0.0,       0.0));
-        float r  = luma(vec2( uPixel.x,  0.0));
-        float bl = luma(vec2(-uPixel.x, -uPixel.y));
-        float b  = luma(vec2( 0.0,      -uPixel.y));
-        float br = luma(vec2( uPixel.x, -uPixel.y));
-
-        float gx = (tr + 2.0 * r + br) - (tl + 2.0 * l + bl);
-        float gy = (bl + 2.0 * b + br) - (tl + 2.0 * t + tr);
-        float lap = 4.0 * c - (l + r + t + b);
-        float edgeMag = clamp(length(vec2(gx, gy)) * 1.25, 0.0, 1.0);
-
-        // Кодируем знаковые признаки в [0..1] для RGBA8 текстуры.
-        gl_FragColor = vec4(
-            clamp(gx * 0.25 + 0.5, 0.0, 1.0),
-            clamp(gy * 0.25 + 0.5, 0.0, 1.0),
-            clamp(lap * 0.5 + 0.5, 0.0, 1.0),
-            edgeMag
-        );
-    }
-"""
-
-// Вариант 2 (Pass 2): Реконструкция 1x Deblur (стягивание размытых граней по нормали градиента + residual).
-private const val CNN_RESTORE_FRAGMENT_SHADER = """
-    precision highp float;
-    uniform sampler2D uTexture;
-    uniform sampler2D uFeatures;
-    uniform vec2 uPixel;
-    uniform vec4 uColor;
-    uniform vec2 uDetail;
-    varying vec2 vUv;
-
-    $GLSL_COLOR_FUNCTION
-
-    void main() {
-        vec4 src = texture2D(uTexture, vUv);
-        vec4 feat = texture2D(uFeatures, vUv);
-
-        vec2 grad = (feat.xy - 0.5) * 4.0;
-        float lap = (feat.z - 0.5) * 2.0;
-        float edgeMag = feat.w;
-
-        float gradLen = length(grad);
-        vec2 dir = gradLen > 0.001 ? (grad / gradLen) : vec2(0.0);
-
-        // Сэмплинг перпендикулярно контуру для сужения размытой грани (edge-thinning / shock deblur).
-        vec3 fwd = texture2D(uTexture, vUv + dir * uPixel).rgb;
-        vec3 bwd = texture2D(uTexture, vUv - dir * uPixel).rgb;
-        float lC = dot(src.rgb, vec3(0.299, 0.587, 0.114));
-        float lF = dot(fwd, vec3(0.299, 0.587, 0.114));
-        float lB = dot(bwd, vec3(0.299, 0.587, 0.114));
-
-        // Определяем, в какую сторону от центра лежит более крутой перепад.
-        vec3 targetEdge = abs(lF - lC) > abs(lB - lC) ? fwd : bwd;
-        // Подавляем шум на плоских участках, активируем сжатие только на реальных контурах.
-        float activeEdge = smoothstep(0.04, 0.22, edgeMag);
-        float strength = clamp(uDetail.y, 0.0, 2.0);
-        float thinAmount = clamp(0.32 * strength * activeEdge, 0.0, 0.65);
-
-        vec3 deblurred = mix(src.rgb, targetEdge, thinAmount);
-
-        // Когерентность лапласиана с соседними пикселями для подавления одиночного шума.
-        float lapN = (texture2D(uFeatures, vUv + vec2(0.0, uPixel.y)).z - 0.5) * 2.0;
-        float lapS = (texture2D(uFeatures, vUv - vec2(0.0, uPixel.y)).z - 0.5) * 2.0;
-        float lapE = (texture2D(uFeatures, vUv + vec2(uPixel.x, 0.0)).z - 0.5) * 2.0;
-        float lapW = (texture2D(uFeatures, vUv - vec2(uPixel.x, 0.0)).z - 0.5) * 2.0;
-        float coherentLap = (lap * 2.0 + lapN + lapS + lapE + lapW) / 6.0;
-
-        vec3 restored = clamp(deblurred + vec3(coherentLap * 0.22 * strength * activeEdge), 0.0, 1.0);
-        vec3 rgb = applyColorAndGamma(restored, uColor, uDetail.x);
         gl_FragColor = vec4(rgb, src.a);
     }
 """
