@@ -97,8 +97,11 @@ fun VideoFiltersControl(
                             VideoFiltersParametersList(
                                 state = state,
                                 showCas = showCas,
+                                onToggleEnhancement = {
+                                    preferences.update { it.toggleEnhancement() }
+                                },
                                 onCycleEnhancement = {
-                                    preferences.update { it.copy(enhancementMode = it.enhancementMode.next()) }
+                                    preferences.update { it.cycleEnhancement() }
                                 },
                                 onToggleCas = {
                                     preferences.update { it.copy(preferCas = !it.preferCas) }

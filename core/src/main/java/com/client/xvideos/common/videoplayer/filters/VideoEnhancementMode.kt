@@ -7,6 +7,8 @@ enum class VideoEnhancementMode(val title: String) {
     Standard("Выкл"),
     DeblockDebandCas("Связка CAS"),
     CnnRestore("CNN 1x"),
+    Anime4kRestore("Anime4K CNN"),
+    ClarityCas("Clarity+CAS"),
     TemporalCas("Temporal+CAS"),
     ;
 

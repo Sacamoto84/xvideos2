@@ -48,8 +48,17 @@ internal data class VideoFilterState(
     val bypassed: Set<VideoFilterParameter> = emptySet(),
     val preferCas: Boolean = false,
     val enhancementMode: VideoEnhancementMode = VideoEnhancementMode.Standard,
+    val enhancementBypassed: Boolean = false,
 ) {
     val applied = bypassed.fold(saved) { values, parameter -> parameter.write(values, 0) }
+    val appliedEnhancementMode: VideoEnhancementMode
+        get() = if (enhancementBypassed) VideoEnhancementMode.Standard else enhancementMode
+
+    fun toggleEnhancement(): VideoFilterState =
+        if (enhancementMode == VideoEnhancementMode.Standard) this else copy(enhancementBypassed = !enhancementBypassed)
+
+    fun cycleEnhancement(): VideoFilterState =
+        copy(enhancementMode = enhancementMode.next(), enhancementBypassed = false)
 
     fun toggle(parameter: VideoFilterParameter): VideoFilterState {
         if (parameter.read(saved) == 0) return this
@@ -73,12 +82,13 @@ internal class VideoFilterPreferences(context: Context) {
             },
             preferCas = preferences.getBoolean("prefer_cas", false),
             enhancementMode = VideoEnhancementMode.fromName(preferences.getString("enhancement_mode", null)),
+            enhancementBypassed = preferences.getBoolean("enhancement_bypassed", false),
         )
     )
     val flow = current.asStateFlow()
     val appliedValues: VideoFilterValues get() = current.value.applied
     val preferCas: Boolean get() = current.value.preferCas
-    val enhancementMode: VideoEnhancementMode get() = current.value.enhancementMode
+    val appliedEnhancementMode: VideoEnhancementMode get() = current.value.appliedEnhancementMode
 
     fun update(change: (VideoFilterState) -> VideoFilterState) {
         val updated = change(current.value)
@@ -89,6 +99,7 @@ internal class VideoFilterPreferences(context: Context) {
             .putStringSet("bypassed", updated.bypassed.mapTo(mutableSetOf()) { it.name })
             .putBoolean("prefer_cas", updated.preferCas)
             .putString("enhancement_mode", updated.enhancementMode.name)
+            .putBoolean("enhancement_bypassed", updated.enhancementBypassed)
             .apply()
     }
 

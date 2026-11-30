@@ -20,7 +20,7 @@ fun createVideoFilterEffect(context: Context, allowCas: Boolean = false): Effect
         key = preferences,
         allowCas = allowCas,
         preferCas = { preferences.preferCas },
-        enhancementMode = { preferences.enhancementMode },
+        enhancementMode = { preferences.appliedEnhancementMode },
         values = { preferences.appliedValues },
     )
 }

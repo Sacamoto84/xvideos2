@@ -61,11 +61,29 @@ class VideoFilterStateTest {
     fun `режимы улучшения переключаются по кругу и восстанавливаются по имени`() {
         assertEquals(VideoEnhancementMode.DeblockDebandCas, VideoEnhancementMode.Standard.next())
         assertEquals(VideoEnhancementMode.CnnRestore, VideoEnhancementMode.DeblockDebandCas.next())
-        assertEquals(VideoEnhancementMode.TemporalCas, VideoEnhancementMode.CnnRestore.next())
+        assertEquals(VideoEnhancementMode.Anime4kRestore, VideoEnhancementMode.CnnRestore.next())
+        assertEquals(VideoEnhancementMode.ClarityCas, VideoEnhancementMode.Anime4kRestore.next())
+        assertEquals(VideoEnhancementMode.TemporalCas, VideoEnhancementMode.ClarityCas.next())
         assertEquals(VideoEnhancementMode.Standard, VideoEnhancementMode.TemporalCas.next())
 
         assertEquals(VideoEnhancementMode.CnnRestore, VideoEnhancementMode.fromName("CnnRestore"))
+        assertEquals(VideoEnhancementMode.Anime4kRestore, VideoEnhancementMode.fromName("Anime4kRestore"))
+        assertEquals(VideoEnhancementMode.ClarityCas, VideoEnhancementMode.fromName("ClarityCas"))
         assertEquals(VideoEnhancementMode.Standard, VideoEnhancementMode.fromName("unknown"))
         assertEquals(VideoEnhancementMode.Standard, VideoEnhancementMode.fromName(null))
+    }
+
+    @Test
+    fun `временное отключение улучшения сохраняет выбранный режим и сбрасывается при смене`() {
+        val active = VideoFilterState(VideoFilterValues.Neutral, enhancementMode = VideoEnhancementMode.CnnRestore)
+        val bypassed = active.toggleEnhancement()
+
+        assertEquals(VideoEnhancementMode.CnnRestore, bypassed.enhancementMode)
+        assertEquals(VideoEnhancementMode.Standard, bypassed.appliedEnhancementMode)
+        assertEquals(VideoEnhancementMode.CnnRestore, bypassed.toggleEnhancement().appliedEnhancementMode)
+
+        val cycled = bypassed.cycleEnhancement()
+        assertEquals(VideoEnhancementMode.Anime4kRestore, cycled.enhancementMode)
+        assertEquals(VideoEnhancementMode.Anime4kRestore, cycled.appliedEnhancementMode)
     }
 }
