@@ -29,8 +29,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,9 +42,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.PlayerSurface
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
-import androidx.media3.ui.compose.state.rememberPresentationState
 import androidx.media3.ui.compose.lifecycle.rememberPooledPlayer
+import androidx.media3.ui.compose.state.rememberPresentationState
 import com.client.xvideos.common.applock.LocalAppLockActive
 import com.client.xvideos.common.util.KeepScreenOn
 import com.client.xvideos.common.videoplayer.feed.FeedPlayerState
@@ -169,7 +172,9 @@ fun RedPooledVideoPlayer(
         // Всё, что страница ставит на плеер, она выставляет заново при получении —
         // эффектами с ключом `player` ниже, а не снимает при возврате в пул.
         playerSetup = { exo ->
-            feedState.applyVideoEffects(exo, autoRotate, enableVideoFilters)
+            // В R вращаем TextureView, не видеограф Media3. setVideoEffects здесь
+            // переподключал SurfaceView на каждом переключении и мог зависнуть.
+            feedState.applyVideoEffects(exo, autoRotate = false, enableVideoFilters = enableVideoFilters)
             exo.setMediaSource(feedState.mediaSourceFor(mediaItem, index))
             exo.prepare()
         },
@@ -245,7 +250,8 @@ fun RedPooledVideoPlayer(
     // Начальная цепочка эффектов ставится в playerSetup до prepare; при смене autoRotate
     // или enableVideoFilters FeedPlayerState применяет её повторно только при реальном отличии.
     LaunchedEffect(player, autoRotate, enableVideoFilters) {
-        player?.let { feedState.applyVideoEffects(it, autoRotate, enableVideoFilters) }
+        val exo = player ?: return@LaunchedEffect
+        feedState.applyVideoEffects(exo, autoRotate = false, enableVideoFilters = enableVideoFilters)
     }
 
     fun startOrRetryPlayback(exo: ExoPlayer) {
@@ -462,24 +468,27 @@ fun RedPooledVideoPlayer(
     val aspectRatio by (smoothMotion?.videoAspectRatio ?: emptyRatioFlow)
         .collectAsStateWithLifecycle()
     // Media3 может отдавать размер 0×0 после подключения конвейера эффектов.
-    val videoSize = presentation.videoSizeDp ?: aspectRatio?.let { ratio ->
-        if (autoRotate) Size(100f, 100f * ratio) else Size(100f * ratio, 100f)
-    }
+    val videoSize = presentation.videoSizeDp ?: aspectRatio?.let { ratio -> Size(100f * ratio, 100f) }
+    val videoSurfaceModifier = Modifier
+        .fillMaxSize()
+        .zoomable(
+            zoomState = zoomState,
+            enableOneFingerZoom = false,
+            onTap = { currentOnClick() },
+            onDoubleTap = onDoubleTapZoom,
+        )
+        .then(
+            if (autoRotate) Modifier.rotateVideoToFit(videoSize)
+            else Modifier.resizeWithContentScale(ContentScale.Fit, videoSize),
+        )
 
     // clipToBounds — как в прежнем `Box(modifier.clipToBounds())`: увеличенный зумом кадр
     // не должен выезжать поверх оверлея и нижней панели.
     Box(modifier = modifier.fillMaxSize().clipToBounds().background(Color.Black)) {
         PlayerSurface(
             player = player,
-            modifier = Modifier
-                .fillMaxSize()
-                .zoomable(
-                    zoomState = zoomState,
-                    enableOneFingerZoom = false,
-                    onTap = { currentOnClick() },
-                    onDoubleTap = onDoubleTapZoom,
-                )
-                .resizeWithContentScale(ContentScale.Fit, videoSize),
+            surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+            modifier = videoSurfaceModifier,
         )
         if (presentation.coverSurface) Box(Modifier.fillMaxSize().background(Color.Black))
 
@@ -522,6 +531,35 @@ fun RedPooledVideoPlayer(
                 )
             }
         }
+    }
+}
+
+/** Rotates the video surface inside the portrait viewport without changing Activity orientation. */
+private fun Modifier.rotateVideoToFit(videoSize: Size?): Modifier = layout { measurable, constraints ->
+    val viewportWidth = constraints.maxWidth
+    val viewportHeight = constraints.maxHeight
+    val naturalWidth = videoSize?.width?.takeIf { it > 0f } ?: viewportWidth.toFloat()
+    val naturalHeight = videoSize?.height?.takeIf { it > 0f } ?: viewportHeight.toFloat()
+    val rotatedAspect = naturalHeight / naturalWidth
+    val viewportAspect = viewportWidth.toFloat() / viewportHeight.coerceAtLeast(1)
+    val visualWidth: Int
+    val visualHeight: Int
+    if (viewportAspect > rotatedAspect) {
+        visualHeight = viewportHeight
+        visualWidth = (visualHeight * rotatedAspect).toInt()
+    } else {
+        visualWidth = viewportWidth
+        visualHeight = (visualWidth / rotatedAspect).toInt()
+    }
+
+    // Measure the TextureView in the video's original orientation, then rotate its layer.
+    val surfaceWidth = visualHeight.coerceAtLeast(1)
+    val surfaceHeight = visualWidth.coerceAtLeast(1)
+    val placeable = measurable.measure(Constraints.fixed(surfaceWidth, surfaceHeight))
+    layout(viewportWidth, viewportHeight) {
+        val x = (viewportWidth - surfaceWidth) / 2
+        val y = (viewportHeight - surfaceHeight) / 2
+        placeable.placeWithLayer(x, y) { rotationZ = 90f }
     }
 }
 
