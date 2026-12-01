@@ -11,4 +11,5 @@ internal class LocalVideoPlayerOverlayActions(
     val onToggleMute: (() -> Unit)?,
     val onSpeedMenuExpandedChange: (Boolean) -> Unit = {},
     val onFiltersExpandedChange: (Boolean) -> Unit = {},
+    val onEnhanceVideo: (() -> Unit)? = null,
 )

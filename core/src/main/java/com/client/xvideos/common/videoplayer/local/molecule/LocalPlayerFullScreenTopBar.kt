@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -44,6 +46,7 @@ fun LocalPlayerFullScreenTopBar(
     modifier: Modifier = Modifier,
     filtersExpanded: Boolean = false,
     onFiltersExpandedChange: ((Boolean) -> Unit)? = null,
+    onEnhanceVideo: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -87,6 +90,19 @@ fun LocalPlayerFullScreenTopBar(
             )
         } else {
             Spacer(Modifier.weight(1f))
+        }
+
+        onEnhanceVideo?.let { onEnhance ->
+            IconButton(
+                onClick = onEnhance,
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = Color.Black.copy(alpha = 0.55f),
+                    contentColor = Color.White,
+                ),
+            ) {
+                Icon(Icons.Filled.AutoFixHigh, contentDescription = "Сохранить улучшенную копию")
+            }
+            Spacer(modifier = Modifier.width(6.dp))
         }
 
         onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it) }

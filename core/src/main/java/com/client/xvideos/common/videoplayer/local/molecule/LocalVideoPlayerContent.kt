@@ -34,6 +34,7 @@ import com.client.xvideos.common.videoplayer.ui.component.PlayPauseFeedbackState
 import com.client.xvideos.common.videoplayer.local.model.LocalVideoPlayerOverlayActions
 import com.client.xvideos.common.videoplayer.local.model.SeekScrub
 import com.client.xvideos.common.videoplayer.local.model.rememberStoryboardImage
+import com.client.xvideos.common.videoplayer.local.model.rememberVideoEnhanceExportController
 import com.client.xvideos.common.videoplayer.local.model.shouldAutoHideControls
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -116,6 +117,7 @@ fun LocalVideoPlayerContent(
     // Видимость панелей: на весь экран они прячутся по таймеру и возвращаются тапом.
     var areControlsVisible by remember { mutableStateOf(true) }
     var showFilters by remember(isFullScreen) { mutableStateOf(false) }
+    val enhanceController = rememberVideoEnhanceExportController(fileUrl)
 
     // Палец ведёт ползунок: позиция под пальцем для превью кадра из сетки,
     // собранной из самого файла. Ролик перематывается один раз — при отпускании.
@@ -149,7 +151,7 @@ fun LocalVideoPlayerContent(
 
     // Автоскрытие панелей через 3,5 с на весь экран, пока ролик играет и меню скорости/ползунок не открыты.
     val isScrubbing by remember { derivedStateOf { scrub != null } }
-    val isPlayerMenuOpen = isSpeedMenuOpen || showFilters
+    val isPlayerMenuOpen = isSpeedMenuOpen || showFilters || enhanceController.isDialogVisible
     LaunchedEffect(isFullScreen, areControlsVisible, host.isPaused, isPlayerMenuOpen, isScrubbing) {
         if (shouldAutoHideControls(isFullScreen, areControlsVisible, host.isPaused, isPlayerMenuOpen, isScrubbing)) {
             delay(3500)
@@ -224,6 +226,7 @@ fun LocalVideoPlayerContent(
         onRestartPlayback,
         onScrub,
         onSpeedMenuExpandedChange,
+        enhanceController,
     ) {
         LocalVideoPlayerOverlayActions(
             onExitFullScreen = { currentOnExitFullScreen() },
@@ -236,6 +239,7 @@ fun LocalVideoPlayerContent(
                 if (expanded) areControlsVisible = true
                 showFilters = expanded
             },
+            onEnhanceVideo = enhanceController.enhanceAction { areControlsVisible = true },
         )
     }
 
@@ -264,6 +268,16 @@ fun LocalVideoPlayerContent(
                     filtersExpanded = showFilters,
                 )
             }
+        )
+
+        VideoEnhanceExportDialog(
+            visible = enhanceController.isDialogVisible,
+            selectedEngine = enhanceController.selectedEngine,
+            exportState = enhanceController.exportState,
+            onSelectEngine = enhanceController::selectEngine,
+            onStartExport = { enhanceController.startExport { host.pause() } },
+            onCancelExport = enhanceController::cancelExport,
+            onDismiss = enhanceController::dismissDialog,
         )
     }
 }
