@@ -28,18 +28,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.roundToInt
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
  * Экспорт улучшенной копии локального видеофайла через Media3 Transformer
- * с сохранением результата рядом с исходником с суффиксом `_enhanced.mp4`.
+ * с сохранением результата рядом с исходником и суффиксом выбранного движка.
  */
 @OptIn(UnstableApi::class)
 internal object LocalVideoEnhancementExporter {
     private const val PROGRESS_POLL_MS = 350L
     private const val MIN_BITRATE = 4_000_000
     private const val MAX_BITRATE = 35_000_000
+    private const val DEFAULT_FRAME_RATE = 30
 
     fun resolveLocalFile(fileUrl: String): File? {
         if (fileUrl.isBlank()) return null
@@ -54,14 +57,14 @@ internal object LocalVideoEnhancementExporter {
         return file.takeIf { it.isFile }
     }
 
-    fun buildOutputFile(source: File): File {
+    fun buildOutputFile(source: File, engine: VideoExportEngine): File {
         val parent = source.parentFile ?: File(".")
-        val baseName = source.nameWithoutExtension
-        val candidate = File(parent, "${baseName}_enhanced.mp4")
+        val baseName = source.nameWithoutExtension + engine.fileSuffix
+        val candidate = File(parent, "$baseName.mp4")
         if (!candidate.exists()) return candidate
         var index = 1
         while (true) {
-            val next = File(parent, "${baseName}_enhanced_$index.mp4")
+            val next = File(parent, "${baseName}_$index.mp4")
             if (!next.exists()) return next
             index++
         }
@@ -71,41 +74,43 @@ internal object LocalVideoEnhancementExporter {
         context: Context,
         source: File,
         engine: VideoExportEngine,
+        destination: File? = null,
         onState: (VideoExportState) -> Unit,
     ): File {
-        val filterValues = VideoFilterPreferences.get(context).appliedValues
-        val effect: Effect = when (engine) {
-            VideoExportEngine.HeavyGlsl -> HeavyGlslExportEffect(filterValues)
-            VideoExportEngine.NcnnVulkan -> {
-                onState(VideoExportState.DownloadingModel(0))
-                val model = VideoEnhancementModelManager.ensureNcnnModel(context) { pct ->
-                    onState(VideoExportState.DownloadingModel(pct))
-                }
-                NcnnExportEffect(model.paramFile, model.binFile, filterValues)
+        val (durationUs, frameDurationUs) = withContext(Dispatchers.IO) { readVideoTiming(source) }
+        val processingProgress = AtomicInteger(0)
+        val reportProgress: (Float) -> Unit = { percent ->
+            val boundedPercent = percent.coerceIn(0f, 99.9f)
+            val updatedTenths = processingProgress.updateAndGet { previous ->
+                maxOf(previous, (boundedPercent * 10f).roundToInt())
             }
-            VideoExportEngine.LiteRtInt8 -> {
-                onState(VideoExportState.DownloadingModel(0))
-                val modelFile = VideoEnhancementModelManager.ensureLiteRtModel(context) { pct ->
-                    onState(VideoExportState.DownloadingModel(pct))
-                }
-                LiteRtExportEffect(modelFile, filterValues)
+            onState(VideoExportState.Processing(updatedTenths / 10f))
+        }
+        val onFrameProgress: (Long, Float) -> Unit = { presentationTimeUs, frameFraction ->
+            if (durationUs > 0L) {
+                val frameEndUs = presentationTimeUs + (frameDurationUs * frameFraction).toLong()
+                reportProgress(frameEndUs.toFloat() * 100f / durationUs.toFloat())
             }
         }
+        val filterValues = VideoFilterPreferences.get(context).appliedValues
+        val effect: Effect = HeavyGlslExportEffect(filterValues)
 
         val bitrate = withContext(Dispatchers.IO) { computeTargetBitrate(source) }
-        val outputFile = buildOutputFile(source)
+        val outputFile = destination ?: buildOutputFile(source, engine)
+        outputFile.parentFile?.mkdirs()
         val tmpOutput = File(outputFile.parentFile, ".${outputFile.name}.tmp")
+        tmpOutput.delete()
 
-        onState(VideoExportState.Processing(0))
+        onState(VideoExportState.Processing(0f))
         try {
             try {
                 runTransformer(context, source, tmpOutput, effect, bitrate, MimeTypes.VIDEO_H265) { pct ->
-                    onState(VideoExportState.Processing(pct))
+                    reportProgress(pct.toFloat())
                 }
             } catch (_: ExportException) {
                 tmpOutput.delete()
                 runTransformer(context, source, tmpOutput, effect, bitrate, MimeTypes.VIDEO_H264) { pct ->
-                    onState(VideoExportState.Processing(pct))
+                    reportProgress(pct.toFloat())
                 }
             }
 
@@ -165,6 +170,25 @@ internal object LocalVideoEnhancementExporter {
             }
         }
     }
+
+    private fun readVideoTiming(source: File): VideoTiming {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(source.absolutePath)
+            val format = (0 until extractor.trackCount)
+                .asSequence()
+                .map(extractor::getTrackFormat)
+                .firstOrNull { it.getString(MediaFormat.KEY_MIME).orEmpty().startsWith("video/") }
+            val durationUs = format?.getLong(MediaFormat.KEY_DURATION) ?: 0L
+            val frameRate = format?.getInteger(MediaFormat.KEY_FRAME_RATE, DEFAULT_FRAME_RATE)
+                ?.takeIf { it in 1..120 } ?: DEFAULT_FRAME_RATE
+            VideoTiming(durationUs, 1_000_000L / frameRate)
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private data class VideoTiming(val durationUs: Long, val frameDurationUs: Long)
 
     private fun computeTargetBitrate(source: File): Int {
         val extractor = MediaExtractor()

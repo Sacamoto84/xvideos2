@@ -9,28 +9,19 @@ enum class VideoExportEngine(
     val title: String,
     val subtitle: String,
     val modelSizeHint: String,
+    val fileSuffix: String,
 ) {
     HeavyGlsl(
         title = "Тяжёлый GLSL (H.265)",
         subtitle = "5×5 Bilateral + GLSL CNN + DoG + CAS",
         modelSizeHint = "Встроен",
-    ),
-    NcnnVulkan(
-        title = "ncnn Vulkan (нейросеть)",
-        subtitle = "RealESRGAN-x2 с тайлингом на GPU",
-        modelSizeHint = "~1.3 МБ",
-    ),
-    LiteRtInt8(
-        title = "LiteRT INT8 (NPU/GPU)",
-        subtitle = "Квантованная модель ESRGAN INT8",
-        modelSizeHint = "~5 МБ",
+        fileSuffix = "_enhanced_GLSL",
     ),
 }
 
-internal sealed interface VideoExportState {
+sealed interface VideoExportState {
     data object Idle : VideoExportState
-    data class DownloadingModel(val progressPercent: Int) : VideoExportState
-    data class Processing(val progressPercent: Int) : VideoExportState
+    data class Processing(val progressPercent: Float) : VideoExportState
     data class Completed(val outputFile: File) : VideoExportState
     data class Error(val message: String) : VideoExportState
 }

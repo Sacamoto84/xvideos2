@@ -10,6 +10,7 @@ enum class VideoEnhancementMode(
     Standard("Выкл"),
     DeblockDebandCas("Связка CAS"),
     Anime4kRestore("Anime4K CNN", usesSharpness = false),
+    HeavyGlsl("Тяжёлый GLSL"),
     TemporalCas("Temporal+CAS"),
     ClarityCas("Clarity+CAS"),
     ;

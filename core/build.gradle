@@ -14,16 +14,10 @@ android {
     // Пакеты внутри остались прежними (com.client.xvideos.common, .ui) —
     // namespace задаёт только, где сгенерируются R и BuildConfig модуля.
     namespace = 'com.client.xvideos.core'
-    ndkVersion = '30.0.15729638'
-
     defaultConfig {
         consumerProguardFiles "consumer-rules.pro"
     }
 
-    externalNativeBuild.cmake {
-        path = file('src/main/cpp/CMakeLists.txt')
-        version = '3.22.1'
-    }
 }
 
 // api, а не implementation: разделы и точка сборки пользуются теми же
@@ -110,8 +104,6 @@ dependencies {
     api libs.androidx.media3.effect
     api libs.androidx.media3.transformer
     api libs.smoothmotion.media3
-    implementation libs.litert
-    implementation libs.litert.gpu
 
     api(libs.coil.compose)
     api(libs.coil.network.okhttp)

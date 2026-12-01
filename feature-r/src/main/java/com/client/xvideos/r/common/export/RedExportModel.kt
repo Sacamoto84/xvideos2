@@ -7,6 +7,7 @@ internal enum class RifeExportModel(
     val label: String,
     val fileSuffix: String,
     val canGenerate: Boolean = true,
+    val isEnhancement: Boolean = false,
 ) {
     // Files generated in older versions are still listed, playable and removable.
     V425_LITE_512("RIFE 4.25 Lite · до 512 px", "_120fps_RIFE-4.25-Lite-512", canGenerate = false),
@@ -16,4 +17,7 @@ internal enum class RifeExportModel(
     SMOOTH_MOTION("SmoothMotion", "_120fps_SmoothMotion"),
     ANVIL("ANVIL‑S", "_120fps_ANVIL-S", canGenerate = false),
     OPEN_SVPFLOW("OpenSVPFlow", "_120fps_OpenSVPFlow"),
+    VIDEO_ENHANCEMENT_GLSL("Улучшено · GLSL", "_enhanced_GLSL", canGenerate = false, isEnhancement = true),
+    VIDEO_ENHANCEMENT_NCNN("Улучшено · ncnn", "_enhanced_ncnn", canGenerate = false, isEnhancement = true),
+    VIDEO_ENHANCEMENT_LITERT("Улучшено · LiteRT", "_enhanced_LiteRT", canGenerate = false, isEnhancement = true),
 }

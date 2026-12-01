@@ -109,6 +109,7 @@ internal class VideoEnhancementPipeline {
         val outputFbo = prevFbo[0]
 
         when (mode) {
+            VideoEnhancementMode.HeavyGlsl -> Unit // Обрабатывается общим HeavyGlslPipeline в FilterShader.
             VideoEnhancementMode.DeblockDebandCas -> drawDeblockDebandCas(
                 inputTexId = inputTexId,
                 outputFbo = outputFbo,

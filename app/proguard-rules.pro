@@ -28,18 +28,6 @@
 # LineNumberTable строки теряются даже без обфускации.
 -keepattributes SourceFile,LineNumberTable
 
-# ---------- Room ----------
-
-# Room ищет сгенерированную реализацию базы по имени класса и создаёт её
-# рефлексией: Class.forName("<БазаДанных>_Impl").getDeclaredConstructor().newInstance().
-# R8 этого вызова не видит, считает класс неинстанцируемым и вырезает у него
-# конструктор. Room 2.5.0 (приходит транзитивно через litert -> asset-delivery ->
-# androidx.work) везёт неполное consumer-правило `-keep class * extends androidx.room.RoomDatabase`
-# без `<init>()`.
--keep class * extends androidx.room.RoomDatabase {
-    <init>();
-}
-
 # ---------- Enums & kotlinx.serialization ----------
 
 -keepclassmembers enum * {

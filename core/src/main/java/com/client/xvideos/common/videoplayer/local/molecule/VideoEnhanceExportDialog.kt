@@ -19,6 +19,11 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,14 +34,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import android.os.SystemClock
 import com.client.xvideos.common.videoplayer.export.VideoExportEngine
 import com.client.xvideos.common.videoplayer.export.VideoExportState
+import kotlinx.coroutines.delay
 
 /**
  * Диалог выбора движка и отслеживания прогресса генерации улучшенной копии видео.
  */
 @Composable
-internal fun VideoEnhanceExportDialog(
+fun VideoEnhanceExportDialog(
     visible: Boolean,
     selectedEngine: VideoExportEngine,
     exportState: VideoExportState,
@@ -44,9 +51,22 @@ internal fun VideoEnhanceExportDialog(
     onStartExport: () -> Unit,
     onCancelExport: () -> Unit,
     onDismiss: () -> Unit,
+    processingStartedAtElapsedRealtime: Long? = null,
 ) {
     if (!visible) return
-    val isBusy = exportState is VideoExportState.DownloadingModel || exportState is VideoExportState.Processing
+    val isBusy = exportState is VideoExportState.Processing
+    val isProcessing = exportState is VideoExportState.Processing
+    var nowElapsedRealtime by remember(processingStartedAtElapsedRealtime) {
+        mutableLongStateOf(SystemClock.elapsedRealtime())
+    }
+    LaunchedEffect(visible, isProcessing, processingStartedAtElapsedRealtime) {
+        if (visible && isProcessing && processingStartedAtElapsedRealtime != null) {
+            while (true) {
+                nowElapsedRealtime = SystemClock.elapsedRealtime()
+                delay(1_000L)
+            }
+        }
+    }
 
     Dialog(onDismissRequest = { if (!isBusy) onDismiss() }) {
         Surface(
@@ -102,22 +122,9 @@ internal fun VideoEnhanceExportDialog(
 
                 when (exportState) {
                     VideoExportState.Idle -> Unit
-                    is VideoExportState.DownloadingModel -> {
-                        Text(
-                            text = "Загрузка модели: ${exportState.progressPercent}%",
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 12.sp,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { exportState.progressPercent / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
                     is VideoExportState.Processing -> {
                         Text(
-                            text = "Обработка видео: ${exportState.progressPercent}%",
+                            text = "Обработка видео: ${formatPercent(exportState.progressPercent)}%",
                             color = Color.White.copy(alpha = 0.85f),
                             fontSize = 12.sp,
                         )
@@ -126,6 +133,33 @@ internal fun VideoEnhanceExportDialog(
                             progress = { exportState.progressPercent / 100f },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        processingStartedAtElapsedRealtime?.let { startedAt ->
+                            val elapsedMillis = (nowElapsedRealtime - startedAt).coerceAtLeast(0L)
+                            val progress = exportState.progressPercent.coerceIn(0f, 100f)
+                            val totalMillis = if (progress > 0) {
+                                (elapsedMillis.toFloat() * 100f / progress).toLong().coerceAtLeast(elapsedMillis)
+                            } else {
+                                null
+                            }
+                            val remainingMillis = totalMillis?.minus(elapsedMillis)?.coerceAtLeast(0L)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = buildString {
+                                    append("Прошло ${formatDuration(elapsedMillis)}")
+                                    append(" · осталось ")
+                                    append(remainingMillis?.let { "~${formatDuration(it)}" } ?: "считаем…")
+                                },
+                                color = Color.White.copy(alpha = 0.8f),
+                                fontSize = 12.sp,
+                            )
+                            totalMillis?.let {
+                                Text(
+                                    text = "Всего примерно ${formatDuration(it)}",
+                                    color = Color.White.copy(alpha = 0.6f),
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                     is VideoExportState.Completed -> {
@@ -169,13 +203,29 @@ internal fun VideoEnhanceExportDialog(
     }
 }
 
+private fun formatDuration(durationMillis: Long): String {
+    val totalSeconds = (durationMillis / 1_000L).coerceAtLeast(0L)
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) {
+        "%d:%02d:%02d".format(hours, minutes, seconds)
+    } else {
+        "%02d:%02d".format(minutes, seconds)
+    }
+}
+
+private fun formatPercent(progressPercent: Float): String =
+    if (progressPercent % 1f == 0f) progressPercent.toInt().toString()
+    else "%.1f".format(progressPercent)
+
 @Preview
 @Composable
 private fun VideoEnhanceExportDialogPreview() {
     VideoEnhanceExportDialog(
         visible = true,
         selectedEngine = VideoExportEngine.HeavyGlsl,
-        exportState = VideoExportState.Processing(42),
+        exportState = VideoExportState.Processing(42f),
         onSelectEngine = {},
         onStartExport = {},
         onCancelExport = {},

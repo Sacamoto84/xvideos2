@@ -17,6 +17,7 @@ import cafe.adriel.voyager.navigator.Navigator
 import com.client.xvideos.r.common.UsersRed
 import com.client.xvideos.r.common.block.BlockRed
 import com.client.xvideos.r.common.downloader.DownloadRed
+import com.client.xvideos.r.common.downloader.downloadedVideoKey
 import com.client.xvideos.r.common.saved.SavedRed
 import com.client.xvideos.r.common.search.R_SearchExplorer
 import com.client.xvideos.r.model.GifsInfo
@@ -25,6 +26,12 @@ import com.client.xvideos.r.ui.expand_menu_video.ExpandMenuVideo
 import com.client.xvideos.r.ui.explorer.LocalRNavigationState
 import com.client.xvideos.r.ui.fullscreen.model.RedFullScreenPlayerState
 import com.client.xvideos.r.ui.profile.ScreenRedProfile
+import com.client.xvideos.common.AppPath
+import com.client.xvideos.common.videoplayer.local.model.rememberVideoEnhanceExportController
+import com.client.xvideos.common.videoplayer.local.molecule.VideoEnhanceExportDialog
+import com.client.xvideos.common.videoplayer.export.VideoExportEngine
+import com.client.xvideos.r.common.export.RedExportFiles
+import com.client.xvideos.r.common.export.RedExportModel
 
 @Composable
 fun RedFullScreenPageOverlay(
@@ -43,6 +50,7 @@ fun RedFullScreenPageOverlay(
 ) {
     val haptic = LocalHapticFeedback.current
     val downloadList by downloadRed.downloadList.collectAsStateWithLifecycle()
+    val downloadedVideoKeys by downloadRed.downloadedVideoKeys.collectAsStateWithLifecycle()
     val navigationState = LocalRNavigationState.current
     var showFilters by remember(item.id) { mutableStateOf(false) }
     val user = remember(item.userName) { UsersRed.listAllUsers.firstOrNull { it.username == item.userName } }
@@ -60,6 +68,19 @@ fun RedFullScreenPageOverlay(
     val isDownloaded = remember(downloadList, item.id) {
         downloadList.any { it.id == item.id }
     }
+    val sourceFileUrl = remember(item.id, item.userName, downloadedVideoKeys, isExport) {
+        val key = downloadedVideoKey(item.userName, item.id)
+        if (!isExport && downloadedVideoKeys?.contains(key) == true) {
+            "${AppPath.r_cache_download}/${item.userName}/${item.id}.mp4"
+        } else {
+            ""
+        }
+    }
+    val enhanceController = rememberVideoEnhanceExportController(sourceFileUrl)
+    val targetExportModel = RedExportModel.VIDEO_ENHANCEMENT_GLSL
+    val targetExportFiles = remember(item.id, item.userName, targetExportModel) {
+        RedExportFiles(item.userName, item.id, targetExportModel)
+    }
 
     RedFullScreenOverlay(
         item = item,
@@ -72,6 +93,7 @@ fun RedFullScreenPageOverlay(
         onBack = onBack,
         filtersExpanded = showFilters,
         onFiltersExpandedChange = { showFilters = it },
+        onEnhanceVideo = enhanceController.enhanceAction { player.play = false },
         onToggleRotate = {
             player.autoRotate = !player.autoRotate
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -102,6 +124,26 @@ fun RedFullScreenPageOverlay(
                 allowPlaybackInterpolation = !isExport,
             )
         }
+    )
+
+    VideoEnhanceExportDialog(
+        visible = enhanceController.isDialogVisible,
+        selectedEngine = enhanceController.selectedEngine,
+        exportState = enhanceController.exportState,
+        onSelectEngine = enhanceController::selectEngine,
+        onStartExport = {
+            enhanceController.startExport(
+                onBeforeStart = { player.play = false },
+                destination = targetExportFiles.output,
+                onCompleted = {
+                    targetExportFiles.sourceInfo.copyTo(targetExportFiles.outputInfo, overwrite = true)
+                    downloadRed.refreshDownloadList()
+                },
+            )
+        },
+        onCancelExport = enhanceController::cancelExport,
+        onDismiss = enhanceController::dismissDialog,
+        processingStartedAtElapsedRealtime = enhanceController.processingStartedAtElapsedRealtime,
     )
 }
 

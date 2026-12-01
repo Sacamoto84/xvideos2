@@ -11,6 +11,7 @@ import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
+import com.client.xvideos.common.videoplayer.export.HeavyGlslPipeline
 import kotlin.math.pow
 
 @OptIn(UnstableApi::class)
@@ -62,6 +63,9 @@ private class FilterShader(
     BaseGlShaderProgram(useHdr, 1) {
     private val program = GlProgram(VERTEX_SHADER, FRAGMENT_SHADER)
     private val enhancementPipeline = VideoEnhancementPipeline()
+    private var heavyGlslPipeline: HeavyGlslPipeline? = null
+    private var width = 0
+    private var height = 0
     private val pixelSize = FloatArray(2)
     private val color = FloatArray(4)
     private val detail = FloatArray(2)
@@ -71,9 +75,12 @@ private class FilterShader(
     }
 
     override fun configure(inputWidth: Int, inputHeight: Int): Size {
+        width = inputWidth
+        height = inputHeight
         pixelSize[0] = 1f / inputWidth
         pixelSize[1] = 1f / inputHeight
         enhancementPipeline.configure(inputWidth, inputHeight)
+        heavyGlslPipeline?.configure(inputWidth, inputHeight)
         return Size(inputWidth, inputHeight)
     }
 
@@ -92,6 +99,18 @@ private class FilterShader(
         detail[1] = settings.sharpness / 5f
 
         val mode = if (useHdr) VideoEnhancementMode.Standard else enhancementMode()
+        if (mode == VideoEnhancementMode.HeavyGlsl) {
+            try {
+                val pipeline = heavyGlslPipeline ?: HeavyGlslPipeline(values).also {
+                    it.configure(width, height)
+                    heavyGlslPipeline = it
+                }
+                pipeline.drawFrame(inputTexId, presentationTimeUs)
+            } catch (error: GlUtil.GlException) {
+                throw VideoFrameProcessingException(error, presentationTimeUs)
+            }
+            return
+        }
         if (mode != VideoEnhancementMode.Standard) {
             val enh = enhancementSettings()
             val casStrength = if (settings.sharpness > 0) {
@@ -102,6 +121,7 @@ private class FilterShader(
             val modeStrength = when (mode) {
                 VideoEnhancementMode.DeblockDebandCas -> enh.deblock / 10f
                 VideoEnhancementMode.Anime4kRestore -> (enh.cnnGain / 10f) * 0.9f
+                VideoEnhancementMode.HeavyGlsl -> 0f
                 VideoEnhancementMode.TemporalCas -> enh.temporalDenoise / 10f
                 VideoEnhancementMode.ClarityCas -> (enh.clarity / 10f) * 0.9f
                 VideoEnhancementMode.Standard -> 0f
@@ -140,6 +160,8 @@ private class FilterShader(
         try {
             program.delete()
             enhancementPipeline.release()
+            heavyGlslPipeline?.release()
+            heavyGlslPipeline = null
         } catch (error: GlUtil.GlException) {
             if (releaseError != null) {
                 releaseError.addSuppressed(error)

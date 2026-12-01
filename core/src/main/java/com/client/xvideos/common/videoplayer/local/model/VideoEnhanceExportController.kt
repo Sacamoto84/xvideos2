@@ -1,6 +1,7 @@
 package com.client.xvideos.common.videoplayer.local.model
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +16,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 @Stable
-internal class VideoEnhanceExportController(
+class VideoEnhanceExportController internal constructor(
     private val context: Context,
     private val sourceFile: File?,
     private val scope: CoroutineScope,
@@ -25,6 +26,8 @@ internal class VideoEnhanceExportController(
     var selectedEngine by mutableStateOf(VideoExportEngine.HeavyGlsl)
         private set
     var exportState by mutableStateOf<VideoExportState>(VideoExportState.Idle)
+        private set
+    var processingStartedAtElapsedRealtime by mutableStateOf<Long?>(null)
         private set
 
     private var exportJob: Job? = null
@@ -48,18 +51,30 @@ internal class VideoEnhanceExportController(
         selectedEngine = engine
     }
 
-    fun startExport(onBeforeStart: () -> Unit) {
+    fun startExport(
+        onBeforeStart: () -> Unit,
+        destination: File? = null,
+        onCompleted: (File) -> Unit = {},
+    ) {
         val file = sourceFile ?: return
         onBeforeStart()
         exportJob?.cancel()
+        processingStartedAtElapsedRealtime = null
         exportJob = scope.launch {
             try {
-                LocalVideoEnhancementExporter.export(
+                val output = LocalVideoEnhancementExporter.export(
                     context = context,
                     source = file,
                     engine = selectedEngine,
-                    onState = { exportState = it },
+                    destination = destination,
+                    onState = { state ->
+                        if (state is VideoExportState.Processing && processingStartedAtElapsedRealtime == null) {
+                            processingStartedAtElapsedRealtime = SystemClock.elapsedRealtime()
+                        }
+                        exportState = state
+                    },
                 )
+                onCompleted(output)
             } catch (_: CancellationException) {
                 exportState = VideoExportState.Idle
             } catch (error: Throwable) {
@@ -72,12 +87,14 @@ internal class VideoEnhanceExportController(
         exportJob?.cancel()
         exportJob = null
         exportState = VideoExportState.Idle
+        processingStartedAtElapsedRealtime = null
     }
 
     fun dismissDialog() {
         isDialogVisible = false
         if (exportState is VideoExportState.Completed || exportState is VideoExportState.Error) {
             exportState = VideoExportState.Idle
+            processingStartedAtElapsedRealtime = null
         }
     }
 }

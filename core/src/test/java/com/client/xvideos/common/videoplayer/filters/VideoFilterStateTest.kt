@@ -61,11 +61,13 @@ class VideoFilterStateTest {
     fun `режимы улучшения переключаются по кругу и восстанавливаются по имени`() {
         assertEquals(VideoEnhancementMode.DeblockDebandCas, VideoEnhancementMode.Standard.next())
         assertEquals(VideoEnhancementMode.Anime4kRestore, VideoEnhancementMode.DeblockDebandCas.next())
-        assertEquals(VideoEnhancementMode.TemporalCas, VideoEnhancementMode.Anime4kRestore.next())
+        assertEquals(VideoEnhancementMode.HeavyGlsl, VideoEnhancementMode.Anime4kRestore.next())
+        assertEquals(VideoEnhancementMode.TemporalCas, VideoEnhancementMode.HeavyGlsl.next())
         assertEquals(VideoEnhancementMode.ClarityCas, VideoEnhancementMode.TemporalCas.next())
         assertEquals(VideoEnhancementMode.Standard, VideoEnhancementMode.ClarityCas.next())
 
         assertEquals(VideoEnhancementMode.Anime4kRestore, VideoEnhancementMode.fromName("Anime4kRestore"))
+        assertEquals(VideoEnhancementMode.HeavyGlsl, VideoEnhancementMode.fromName("HeavyGlsl"))
         assertEquals(VideoEnhancementMode.ClarityCas, VideoEnhancementMode.fromName("ClarityCas"))
         assertEquals(VideoEnhancementMode.Standard, VideoEnhancementMode.fromName("unknown"))
         assertEquals(VideoEnhancementMode.Standard, VideoEnhancementMode.fromName(null))
@@ -81,8 +83,8 @@ class VideoFilterStateTest {
         assertEquals(VideoEnhancementMode.Anime4kRestore, bypassed.toggleEnhancement().appliedEnhancementMode)
 
         val cycled = bypassed.cycleEnhancement()
-        assertEquals(VideoEnhancementMode.TemporalCas, cycled.enhancementMode)
-        assertEquals(VideoEnhancementMode.TemporalCas, cycled.appliedEnhancementMode)
+        assertEquals(VideoEnhancementMode.HeavyGlsl, cycled.enhancementMode)
+        assertEquals(VideoEnhancementMode.HeavyGlsl, cycled.appliedEnhancementMode)
     }
 
     @Test

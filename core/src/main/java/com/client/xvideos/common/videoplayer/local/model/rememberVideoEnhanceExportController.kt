@@ -7,7 +7,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.client.xvideos.common.videoplayer.export.LocalVideoEnhancementExporter
 
 @Composable
-internal fun rememberVideoEnhanceExportController(fileUrl: String): VideoEnhanceExportController {
+fun rememberVideoEnhanceExportController(fileUrl: String): VideoEnhanceExportController {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sourceFile = remember(fileUrl) { LocalVideoEnhancementExporter.resolveLocalFile(fileUrl) }

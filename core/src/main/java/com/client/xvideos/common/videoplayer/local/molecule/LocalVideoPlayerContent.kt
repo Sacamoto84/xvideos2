@@ -275,9 +275,10 @@ fun LocalVideoPlayerContent(
             selectedEngine = enhanceController.selectedEngine,
             exportState = enhanceController.exportState,
             onSelectEngine = enhanceController::selectEngine,
-            onStartExport = { enhanceController.startExport { host.pause() } },
+            onStartExport = { enhanceController.startExport(onBeforeStart = { host.pause() }) },
             onCancelExport = enhanceController::cancelExport,
             onDismiss = enhanceController::dismissDialog,
+            processingStartedAtElapsedRealtime = enhanceController.processingStartedAtElapsedRealtime,
         )
     }
 }

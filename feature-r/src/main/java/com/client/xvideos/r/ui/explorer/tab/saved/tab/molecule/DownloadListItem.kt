@@ -82,7 +82,7 @@ internal fun DownloadListItem(
     val labels: @Composable () -> Unit = {
         if (model != null) {
             Text(
-                "120 fps · ${model.label}",
+                if (model.isEnhancement) model.label else "120 fps · ${model.label}",
                 modifier = Modifier.background(Color(0xFF28584E), RoundedCornerShape(4.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 color = Color.White,

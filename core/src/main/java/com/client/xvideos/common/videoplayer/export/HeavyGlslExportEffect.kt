@@ -30,10 +30,9 @@ internal class HeavyGlslExportEffect(
 }
 
 @OptIn(UnstableApi::class)
-private class HeavyGlslShaderProgram(
-    useHdr: Boolean,
-    private val filterValues: VideoFilterValues,
-) : BaseGlShaderProgram(useHdr, 1) {
+internal class HeavyGlslPipeline(
+    private val filterValues: () -> VideoFilterValues,
+) {
 
     private var width = 0
     private var height = 0
@@ -53,20 +52,10 @@ private class HeavyGlslShaderProgram(
     private val blurProgram = createProgram(DOG_BLUR_SHADER)
     private val finalProgram = createProgram(FINAL_CLARITY_CAS_SHADER)
 
-    private val color = floatArrayOf(
-        filterValues.brightness / 250f,
-        1f + filterValues.contrast / 125f,
-        1f + filterValues.saturation / 100f,
-        filterValues.hue * (Math.PI.toFloat() / 100f),
-    )
-    private val gamma = 2f.pow(-filterValues.gamma / 100f)
-    private val casStrength = if (filterValues.sharpness > 0) {
-        (filterValues.sharpness / 5f).coerceAtLeast(1.0f)
-    } else {
-        1.0f
-    }
+    private val color = FloatArray(4)
+    private val detail = FloatArray(2)
 
-    override fun configure(inputWidth: Int, inputHeight: Int): Size {
+    fun configure(inputWidth: Int, inputHeight: Int) {
         if (width != inputWidth || height != inputHeight) {
             width = inputWidth
             height = inputHeight
@@ -74,10 +63,20 @@ private class HeavyGlslShaderProgram(
             pixelSize[1] = 1f / inputHeight
             releaseFbos()
         }
-        return Size(inputWidth, inputHeight)
     }
 
-    override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
+    fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
+        val settings = filterValues()
+        color[0] = settings.brightness / 250f
+        color[1] = 1f + settings.contrast / 125f
+        color[2] = 1f + settings.saturation / 100f
+        color[3] = settings.hue * (Math.PI.toFloat() / 100f)
+        detail[0] = 2f.pow(-settings.gamma / 100f)
+        detail[1] = if (settings.sharpness > 0) {
+            (settings.sharpness / 5f).coerceAtLeast(1.0f)
+        } else {
+            1.0f
+        }
         val prevFbo = IntArray(1)
         GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, prevFbo, 0)
         val outputFbo = prevFbo[0]
@@ -127,7 +126,7 @@ private class HeavyGlslShaderProgram(
                 finalProgram.setSamplerTexIdUniform("uBlur", blur.texId, 1)
                 finalProgram.setFloatsUniform("uPixel", pixelSize)
                 finalProgram.setFloatsUniform("uColor", color)
-                finalProgram.setFloatsUniform("uDetail", floatArrayOf(gamma, casStrength))
+                finalProgram.setFloatsUniform("uDetail", detail)
             }
             GlUtil.checkGlError()
         } catch (error: GlUtil.GlException) {
@@ -162,6 +161,36 @@ private class HeavyGlslShaderProgram(
         fboBlur = null
     }
 
+    fun release() {
+        releaseFbos()
+        listOf(
+            bilateralProgram,
+            cnnPass1Program,
+            cnnPass2Program,
+            cnnPass3Program,
+            cnnPass4Program,
+            blurProgram,
+            finalProgram,
+        ).forEach { it.delete() }
+    }
+}
+
+@OptIn(UnstableApi::class)
+private class HeavyGlslShaderProgram(
+    useHdr: Boolean,
+    filterValues: VideoFilterValues,
+) : BaseGlShaderProgram(useHdr, 1) {
+    private val pipeline = HeavyGlslPipeline { filterValues }
+
+    override fun configure(inputWidth: Int, inputHeight: Int): Size {
+        pipeline.configure(inputWidth, inputHeight)
+        return Size(inputWidth, inputHeight)
+    }
+
+    override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
+        pipeline.drawFrame(inputTexId, presentationTimeUs)
+    }
+
     override fun release() {
         var releaseError: VideoFrameProcessingException? = null
         try {
@@ -170,22 +199,10 @@ private class HeavyGlslShaderProgram(
             releaseError = error
         }
         try {
-            releaseFbos()
-            listOf(
-                bilateralProgram,
-                cnnPass1Program,
-                cnnPass2Program,
-                cnnPass3Program,
-                cnnPass4Program,
-                blurProgram,
-                finalProgram,
-            ).forEach { it.delete() }
+            pipeline.release()
         } catch (error: GlUtil.GlException) {
-            if (releaseError != null) {
-                releaseError.addSuppressed(error)
-            } else {
-                throw VideoFrameProcessingException(error)
-            }
+            if (releaseError != null) releaseError.addSuppressed(error)
+            else throw VideoFrameProcessingException(error)
         }
         if (releaseError != null) throw releaseError
     }
