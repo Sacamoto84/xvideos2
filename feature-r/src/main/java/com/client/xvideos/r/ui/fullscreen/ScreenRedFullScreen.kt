@@ -122,6 +122,7 @@ internal fun ScreenRedFullScreenContent(
             player = vm.player,
             savedRed = vm.savedRed,
             downloadRed = vm.downloadRed,
+            offlineExports = vm.offlineExports,
             block = vm.block,
             redApi = vm.redApi,
             search = vm.search,

@@ -12,10 +12,10 @@ enum class VideoExportEngine(
     val fileSuffix: String,
 ) {
     HeavyGlsl(
-        title = "Тяжёлый GLSL (H.265)",
-        subtitle = "5×5 Bilateral + GLSL CNN + DoG + CAS",
-        modelSizeHint = "Встроен",
-        fileSuffix = "_enhanced_GLSL",
+        title = "Текущие фильтры и эффекты",
+        subtitle = "Сохраняет применённые настройки плеера",
+        modelSizeHint = "Без модели",
+        fileSuffix = "_realtime_filters",
     ),
 }
 

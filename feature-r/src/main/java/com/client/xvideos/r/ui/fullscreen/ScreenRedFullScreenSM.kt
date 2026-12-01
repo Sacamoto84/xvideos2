@@ -5,6 +5,7 @@ import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.hilt.ScreenModelKey
 import com.client.xvideos.r.common.block.BlockRed
 import com.client.xvideos.r.common.downloader.DownloadRed
+import com.client.xvideos.r.common.export.RedOfflineExports
 import com.client.xvideos.r.common.saved.SavedRed
 import com.client.xvideos.r.common.search.R_SearchExplorer
 import com.client.xvideos.r.network.api.RedApi
@@ -25,6 +26,7 @@ import javax.inject.Inject
 @Stable
 class ScreenRedFullScreenSM @Inject constructor(
     val downloadRed: DownloadRed,
+    val offlineExports: RedOfflineExports,
     val block: BlockRed,
     val redApi: RedApi,
     val savedRed: SavedRed,

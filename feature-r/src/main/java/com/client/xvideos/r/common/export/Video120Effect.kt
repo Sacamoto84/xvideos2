@@ -20,10 +20,11 @@ internal class Video120Effect(
     private val durationUs: Long,
     private val model: RedExportModel,
     private val openSvpFlowOptions: OpenSvpFlowOptions,
+    private val targetFps: Int = RED_EXPORT_FPS,
 ) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
         if (useHdr) throw VideoFrameProcessingException("Экспорт HDR пока недоступен")
-        return Video120Program(context, durationUs, model, openSvpFlowOptions)
+        return Video120Program(context, durationUs, model, openSvpFlowOptions, targetFps)
     }
 }
 
@@ -37,6 +38,7 @@ private class Video120Program(
     private val durationUs: Long,
     private val model: RedExportModel,
     private val openSvpFlowOptions: OpenSvpFlowOptions,
+    private val targetFps: Int,
 ) : GlShaderProgram {
     private var inputListener: GlShaderProgram.InputListener = object : GlShaderProgram.InputListener {}
     private var outputListener: GlShaderProgram.OutputListener = object : GlShaderProgram.OutputListener {}
@@ -92,7 +94,7 @@ private class Video120Program(
 
     private fun advance(frames: ExportFrameBuffers) {
         if (outputInUse) return
-        val timeUs = firstTimeUs + (outputFrame * 1_000_000 + RED_EXPORT_FPS / 2) / RED_EXPORT_FPS
+        val timeUs = firstTimeUs + (outputFrame * 1_000_000 + targetFps / 2) / targetFps
         val source = pendingInput
         if (source != null) {
             val previous = previousTimeUs
@@ -103,7 +105,7 @@ private class Video120Program(
                     timeUs <= previous || gap > MAX_MOTION_GAP_US -> 0f
                     else -> (timeUs - previous).toFloat() / gap
                 }
-                val phaseStep = if (gap > 0L) 1_000_000f / RED_EXPORT_FPS / gap else 1f
+                val phaseStep = if (gap > 0L) 1_000_000f / targetFps / gap else 1f
                 emit(frames, fraction, phaseStep, timeUs)
                 return
             }

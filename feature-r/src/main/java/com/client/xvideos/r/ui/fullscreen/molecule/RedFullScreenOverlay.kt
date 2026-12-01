@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ScreenRotation
-import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -38,7 +37,8 @@ fun RedFullScreenOverlay(
     modifier: Modifier = Modifier,
     filtersExpanded: Boolean = false,
     onFiltersExpandedChange: ((Boolean) -> Unit)? = null,
-    onEnhanceVideo: (() -> Unit)? = null,
+    onSaveResult: (() -> Unit)? = null,
+    interpolationControl: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier.fillMaxWidth(),
@@ -69,14 +69,9 @@ fun RedFullScreenOverlay(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it, showCas = true) }
-            onEnhanceVideo?.let { onEnhance ->
-                IconButton(onClick = onEnhance) {
-                    Icon(
-                        Icons.Filled.AutoFixHigh,
-                        contentDescription = "Сохранить улучшенную копию",
-                        tint = Color.White,
-                    )
+            onFiltersExpandedChange?.let {
+                VideoFiltersControl(filtersExpanded, it, showCas = true, onSaveResult = onSaveResult) {
+                    interpolationControl?.invoke()
                 }
             }
             IconButton(onClick = onToggleRotate) {

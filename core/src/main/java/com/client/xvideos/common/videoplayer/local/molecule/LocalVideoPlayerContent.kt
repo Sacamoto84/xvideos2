@@ -239,7 +239,7 @@ fun LocalVideoPlayerContent(
                 if (expanded) areControlsVisible = true
                 showFilters = expanded
             },
-            onEnhanceVideo = enhanceController.enhanceAction { areControlsVisible = true },
+            onSaveResult = enhanceController.enhanceAction { areControlsVisible = true },
         )
     }
 

@@ -39,7 +39,7 @@ internal fun VideoInterpolationSettings() {
         }
     }
 
-    SettingsSectionTitle("Экспорт 120 fps · OpenSVPFlow")
+    SettingsSectionTitle("Настройки OpenSVPFlow для бенчмарка")
     SettingsGroup {
         OpenSvpFlowSettings(options = options, preview = preview) { Settings.open_svpflow_options.setValue(it.encode()) }
     }

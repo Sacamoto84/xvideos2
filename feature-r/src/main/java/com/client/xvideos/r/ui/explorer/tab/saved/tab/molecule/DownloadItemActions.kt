@@ -1,30 +1,17 @@
 package com.client.xvideos.r.ui.explorer.tab.saved.tab.molecule
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.media3.common.util.UnstableApi
 import com.client.xvideos.common.expandmenu.ExpandMenuActionItem
-import com.client.xvideos.r.common.export.OpenSvpFlowOptions
-import com.client.xvideos.r.common.export.RedExportModel
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.atom.SavedItemActionsMenu
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 
-@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun DownloadItemActions(
     onOpen: () -> Unit,
@@ -34,42 +21,9 @@ internal fun DownloadItemActions(
     iconModifier: Modifier = Modifier,
     onInformation: () -> Unit = {},
     isCopy: Boolean = false,
-    onExport: ((RedExportModel) -> Unit)? = null,
-    exportedModels: Set<RedExportModel> = emptySet(),
     onCancelExport: (() -> Unit)? = null,
 ) {
     SavedItemActionsMenu(modifier = modifier, iconModifier = iconModifier) { dismiss ->
-        var choosingModel by remember { mutableStateOf(false) }
-        if (choosingModel && onExport != null) {
-            val context = LocalContext.current
-            val supportsSmoothMotion = remember(context) { SmoothMotion.isSupported(context) }
-            val supportsOpenSvpFlow = remember(context) { OpenSvpFlowOptions.isSupported(context) }
-            val choices = RedExportModel.entries.filter { it.canGenerate }
-            for (model in choices) {
-                val exported = model in exportedModels
-                val available = when (model) {
-                    RedExportModel.SMOOTH_MOTION -> supportsSmoothMotion
-                    RedExportModel.OPEN_SVPFLOW -> supportsOpenSvpFlow
-                    else -> false
-                }
-                val label = when {
-                    exported -> "${model.label} · готово"
-                    model == RedExportModel.OPEN_SVPFLOW && !available -> "${model.label} · ARM64 и OpenGL ES 3.0"
-                    !available -> "${model.label} · требуется OpenGL ES 3.2"
-                    else -> model.label
-                }
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    enabled = !exported && available,
-                    onClick = {
-                        choosingModel = false
-                        dismiss()
-                        onExport(model)
-                    },
-                )
-            }
-            return@SavedItemActionsMenu
-        }
         ExpandMenuActionItem(Icons.Outlined.Fullscreen, "Открыть во весь экран") {
             dismiss()
             onOpen()
@@ -81,11 +35,6 @@ internal fun DownloadItemActions(
         ExpandMenuActionItem(Icons.Outlined.Share, if (isCopy) "Поделиться копией" else "Поделиться") {
             dismiss()
             onShare()
-        }
-        if (onExport != null) {
-            ExpandMenuActionItem(Icons.Outlined.Add, "Создать копию 120 fps") {
-                choosingModel = true
-            }
         }
         if (onCancelExport != null) {
             ExpandMenuActionItem(Icons.Outlined.Close, "Отменить экспорт") {

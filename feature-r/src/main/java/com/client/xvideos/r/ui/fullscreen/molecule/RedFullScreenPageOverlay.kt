@@ -1,8 +1,10 @@
 package com.client.xvideos.r.ui.fullscreen.molecule
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -12,7 +14,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.Navigator
 import com.client.xvideos.r.common.UsersRed
 import com.client.xvideos.r.common.block.BlockRed
@@ -27,11 +28,26 @@ import com.client.xvideos.r.ui.explorer.LocalRNavigationState
 import com.client.xvideos.r.ui.fullscreen.model.RedFullScreenPlayerState
 import com.client.xvideos.r.ui.profile.ScreenRedProfile
 import com.client.xvideos.common.AppPath
-import com.client.xvideos.common.videoplayer.local.model.rememberVideoEnhanceExportController
-import com.client.xvideos.common.videoplayer.local.molecule.VideoEnhanceExportDialog
-import com.client.xvideos.common.videoplayer.export.VideoExportEngine
-import com.client.xvideos.r.common.export.RedExportFiles
-import com.client.xvideos.r.common.export.RedExportModel
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.SlowMotionVideo
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import com.client.xvideos.common.settings.Settings
+import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
+import com.client.xvideos.r.common.export.RedOfflineExports
+import android.os.SystemClock
+import kotlinx.coroutines.delay
 
 @Composable
 fun RedFullScreenPageOverlay(
@@ -39,6 +55,7 @@ fun RedFullScreenPageOverlay(
     player: RedFullScreenPlayerState,
     savedRed: SavedRed,
     downloadRed: DownloadRed,
+    offlineExports: RedOfflineExports,
     block: BlockRed,
     redApi: RedApi,
     search: R_SearchExplorer,
@@ -76,11 +93,24 @@ fun RedFullScreenPageOverlay(
             ""
         }
     }
-    val enhanceController = rememberVideoEnhanceExportController(sourceFileUrl)
-    val targetExportModel = RedExportModel.VIDEO_ENHANCEMENT_GLSL
-    val targetExportFiles = remember(item.id, item.userName, targetExportModel) {
-        RedExportFiles(item.userName, item.id, targetExportModel)
+    val context = LocalContext.current
+    val supportedInterpolation = remember(context) { SmoothMotion.isSupported(context) }
+    val interpolationEnabled by Settings.video_frame_interpolation.field.collectAsStateWithLifecycle()
+    val interpolationLimit by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
+    val exportProgress by offlineExports.progress.collectAsStateWithLifecycle()
+    val activeExport = exportProgress?.takeIf { it.key == downloadedVideoKey(item.userName, item.id) }
+    var nowElapsedRealtime by remember(activeExport?.startedAtElapsedRealtime) {
+        mutableLongStateOf(SystemClock.elapsedRealtime())
     }
+    LaunchedEffect(activeExport?.startedAtElapsedRealtime) {
+        if (activeExport != null) {
+            while (true) {
+                nowElapsedRealtime = SystemClock.elapsedRealtime()
+                delay(1_000L)
+            }
+        }
+    }
+    var interpolationMenu by remember(item.id) { mutableStateOf(false) }
 
     RedFullScreenOverlay(
         item = item,
@@ -93,7 +123,31 @@ fun RedFullScreenPageOverlay(
         onBack = onBack,
         filtersExpanded = showFilters,
         onFiltersExpandedChange = { showFilters = it },
-        onEnhanceVideo = enhanceController.enhanceAction { player.play = false },
+        onSaveResult = if (!isExport && sourceFileUrl.isNotBlank()) {{
+            player.play = false
+            offlineExports.startRealtime(item, if (interpolationEnabled) interpolationLimit else 0)
+        }} else null,
+        interpolationControl = if (!isExport && supportedInterpolation) {{
+            Column {
+                TextButton(onClick = { interpolationMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.SlowMotionVideo, contentDescription = null)
+                    Text(if (interpolationEnabled) "Интерполяция · ${interpolationLimit} fps" else "Интерполяция выключена")
+                }
+                DropdownMenu(expanded = interpolationMenu, onDismissRequest = { interpolationMenu = false }) {
+                    listOf(0, 60, 90, 120).forEach { fps ->
+                        DropdownMenuItem(
+                            text = { Text(if (fps == 0) "Без интерполяции" else "$fps fps") },
+                            leadingIcon = if ((if (interpolationEnabled) interpolationLimit else 0) == fps) {{ Icon(Icons.Default.Check, null) }} else null,
+                            onClick = {
+                                if (fps > 0) Settings.video_frame_interpolation_max_fps.setValue(fps)
+                                Settings.video_frame_interpolation.setValue(fps > 0)
+                                interpolationMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+        }} else null,
         onToggleRotate = {
             player.autoRotate = !player.autoRotate
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -121,30 +175,45 @@ fun RedFullScreenPageOverlay(
                 downloadRed = { downloadRed },
                 accountLikes = accountLikes,
                 accountCollectionId = accountCollectionId,
-                allowPlaybackInterpolation = !isExport,
             )
         }
     )
 
-    VideoEnhanceExportDialog(
-        visible = enhanceController.isDialogVisible,
-        selectedEngine = enhanceController.selectedEngine,
-        exportState = enhanceController.exportState,
-        onSelectEngine = enhanceController::selectEngine,
-        onStartExport = {
-            enhanceController.startExport(
-                onBeforeStart = { player.play = false },
-                destination = targetExportFiles.output,
-                onCompleted = {
-                    targetExportFiles.sourceInfo.copyTo(targetExportFiles.outputInfo, overwrite = true)
-                    downloadRed.refreshDownloadList()
-                },
-            )
-        },
-        onCancelExport = enhanceController::cancelExport,
-        onDismiss = enhanceController::dismissDialog,
-        processingStartedAtElapsedRealtime = enhanceController.processingStartedAtElapsedRealtime,
-    )
+    activeExport?.let { progress ->
+        val elapsed = (nowElapsedRealtime - progress.startedAtElapsedRealtime).coerceAtLeast(0L)
+        val total = elapsed.takeIf { progress.progress > 0 }
+            ?.let { (it * 100L / progress.progress).coerceAtLeast(elapsed) }
+        val remaining = total?.minus(elapsed)?.coerceAtLeast(0L)
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Сохранение результата фильтров") },
+            text = {
+                Column {
+                    Text("${progress.progress}%")
+                    LinearProgressIndicator(
+                        progress = { progress.progress / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "Прошло ${formatExportTime(elapsed)} · осталось ${remaining?.let { "~${formatExportTime(it)}" } ?: "считаем…"}",
+                    )
+                    total?.let { Text("Всего примерно ${formatExportTime(it)}") }
+                }
+            },
+            confirmButton = {
+                OutlinedButton(onClick = offlineExports::cancel) { Text("Отмена") }
+            },
+        )
+    }
+}
+
+private fun formatExportTime(milliseconds: Long): String {
+    val seconds = (milliseconds / 1_000L).coerceAtLeast(0L)
+    val hours = seconds / 3_600L
+    val minutes = (seconds % 3_600L) / 60L
+    val remainder = seconds % 60L
+    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, remainder)
+    else "%02d:%02d".format(minutes, remainder)
 }
 
 @Preview

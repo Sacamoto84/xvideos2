@@ -20,7 +20,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
-import com.client.xvideos.common.videoplayer.filters.VideoFilterPreferences
+import com.client.xvideos.common.videoplayer.filters.createVideoFilterEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -92,8 +92,7 @@ internal object LocalVideoEnhancementExporter {
                 reportProgress(frameEndUs.toFloat() * 100f / durationUs.toFloat())
             }
         }
-        val filterValues = VideoFilterPreferences.get(context).appliedValues
-        val effect: Effect = HeavyGlslExportEffect(filterValues)
+        val effect: Effect = createVideoFilterEffect(context)
 
         val bitrate = withContext(Dispatchers.IO) { computeTargetBitrate(source) }
         val outputFile = destination ?: buildOutputFile(source, engine)

@@ -10,6 +10,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import com.client.xvideos.common.videoplayer.filters.createVideoFilterEffect
 import androidx.media3.transformer.Codec
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -38,6 +39,7 @@ internal suspend fun exportRedVideo(
     output: File,
     model: RedExportModel,
     openSvpFlowOptions: OpenSvpFlowOptions,
+    interpolationFps: Int = 0,
     onProgress: (Int) -> Unit,
 ) {
     val input = withContext(Dispatchers.IO) {
@@ -53,7 +55,8 @@ internal suspend fun exportRedVideo(
         }
         val durationUs = format.getLong(MediaFormat.KEY_DURATION, 0L)
         require(durationUs > 0L) { "Не удалось определить длительность видео" }
-        when (model) {
+            when (model) {
+            RedExportModel.REALTIME -> Unit
             RedExportModel.SMOOTH_MOTION -> Unit
             RedExportModel.OPEN_SVPFLOW -> {
                 require(OpenSvpFlowOptions.isSupported(context)) { "OpenSVPFlow требует ARM64 и OpenGL ES 3.0" }
@@ -72,15 +75,19 @@ internal suspend fun exportRedVideo(
             .setRequestedVideoEncoderSettings(settings)
             .setEnableFallback(false)
             .build()
+        val effects = buildList {
+            if (interpolationFps > 0) add(Video120Effect(input.durationUs, RedExportModel.SMOOTH_MOTION, openSvpFlowOptions, interpolationFps))
+            add(createVideoFilterEffect(context, allowCas = true))
+        }
         val export = EditedMediaItem.Builder(MediaItem.fromUri(source.toUri()))
-            .setEffects(Effects(emptyList(), listOf(Video120Effect(input.durationUs, model, openSvpFlowOptions))))
+            .setEffects(Effects(emptyList(), effects))
             .build()
         coroutineScope {
             val transformer = Transformer.Builder(context)
                 .setEncoderFactory(object : Codec.EncoderFactory by encoderFactory {
                     override fun createForVideoEncoding(format: Format, logSessionId: LogSessionId?): Codec =
                         encoderFactory.createForVideoEncoding(
-                            format.buildUpon().setFrameRate(RED_EXPORT_FPS.toFloat()).build(),
+                            format.buildUpon().setFrameRate((interpolationFps.takeIf { it > 0 } ?: format.frameRate).toFloat()).build(),
                             logSessionId,
                         )
                 })
@@ -104,9 +111,11 @@ internal suspend fun exportRedVideo(
         }
     }
 
-    val expected = (input.durationUs * RED_EXPORT_FPS + 999_999) / 1_000_000
-    check(result.videoFrameCount > 0 && abs(result.videoFrameCount - expected) <= 2L) {
-        "Экспорт записал ${result.videoFrameCount} кадров вместо ожидаемых $expected"
+    if (interpolationFps > 0) {
+        val expected = (input.durationUs * interpolationFps + 999_999) / 1_000_000
+        check(result.videoFrameCount > 0 && abs(result.videoFrameCount - expected) <= 2L) {
+            "Экспорт записал ${result.videoFrameCount} кадров вместо ожидаемых $expected"
+        }
     }
 }
 

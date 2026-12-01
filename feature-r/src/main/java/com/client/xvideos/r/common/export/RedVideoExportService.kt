@@ -57,7 +57,7 @@ internal class RedVideoExportService : Service() {
         val key = downloadedVideoKey(userName, id)
         val modelName = intent.getStringExtra(MODEL)
         val model = RedExportModel.entries.firstOrNull { it.canGenerate && it.name.equals(modelName, ignoreCase = true) }
-            ?: RedExportModel.SMOOTH_MOTION.takeIf { modelName == "smoothmotion" }
+            ?: RedExportModel.REALTIME.takeIf { modelName == "REALTIME" }
         if (model == null) {
             exports.clear(key)
             stopSelf()
@@ -76,11 +76,11 @@ internal class RedVideoExportService : Service() {
         } catch (error: Exception) {
             Timber.w(error, "Could not start R export service")
             exports.clear(key)
-            SnackBar.error("Не удалось запустить фоновый экспорт 120 fps")
+            SnackBar.error("Не удалось начать сохранение результата")
             stopSelf()
             return START_NOT_STICKY
         }
-        task = launchExport(key, userName, id, model, notifications)
+        task = launchExport(key, userName, id, model, intent.getIntExtra(INTERPOLATION_FPS, 0), notifications)
         return START_NOT_STICKY
     }
 
@@ -89,6 +89,7 @@ internal class RedVideoExportService : Service() {
         userName: String,
         id: String,
         model: RedExportModel,
+        interpolationFps: Int,
         notifications: NotificationManager,
     ): Job {
         val openSvpFlowOptions = if (model == RedExportModel.OPEN_SVPFLOW) {
@@ -105,7 +106,7 @@ internal class RedVideoExportService : Service() {
                     paths.output.parentFile?.mkdirs()
                     paths.temporary.delete()
                 }
-                exportRedVideo(applicationContext, paths.source, paths.temporary, model, openSvpFlowOptions) { percent ->
+                exportRedVideo(applicationContext, paths.source, paths.temporary, model, openSvpFlowOptions, interpolationFps) { percent ->
                     val old = exports.progress.value?.progress
                     if (old != null && percent > old) {
                         exports.update(key, percent)
@@ -121,17 +122,17 @@ internal class RedVideoExportService : Service() {
                 }
                 withContext(Dispatchers.IO) {
                     paths.sourceInfo.copyTo(paths.outputInfo, overwrite = true)
-                    check(paths.temporary.renameTo(paths.output)) { "Не удалось сохранить копию 120 fps" }
+                    check(paths.temporary.renameTo(paths.output)) { "Не удалось сохранить результат обработки" }
                 }
                 downloads.refreshDownloadList()
-                Timber.i("R 120 fps export %s completed in %d ms", model.label, SystemClock.elapsedRealtime() - started)
+                Timber.i("R realtime export %s completed in %d ms", model.label, SystemClock.elapsedRealtime() - started)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Timber.w(error, "R 120 fps export failed")
+                Timber.w(error, "R realtime filter export failed")
                 val reason = generateSequence<Throwable>(error) { it.cause }
                     .lastOrNull { !it.message.isNullOrBlank() }?.message
-                SnackBar.error(reason ?: "Не удалось создать копию 120 fps")
+                SnackBar.error(reason ?: "Не удалось сохранить результат фильтров")
             } catch (error: LinkageError) {
                 Timber.w(error, "%s unavailable", model.label)
                 SnackBar.error("${model.label} недоступен на этом устройстве")
@@ -162,8 +163,8 @@ internal class RedVideoExportService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("120 fps · ${model.label}")
-            .setContentText(if (percent == 0) "Подготовка модели и видео" else "$percent%")
+            .setContentTitle("${model.label} · сохранение")
+            .setContentText(if (percent == 0) "Подготовка видео" else "$percent%")
             .setProgress(100, percent, percent == 0)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -175,6 +176,7 @@ internal class RedVideoExportService : Service() {
         const val USER_NAME = "red_export_user_name"
         const val VIDEO_ID = "red_export_video_id"
         const val MODEL = "red_export_model"
+        const val INTERPOLATION_FPS = "red_export_interpolation_fps"
         const val CANCEL = "com.client.xvideos.r.cancel_export"
         private const val CHANNEL = "red_video_export"
         private const val NOTIFICATION_ID = 425120

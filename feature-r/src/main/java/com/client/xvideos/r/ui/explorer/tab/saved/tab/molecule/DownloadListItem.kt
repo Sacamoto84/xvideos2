@@ -73,9 +73,6 @@ internal fun DownloadListItem(
             onDelete = onDeleteClick,
             onInformation = onInformation,
             isCopy = model != null,
-            onExport = exportActions?.takeIf { model == null && videoSize != null && exportProgress == null }
-                ?.let { callbacks -> { model -> callbacks.start(item, model) } },
-            exportedModels = exportedModels,
             onCancelExport = exportActions?.cancel?.takeIf { exportProgress != null },
         )
     }

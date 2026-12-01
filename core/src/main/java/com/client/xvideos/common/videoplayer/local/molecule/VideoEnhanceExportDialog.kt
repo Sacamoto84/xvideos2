@@ -1,7 +1,6 @@
 package com.client.xvideos.common.videoplayer.local.molecule
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +38,7 @@ import com.client.xvideos.common.videoplayer.export.VideoExportState
 import kotlinx.coroutines.delay
 
 /**
- * Диалог выбора движка и отслеживания прогресса генерации улучшенной копии видео.
+ * Прогресс сохранения копии с текущими фильтрами и эффектами плеера.
  */
 @Composable
 fun VideoEnhanceExportDialog(
@@ -76,47 +74,12 @@ fun VideoEnhanceExportDialog(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Сохранить улучшенную копию",
+                    text = "Сохранить результат фильтров",
                     color = Color.White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-
-                VideoExportEngine.entries.forEach { engine ->
-                    val selected = engine == selectedEngine
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = !isBusy) { onSelectEngine(engine) }
-                            .padding(vertical = 6.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = selected,
-                            onClick = if (isBusy) null else {
-                                { onSelectEngine(engine) }
-                            },
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = engine.title,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                text = "${engine.subtitle} · ${engine.modelSizeHint}",
-                                color = Color.White.copy(alpha = 0.65f),
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 

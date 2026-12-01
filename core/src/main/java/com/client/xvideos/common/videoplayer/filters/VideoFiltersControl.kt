@@ -3,6 +3,8 @@ package com.client.xvideos.common.videoplayer.filters
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -15,6 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,6 +41,8 @@ fun VideoFiltersControl(
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     showCas: Boolean = false,
+    onSaveResult: (() -> Unit)? = null,
+    extraControls: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Box(modifier) {
         IconButton(
@@ -119,6 +125,12 @@ fun VideoFiltersControl(
                                     preferences.update { it.adjustEnhancementParameter(parameter, delta) }
                                 },
                             )
+                        }
+                        extraControls?.invoke(this)
+                        onSaveResult?.let { save ->
+                            TextButton(onClick = save, modifier = Modifier.fillMaxWidth()) {
+                                Text("Сохранить результат")
+                            }
                         }
                     }
                 }

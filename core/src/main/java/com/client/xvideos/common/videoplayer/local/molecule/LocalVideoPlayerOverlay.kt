@@ -54,7 +54,7 @@ internal fun BoxScope.LocalVideoPlayerOverlay(
                 onBack = actions.onExitFullScreen,
                 filtersExpanded = filtersExpanded,
                 onFiltersExpandedChange = actions.onFiltersExpandedChange,
-                onEnhanceVideo = actions.onEnhanceVideo,
+                onSaveResult = actions.onSaveResult,
             )
         }
     }

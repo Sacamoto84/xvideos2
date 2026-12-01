@@ -82,7 +82,6 @@ object R_Screen_Saved_DownloadTab : Screen {
         val exportProgress by vm.offlineExports.progress.collectAsStateWithLifecycle()
         val exportActions = remember(vm, context) {
             DownloadExportActions(
-                start = vm.offlineExports::start,
                 cancel = vm.offlineExports::cancel,
                 share = { item, model -> useCaseShareFile(context, RedExportFiles(item.userName, item.id, model).output) },
                 delete = vm::deleteExport,
