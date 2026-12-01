@@ -43,16 +43,85 @@ internal enum class VideoFilterParameter(
     Sharpness("Резкость", VideoFilterValues::sharpness, { values, value -> values.copy(sharpness = value) }, range = -5..20),
 }
 
+internal data class VideoEnhancementSettings(
+    val deblock: Int = DEFAULT_STRENGTH,
+    val cnnGain: Int = DEFAULT_STRENGTH,
+    val temporalDenoise: Int = DEFAULT_STRENGTH,
+    val clarity: Int = DEFAULT_STRENGTH,
+) {
+    companion object {
+        const val DEFAULT_STRENGTH = 10
+        val Default = VideoEnhancementSettings()
+
+        fun decode(encoded: String?): VideoEnhancementSettings {
+            val values = encoded?.split(',')?.map { it.toIntOrNull() ?: return Default }
+            if (values?.size != 4) return Default
+            return VideoEnhancementSettings(
+                deblock = values[0].coerceIn(VideoEnhancementParameter.Deblock.range),
+                cnnGain = values[1].coerceIn(VideoEnhancementParameter.CnnGain.range),
+                temporalDenoise = values[2].coerceIn(VideoEnhancementParameter.TemporalDenoise.range),
+                clarity = values[3].coerceIn(VideoEnhancementParameter.Clarity.range),
+            )
+        }
+    }
+
+    fun encode() = listOf(deblock, cnnGain, temporalDenoise, clarity).joinToString(",")
+}
+
+internal enum class VideoEnhancementParameter(
+    val mode: VideoEnhancementMode,
+    val title: String,
+    val read: (VideoEnhancementSettings) -> Int,
+    val write: (VideoEnhancementSettings, Int) -> VideoEnhancementSettings,
+    val range: IntRange = 0..20,
+) {
+    Deblock(
+        mode = VideoEnhancementMode.DeblockDebandCas,
+        title = "Деблокинг",
+        read = VideoEnhancementSettings::deblock,
+        write = { settings, value -> settings.copy(deblock = value) },
+    ),
+    CnnGain(
+        mode = VideoEnhancementMode.Anime4kRestore,
+        title = "Усиление CNN",
+        read = VideoEnhancementSettings::cnnGain,
+        write = { settings, value -> settings.copy(cnnGain = value) },
+    ),
+    TemporalDenoise(
+        mode = VideoEnhancementMode.TemporalCas,
+        title = "Шумодав",
+        read = VideoEnhancementSettings::temporalDenoise,
+        write = { settings, value -> settings.copy(temporalDenoise = value) },
+    ),
+    Clarity(
+        mode = VideoEnhancementMode.ClarityCas,
+        title = "Микроконтраст",
+        read = VideoEnhancementSettings::clarity,
+        write = { settings, value -> settings.copy(clarity = value) },
+    );
+
+    companion object {
+        fun forMode(mode: VideoEnhancementMode): VideoEnhancementParameter? =
+            entries.firstOrNull { it.mode == mode }
+    }
+}
+
 internal data class VideoFilterState(
     val saved: VideoFilterValues,
     val bypassed: Set<VideoFilterParameter> = emptySet(),
     val preferCas: Boolean = false,
     val enhancementMode: VideoEnhancementMode = VideoEnhancementMode.Standard,
     val enhancementBypassed: Boolean = false,
+    val enhancementSettings: VideoEnhancementSettings = VideoEnhancementSettings.Default,
+    val bypassedEnhancements: Set<VideoEnhancementParameter> = emptySet(),
 ) {
     val applied = bypassed.fold(saved) { values, parameter -> parameter.write(values, 0) }
     val appliedEnhancementMode: VideoEnhancementMode
         get() = if (enhancementBypassed) VideoEnhancementMode.Standard else enhancementMode
+    val appliedEnhancementSettings: VideoEnhancementSettings
+        get() = bypassedEnhancements.fold(enhancementSettings) { settings, parameter ->
+            parameter.write(settings, 0)
+        }
 
     fun toggleEnhancement(): VideoFilterState =
         if (enhancementMode == VideoEnhancementMode.Standard) this else copy(enhancementBypassed = !enhancementBypassed)
@@ -70,6 +139,24 @@ internal data class VideoFilterState(
         val value = (parameter.read(saved) + delta).coerceIn(parameter.range)
         return copy(saved = parameter.write(saved, value), bypassed = bypassed - parameter)
     }
+
+    fun toggleEnhancementParameter(parameter: VideoEnhancementParameter): VideoFilterState {
+        if (parameter.read(enhancementSettings) == 0) return this
+        val updated = if (parameter in bypassedEnhancements) {
+            bypassedEnhancements - parameter
+        } else {
+            bypassedEnhancements + parameter
+        }
+        return copy(bypassedEnhancements = updated)
+    }
+
+    fun adjustEnhancementParameter(parameter: VideoEnhancementParameter, delta: Int): VideoFilterState {
+        val value = (parameter.read(enhancementSettings) + delta).coerceIn(parameter.range)
+        return copy(
+            enhancementSettings = parameter.write(enhancementSettings, value),
+            bypassedEnhancements = bypassedEnhancements - parameter,
+        )
+    }
 }
 
 internal class VideoFilterPreferences(context: Context) {
@@ -83,12 +170,17 @@ internal class VideoFilterPreferences(context: Context) {
             preferCas = preferences.getBoolean("prefer_cas", false),
             enhancementMode = VideoEnhancementMode.fromName(preferences.getString("enhancement_mode", null)),
             enhancementBypassed = preferences.getBoolean("enhancement_bypassed", false),
+            enhancementSettings = VideoEnhancementSettings.decode(preferences.getString("enhancement_settings", null)),
+            bypassedEnhancements = preferences.getStringSet("bypassed_enhancements", emptySet()).orEmpty().let { names ->
+                VideoEnhancementParameter.entries.filterTo(mutableSetOf()) { it.name in names }
+            },
         )
     )
     val flow = current.asStateFlow()
     val appliedValues: VideoFilterValues get() = current.value.applied
     val preferCas: Boolean get() = current.value.preferCas
     val appliedEnhancementMode: VideoEnhancementMode get() = current.value.appliedEnhancementMode
+    val appliedEnhancementSettings: VideoEnhancementSettings get() = current.value.appliedEnhancementSettings
 
     fun update(change: (VideoFilterState) -> VideoFilterState) {
         val updated = change(current.value)
@@ -100,6 +192,8 @@ internal class VideoFilterPreferences(context: Context) {
             .putBoolean("prefer_cas", updated.preferCas)
             .putString("enhancement_mode", updated.enhancementMode.name)
             .putBoolean("enhancement_bypassed", updated.enhancementBypassed)
+            .putString("enhancement_settings", updated.enhancementSettings.encode())
+            .putStringSet("bypassed_enhancements", updated.bypassedEnhancements.mapTo(mutableSetOf()) { it.name })
             .apply()
     }
 

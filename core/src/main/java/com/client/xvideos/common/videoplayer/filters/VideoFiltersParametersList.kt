@@ -7,16 +7,43 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.Brightness6
+import androidx.compose.material.icons.filled.ChangeHistory
+import androidx.compose.material.icons.filled.Colorize
+import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.Exposure
+import androidx.compose.material.icons.filled.Flare
+import androidx.compose.material.icons.filled.Grain
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val EnhancementActiveOrange = Color(0xFFFF9800)
+
+private fun VideoFilterParameter.icon(): ImageVector = when (this) {
+    VideoFilterParameter.Brightness -> Icons.Filled.Brightness6
+    VideoFilterParameter.Contrast -> Icons.Filled.Contrast
+    VideoFilterParameter.Saturation -> Icons.Filled.Palette
+    VideoFilterParameter.Gamma -> Icons.Filled.Exposure
+    VideoFilterParameter.Hue -> Icons.Filled.Colorize
+    VideoFilterParameter.Sharpness -> Icons.Filled.ChangeHistory
+}
+
+private fun VideoEnhancementParameter.icon(): ImageVector = when (this) {
+    VideoEnhancementParameter.Deblock -> Icons.Filled.BlurOn
+    VideoEnhancementParameter.CnnGain -> Icons.Filled.AutoFixHigh
+    VideoEnhancementParameter.TemporalDenoise -> Icons.Filled.Grain
+    VideoEnhancementParameter.Clarity -> Icons.Filled.Flare
+}
 
 @Composable
 internal fun VideoFiltersParametersList(
@@ -27,6 +54,8 @@ internal fun VideoFiltersParametersList(
     onToggleCas: () -> Unit,
     onToggleParameter: (VideoFilterParameter) -> Unit,
     onAdjustParameter: (VideoFilterParameter, Int) -> Unit,
+    onToggleEnhancementParameter: (VideoEnhancementParameter) -> Unit,
+    onAdjustEnhancementParameter: (VideoEnhancementParameter, Int) -> Unit,
 ) {
     Column {
         VideoFilterParameter.entries.forEach { parameter ->
@@ -61,6 +90,17 @@ internal fun VideoFiltersParametersList(
                         )
                     }
                 }
+                VideoEnhancementParameter.forMode(state.enhancementMode)?.let { enhParam ->
+                    FilterRow(
+                        title = enhParam.title,
+                        icon = enhParam.icon(),
+                        range = enhParam.range,
+                        saved = enhParam.read(state.enhancementSettings),
+                        bypassed = enhParam in state.bypassedEnhancements,
+                        onToggle = { onToggleEnhancementParameter(enhParam) },
+                        onAdjust = { delta -> onAdjustEnhancementParameter(enhParam, delta) },
+                    )
+                }
             }
             if (showCas && parameter == VideoFilterParameter.Sharpness &&
                 state.enhancementMode == VideoEnhancementMode.Standard
@@ -78,13 +118,17 @@ internal fun VideoFiltersParametersList(
                     )
                 }
             }
-            FilterRow(
-                parameter = parameter,
-                saved = parameter.read(state.saved),
-                bypassed = parameter in state.bypassed,
-                onToggle = { onToggleParameter(parameter) },
-                onAdjust = { delta -> onAdjustParameter(parameter, delta) },
-            )
+            if (parameter != VideoFilterParameter.Sharpness || state.enhancementMode.usesSharpness) {
+                FilterRow(
+                    title = parameter.title,
+                    icon = parameter.icon(),
+                    range = parameter.range,
+                    saved = parameter.read(state.saved),
+                    bypassed = parameter in state.bypassed,
+                    onToggle = { onToggleParameter(parameter) },
+                    onAdjust = { delta -> onAdjustParameter(parameter, delta) },
+                )
+            }
         }
     }
 }

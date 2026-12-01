@@ -21,6 +21,7 @@ fun createVideoFilterEffect(context: Context, allowCas: Boolean = false): Effect
         allowCas = allowCas,
         preferCas = { preferences.preferCas },
         enhancementMode = { preferences.appliedEnhancementMode },
+        enhancementSettings = { preferences.appliedEnhancementSettings },
         values = { preferences.appliedValues },
     )
 }
@@ -35,10 +36,11 @@ private class VideoFilterEffect(
     private val allowCas: Boolean = false,
     private val preferCas: () -> Boolean = { false },
     private val enhancementMode: () -> VideoEnhancementMode = { VideoEnhancementMode.Standard },
+    private val enhancementSettings: () -> VideoEnhancementSettings = { VideoEnhancementSettings.Default },
     private val values: () -> VideoFilterValues,
 ) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): BaseGlShaderProgram = try {
-        FilterShader(useHdr, { allowCas && !useHdr && preferCas() }, enhancementMode, values)
+        FilterShader(useHdr, { allowCas && !useHdr && preferCas() }, enhancementMode, enhancementSettings, values)
     } catch (error: GlUtil.GlException) {
         throw VideoFrameProcessingException(error)
     }
@@ -54,6 +56,7 @@ private class FilterShader(
     private val useHdr: Boolean,
     private val useCas: () -> Boolean,
     private val enhancementMode: () -> VideoEnhancementMode,
+    private val enhancementSettings: () -> VideoEnhancementSettings,
     private val values: () -> VideoFilterValues,
 ) :
     BaseGlShaderProgram(useHdr, 1) {
@@ -90,9 +93,21 @@ private class FilterShader(
 
         val mode = if (useHdr) VideoEnhancementMode.Standard else enhancementMode()
         if (mode != VideoEnhancementMode.Standard) {
-            val strength = if (settings.sharpness > 0) detail[1].coerceAtLeast(0.4f) else 0.9f
+            val enh = enhancementSettings()
+            val casStrength = if (settings.sharpness > 0) {
+                detail[1].coerceAtLeast(0.9f)
+            } else {
+                ((settings.sharpness + 5) / 5f) * 0.9f
+            }
+            val modeStrength = when (mode) {
+                VideoEnhancementMode.DeblockDebandCas -> enh.deblock / 10f
+                VideoEnhancementMode.Anime4kRestore -> (enh.cnnGain / 10f) * 0.9f
+                VideoEnhancementMode.TemporalCas -> enh.temporalDenoise / 10f
+                VideoEnhancementMode.ClarityCas -> (enh.clarity / 10f) * 0.9f
+                VideoEnhancementMode.Standard -> 0f
+            }
             try {
-                enhancementPipeline.draw(mode, inputTexId, color, detail[0], strength)
+                enhancementPipeline.draw(mode, inputTexId, color, detail[0], casStrength, modeStrength)
             } catch (error: GlUtil.GlException) {
                 throw VideoFrameProcessingException(error, presentationTimeUs)
             }

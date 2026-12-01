@@ -84,4 +84,35 @@ class VideoFilterStateTest {
         assertEquals(VideoEnhancementMode.TemporalCas, cycled.enhancementMode)
         assertEquals(VideoEnhancementMode.TemporalCas, cycled.appliedEnhancementMode)
     }
+
+    @Test
+    fun `режимные параметры сопоставляются со своим режимом и сохраняются`() {
+        assertEquals(null, VideoEnhancementParameter.forMode(VideoEnhancementMode.Standard))
+        assertEquals(VideoEnhancementParameter.Deblock, VideoEnhancementParameter.forMode(VideoEnhancementMode.DeblockDebandCas))
+        assertEquals(VideoEnhancementParameter.CnnGain, VideoEnhancementParameter.forMode(VideoEnhancementMode.Anime4kRestore))
+        assertEquals(VideoEnhancementParameter.TemporalDenoise, VideoEnhancementParameter.forMode(VideoEnhancementMode.TemporalCas))
+        assertEquals(VideoEnhancementParameter.Clarity, VideoEnhancementParameter.forMode(VideoEnhancementMode.ClarityCas))
+
+        assertEquals(false, VideoEnhancementMode.Anime4kRestore.usesSharpness)
+        assertEquals(true, VideoEnhancementMode.ClarityCas.usesSharpness)
+
+        val settings = VideoEnhancementSettings(deblock = 15, cnnGain = 0, temporalDenoise = 20, clarity = 5)
+        assertEquals(settings, VideoEnhancementSettings.decode(settings.encode()))
+        assertEquals(VideoEnhancementSettings.Default, VideoEnhancementSettings.decode("bad"))
+    }
+
+    @Test
+    fun `изменение и временное отключение режимного параметра`() {
+        val initial = VideoFilterState(VideoFilterValues.Neutral)
+        val adjusted = initial.adjustEnhancementParameter(VideoEnhancementParameter.Clarity, 5)
+        assertEquals(15, adjusted.enhancementSettings.clarity)
+        assertEquals(15, adjusted.appliedEnhancementSettings.clarity)
+
+        val bypassed = adjusted.toggleEnhancementParameter(VideoEnhancementParameter.Clarity)
+        assertEquals(15, bypassed.enhancementSettings.clarity)
+        assertEquals(0, bypassed.appliedEnhancementSettings.clarity)
+
+        val restored = bypassed.adjustEnhancementParameter(VideoEnhancementParameter.Clarity, 1)
+        assertEquals(16, restored.appliedEnhancementSettings.clarity)
+    }
 }

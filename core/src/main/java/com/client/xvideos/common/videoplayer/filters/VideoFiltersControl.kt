@@ -112,6 +112,12 @@ fun VideoFiltersControl(
                                 onAdjustParameter = { parameter, delta ->
                                     preferences.update { it.adjust(parameter, delta) }
                                 },
+                                onToggleEnhancementParameter = { parameter ->
+                                    preferences.update { it.toggleEnhancementParameter(parameter) }
+                                },
+                                onAdjustEnhancementParameter = { parameter, delta ->
+                                    preferences.update { it.adjustEnhancementParameter(parameter, delta) }
+                                },
                             )
                         }
                     }

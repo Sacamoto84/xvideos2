@@ -3,10 +3,13 @@ package com.client.xvideos.common.videoplayer.filters
 /**
  * Экспериментальные режимы real-time улучшения качества видео в Media3 GlEffect.
  */
-enum class VideoEnhancementMode(val title: String) {
+enum class VideoEnhancementMode(
+    val title: String,
+    val usesSharpness: Boolean = true,
+) {
     Standard("Выкл"),
     DeblockDebandCas("Связка CAS"),
-    Anime4kRestore("Anime4K CNN"),
+    Anime4kRestore("Anime4K CNN", usesSharpness = false),
     TemporalCas("Temporal+CAS"),
     ClarityCas("Clarity+CAS"),
     ;

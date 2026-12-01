@@ -102,6 +102,7 @@ internal class VideoEnhancementPipeline {
         color: FloatArray,
         gamma: Float,
         strength: Float,
+        modeStrength: Float,
     ) {
         val prevFbo = IntArray(1)
         GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, prevFbo, 0)
@@ -113,28 +114,31 @@ internal class VideoEnhancementPipeline {
                 outputFbo = outputFbo,
                 color = color,
                 gamma = gamma,
-                strength = strength,
+                casStrength = strength,
+                deblockStrength = modeStrength,
             )
             VideoEnhancementMode.Anime4kRestore -> drawAnime4kRestore(
                 inputTexId = inputTexId,
                 outputFbo = outputFbo,
                 color = color,
                 gamma = gamma,
-                strength = strength,
+                strength = modeStrength,
             )
             VideoEnhancementMode.ClarityCas -> drawClarityCas(
                 inputTexId = inputTexId,
                 outputFbo = outputFbo,
                 color = color,
                 gamma = gamma,
-                strength = strength,
+                casStrength = strength,
+                clarityStrength = modeStrength,
             )
             VideoEnhancementMode.TemporalCas -> drawTemporalCas(
                 inputTexId = inputTexId,
                 outputFbo = outputFbo,
                 color = color,
                 gamma = gamma,
-                strength = strength,
+                casStrength = strength,
+                denoiseStrength = modeStrength,
             )
             VideoEnhancementMode.Standard -> Unit
         }
@@ -145,7 +149,8 @@ internal class VideoEnhancementPipeline {
         outputFbo: Int,
         color: FloatArray,
         gamma: Float,
-        strength: Float,
+        casStrength: Float,
+        deblockStrength: Float,
     ) {
         val scratch = ensureScratchTarget()
         val pass1 = ensureDeblockDebandProgram()
@@ -156,7 +161,7 @@ internal class VideoEnhancementPipeline {
         pass1.use()
         pass1.setSamplerTexIdUniform("uTexture", inputTexId, 0)
         pass1.setFloatsUniform("uPixel", pixelSize)
-        pass1.setFloatUniform("uStrength", strength)
+        pass1.setFloatUniform("uStrength", deblockStrength)
         pass1.bindAttributesAndUniforms()
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
 
@@ -166,7 +171,7 @@ internal class VideoEnhancementPipeline {
         pass2.setSamplerTexIdUniform("uTexture", scratch.texId, 0)
         pass2.setFloatsUniform("uPixel", pixelSize)
         pass2.setFloatsUniform("uColor", color)
-        pass2.setFloatsUniform("uDetail", floatArrayOf(gamma, strength))
+        pass2.setFloatsUniform("uDetail", floatArrayOf(gamma, casStrength))
         pass2.bindAttributesAndUniforms()
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GlUtil.checkGlError()
@@ -228,7 +233,8 @@ internal class VideoEnhancementPipeline {
         outputFbo: Int,
         color: FloatArray,
         gamma: Float,
-        strength: Float,
+        casStrength: Float,
+        clarityStrength: Float,
     ) {
         val blurTarget = ensureScratchTarget()
         val pass1 = ensureClarityBlurProgram()
@@ -249,7 +255,8 @@ internal class VideoEnhancementPipeline {
         pass2.setSamplerTexIdUniform("uBlur", blurTarget.texId, 1)
         pass2.setFloatsUniform("uPixel", pixelSize)
         pass2.setFloatsUniform("uColor", color)
-        pass2.setFloatsUniform("uDetail", floatArrayOf(gamma, strength))
+        pass2.setFloatsUniform("uDetail", floatArrayOf(gamma, casStrength))
+        pass2.setFloatUniform("uClarity", clarityStrength)
         pass2.bindAttributesAndUniforms()
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GlUtil.checkGlError()
@@ -260,7 +267,8 @@ internal class VideoEnhancementPipeline {
         outputFbo: Int,
         color: FloatArray,
         gamma: Float,
-        strength: Float,
+        casStrength: Float,
+        denoiseStrength: Float,
     ) {
         val (prevHistory, nextHistory) = ensureHistoryTargets()
         val pass1 = ensureTemporalDenoiseProgram()
@@ -273,6 +281,7 @@ internal class VideoEnhancementPipeline {
         pass1.setSamplerTexIdUniform("uHistory", prevHistory.texId, 1)
         pass1.setFloatsUniform("uPixel", pixelSize)
         pass1.setFloatUniform("uHasHistory", if (hasHistory) 1f else 0f)
+        pass1.setFloatUniform("uDenoiseStrength", denoiseStrength)
         pass1.bindAttributesAndUniforms()
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
 
@@ -282,7 +291,7 @@ internal class VideoEnhancementPipeline {
         pass2.setSamplerTexIdUniform("uTexture", nextHistory.texId, 0)
         pass2.setFloatsUniform("uPixel", pixelSize)
         pass2.setFloatsUniform("uColor", color)
-        pass2.setFloatsUniform("uDetail", floatArrayOf(gamma, strength))
+        pass2.setFloatsUniform("uDetail", floatArrayOf(gamma, casStrength))
         pass2.bindAttributesAndUniforms()
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GlUtil.checkGlError()
@@ -429,10 +438,15 @@ private const val DEBLOCK_DEBAND_FRAGMENT_SHADER = """
 
     void main() {
         vec4 src = texture2D(uTexture, vUv);
+        float s = clamp(uStrength, 0.0, 2.0);
+        if (s <= 0.01) {
+            gl_FragColor = src;
+            return;
+        }
         vec3 center = src.rgb;
 
         // 3x3 Bilateral filter: сглаживает блочность на плоских участках, не трогает края.
-        float sigmaR = mix(0.045, 0.095, clamp(uStrength * 0.5, 0.0, 1.0));
+        float sigmaR = mix(0.01, 0.11, clamp(s * 0.5, 0.0, 1.0));
         float invTwoSigmaR2 = 1.0 / (2.0 * sigmaR * sigmaR);
         vec3 acc = vec3(0.0);
         float wSum = 0.0;
@@ -440,12 +454,12 @@ private const val DEBLOCK_DEBAND_FRAGMENT_SHADER = """
         for (int dy = -1; dy <= 1; dy++) {
             for (int dx = -1; dx <= 1; dx++) {
                 vec2 offset = vec2(float(dx), float(dy)) * uPixel;
-                vec3 s = texture2D(uTexture, vUv + offset).rgb;
-                vec3 diff = s - center;
+                vec3 sampleColor = texture2D(uTexture, vUv + offset).rgb;
+                vec3 diff = sampleColor - center;
                 float spatialW = exp(-0.5 * float(dx * dx + dy * dy) / 1.5);
                 float rangeW = exp(-dot(diff, diff) * invTwoSigmaR2);
                 float w = spatialW * rangeW;
-                acc += s * w;
+                acc += sampleColor * w;
                 wSum += w;
             }
         }
@@ -462,7 +476,8 @@ private const val DEBLOCK_DEBAND_FRAGMENT_SHADER = """
         vec3 maxDelta = max(max(abs(b1 - denoised), abs(b2 - denoised)),
                             max(abs(b3 - denoised), abs(b4 - denoised)));
         float bandMask = 1.0 - smoothstep(0.015, 0.045, max(maxDelta.r, max(maxDelta.g, maxDelta.b)));
-        vec3 debanded = mix(denoised, avgBand, bandMask * 0.45);
+        float debandAmount = s <= 1.0 ? mix(0.0, 0.45, s) : mix(0.45, 0.70, s - 1.0);
+        vec3 debanded = mix(denoised, avgBand, bandMask * debandAmount);
 
         // Лёгкий triangular dither (1/255) против ступенек в тёмных сценах.
         float n = (ign(gl_FragCoord.xy) - 0.5) * (1.2 / 255.0);
@@ -502,6 +517,7 @@ private const val TEMPORAL_DENOISE_FRAGMENT_SHADER = """
     uniform sampler2D uHistory;
     uniform vec2 uPixel;
     uniform float uHasHistory;
+    uniform float uDenoiseStrength;
     varying vec2 vUv;
 
     float maxDiff(vec3 a, vec3 b) {
@@ -511,7 +527,8 @@ private const val TEMPORAL_DENOISE_FRAGMENT_SHADER = """
 
     void main() {
         vec4 src = texture2D(uTexture, vUv);
-        if (uHasHistory < 0.5) {
+        float s = clamp(uDenoiseStrength, 0.0, 2.0);
+        if (uHasHistory < 0.5 || s <= 0.01) {
             gl_FragColor = src;
             return;
         }
@@ -538,7 +555,8 @@ private const val TEMPORAL_DENOISE_FRAGMENT_SHADER = """
 
         // Жёсткий порог движения: всё выше ~11/255 сразу считается динамикой (alpha = 1.0).
         float motion = smoothstep(0.012, 0.045, motionMetric);
-        float alpha = mix(0.40, 1.0, motion);
+        float staticAlpha = s <= 1.0 ? mix(1.0, 0.40, s) : mix(0.40, 0.18, s - 1.0);
+        float alpha = mix(staticAlpha, 1.0, motion);
 
         // Neighborhood Clamping (как в TAA): ограничиваем историю диапазоном текущего кадра + небольшой допуск на шум,
         // чтобы при движении след-призрак отрезался мгновенно.
@@ -731,6 +749,7 @@ private const val CLARITY_CAS_COLOR_FRAGMENT_SHADER = """
     uniform vec2 uPixel;
     uniform vec4 uColor;
     uniform vec2 uDetail;
+    uniform float uClarity;
     varying vec2 vUv;
 
     $GLSL_CAS_FUNCTION
@@ -743,8 +762,7 @@ private const val CLARITY_CAS_COLOR_FRAGMENT_SHADER = """
         vec3 up = texture2D(uTexture, vUv + vec2(0.0, uPixel.y)).rgb;
         vec3 down = texture2D(uTexture, vUv - vec2(0.0, uPixel.y)).rgb;
 
-        float strength = uDetail.y;
-        vec3 casRgb = sharpenCas(src.rgb, left, right, up, down, strength);
+        vec3 casRgb = sharpenCas(src.rgb, left, right, up, down, uDetail.y);
 
         // DoG-детали (масштаб 1.5–4 px) с защитой от ореолов на резких границах и в светах/тенях.
         vec2 blurs = texture2D(uBlur, vUv).rg;
@@ -760,7 +778,7 @@ private const val CLARITY_CAS_COLOR_FRAGMENT_SHADER = """
 
         float edgeGuard = 1.0 - smoothstep(0.14, 0.42, high - low);
         float rangeHeadroom = clamp(min(low, 1.0 - high) * 4.0, 0.0, 1.0);
-        float clarityBoost = dog * 0.90 * clamp(strength, 0.0, 1.6) * edgeGuard * rangeHeadroom;
+        float clarityBoost = dog * 0.90 * clamp(uClarity, 0.0, 1.8) * edgeGuard * rangeHeadroom;
 
         vec3 enhanced = clamp(casRgb + vec3(clarityBoost), 0.0, 1.0);
         vec3 rgb = applyColorAndGamma(enhanced, uColor, uDetail.x);
