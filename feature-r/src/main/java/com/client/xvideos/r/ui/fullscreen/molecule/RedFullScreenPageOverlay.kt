@@ -114,6 +114,8 @@ fun RedFullScreenPageOverlay(
         filtersExpanded = showFilters,
         onFiltersExpandedChange = { showFilters = it },
         onSaveResult = if (!isExport && sourceFileUrl.isNotBlank()) {{
+            showFilters = false
+            interpolationMenu = false
             player.play = false
             offlineExports.startRealtime(item, if (interpolationEnabled) interpolationLimit else 0)
         }} else null,
@@ -173,6 +175,7 @@ fun RedFullScreenPageOverlay(
         RedExportProgressDialog(
             progressPercent = progress.progress,
             startedAtElapsedRealtime = progress.startedAtElapsedRealtime,
+            isCancelling = progress.isCancelling,
             onCancel = offlineExports::cancel,
         )
     }

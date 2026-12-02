@@ -22,6 +22,7 @@ internal fun RedExportProgressDialog(
     progressPercent: Int,
     startedAtElapsedRealtime: Long,
     onCancel: () -> Unit,
+    isCancelling: Boolean = false,
 ) {
     var nowElapsedRealtime by remember(startedAtElapsedRealtime) {
         mutableLongStateOf(SystemClock.elapsedRealtime())
@@ -40,7 +41,7 @@ internal fun RedExportProgressDialog(
 
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Сохранение результата фильтров") },
+        title = { Text(if (isCancelling) "Отмена сохранения…" else "Сохранение результата фильтров") },
         text = {
             Column {
                 Text("$progressPercent%")
@@ -55,7 +56,7 @@ internal fun RedExportProgressDialog(
             }
         },
         confirmButton = {
-            OutlinedButton(onClick = onCancel) { Text("Отмена") }
+            OutlinedButton(onClick = onCancel, enabled = !isCancelling) { Text("Отмена") }
         },
     )
 }

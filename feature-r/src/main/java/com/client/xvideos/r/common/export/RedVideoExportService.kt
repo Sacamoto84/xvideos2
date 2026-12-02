@@ -26,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -43,10 +44,16 @@ internal class RedVideoExportService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == CANCEL) {
-            if (task?.isActive == true) task?.cancel() else stopSelf()
+            val export = task
+            if (export?.isActive == true) {
+                exports.markCancelling()
+                export.cancel()
+            } else if (export == null) {
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
-        if (task?.isActive == true) return START_NOT_STICKY
+        if (task?.isCompleted == false) return START_NOT_STICKY
         val userName = intent?.getStringExtra(USER_NAME)
         val id = intent?.getStringExtra(VIDEO_ID)
         if (userName == null || id == null) {
@@ -122,6 +129,7 @@ internal class RedVideoExportService : Service() {
                 }
                 withContext(Dispatchers.IO) {
                     paths.sourceInfo.copyTo(paths.outputInfo, overwrite = true)
+                    ensureActive()
                     check(paths.temporary.renameTo(paths.output)) { "Не удалось сохранить результат обработки" }
                 }
                 downloads.refreshDownloadList()
@@ -137,12 +145,17 @@ internal class RedVideoExportService : Service() {
                 Timber.w(error, "%s unavailable", model.label)
                 SnackBar.error("${model.label} недоступен на этом устройстве")
             } finally {
-                withContext(NonCancellable + Dispatchers.IO) {
-                    files?.temporary?.delete()
-                    files?.takeUnless { it.output.isFile }?.outputInfo?.delete()
+                withContext(NonCancellable) {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            files?.temporary?.delete()
+                            files?.takeUnless { it.output.isFile }?.outputInfo?.delete()
+                        }
+                    } finally {
+                        exports.clear(key)
+                        stopSelf()
+                    }
                 }
-                exports.clear(key)
-                stopSelf()
             }
         }
     }

@@ -18,6 +18,7 @@ internal data class RedExportProgress(
     val model: RedExportModel,
     val progress: Int = 0,
     val startedAtElapsedRealtime: Long = SystemClock.elapsedRealtime(),
+    val isCancelling: Boolean = false,
 )
 
 @Singleton
@@ -47,11 +48,17 @@ class RedOfflineExports @Inject constructor(@param:ApplicationContext private va
     }
 
     internal fun cancel() {
+        if (mutableProgress.value?.isCancelling != false) return
         try {
             context.startService(Intent(context, RedVideoExportService::class.java).setAction(RedVideoExportService.CANCEL))
         } catch (error: Exception) {
             SnackBar.error("Не удалось отменить сохранение")
         }
+    }
+
+    internal fun markCancelling() {
+        val current = mutableProgress.value ?: return
+        mutableProgress.compareAndSet(current, current.copy(isCancelling = true))
     }
 
     internal fun update(key: String, percent: Int) {

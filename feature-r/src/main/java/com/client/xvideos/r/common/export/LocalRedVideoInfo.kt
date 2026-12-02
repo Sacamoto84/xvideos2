@@ -18,25 +18,34 @@ internal fun readLocalRedVideoInfo(file: File): LocalRedVideoInfo = withVideoTra
     val width = format.getInteger(MediaFormat.KEY_WIDTH, 0)
     val height = format.getInteger(MediaFormat.KEY_HEIGHT, 0)
     val rotation = format.getInteger(MediaFormat.KEY_ROTATION, 0)
-    val averageRate = if (durationUs > 0L) {
-        extractor.selectTrack(index)
-        var frames = 0L
-        while (extractor.sampleTime >= 0L) {
-            frames++
-            if (!extractor.advance()) break
-        }
-        (frames * 1_000_000.0 / durationUs).takeIf { frames > 0L }
-    } else {
-        null
-    }
     LocalRedVideoInfo(
         width = if (rotation % 180 == 0) width else height,
         height = if (rotation % 180 == 0) height else width,
         bytes = file.length(),
         durationUs = durationUs,
         mimeType = format.getString(MediaFormat.KEY_MIME).orEmpty(),
-        frameRate = averageRate ?: format.getNumber(MediaFormat.KEY_FRAME_RATE)?.toDouble()?.takeIf { it > 0.0 },
+        frameRate = readVideoFrameRate(extractor, index, format, durationUs),
     )
+}
+
+internal inline fun readVideoFrameRate(
+    extractor: MediaExtractor,
+    index: Int,
+    format: MediaFormat,
+    durationUs: Long,
+    checkCancellation: () -> Unit = {},
+): Double? {
+    if (durationUs > 0L) {
+        extractor.selectTrack(index)
+        var frames = 0L
+        while (extractor.sampleTime >= 0L) {
+            if (frames % 256 == 0L) checkCancellation()
+            frames++
+            if (!extractor.advance()) break
+        }
+        if (frames > 0L) return frames * 1_000_000.0 / durationUs
+    }
+    return format.getNumber(MediaFormat.KEY_FRAME_RATE)?.toDouble()?.takeIf { it.isFinite() && it > 0.0 }
 }
 
 internal fun <T> withVideoTrack(file: File, read: (MediaExtractor, Int, MediaFormat) -> T): T {
