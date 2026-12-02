@@ -148,6 +148,7 @@ internal fun FullScreenImageContent(
             VideoFiltersControl(
                 expanded = showFilters,
                 onExpandedChange = { showFilters = it },
+                showInterpolation = true,
                 modifier = Modifier.align(Alignment.TopEnd)
                     .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.End)),
             )

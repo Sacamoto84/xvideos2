@@ -91,7 +91,7 @@ fun FullScreenTopControls(
                 modifier = Modifier.avoidCamera(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it) }
+                onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it, showInterpolation = true) }
                 HintTooltip(text = "Информация о картинке") {
                     IconButton(onClick = onShowInfoDialog) {
                         Icon(

@@ -67,7 +67,7 @@ internal fun RedFullScreenFeed(
     val pagerState = rememberPagerState(initialPage = startIndex.coerceAtLeast(0)) { pagerCount.coerceAtLeast(1) }
     var isVideoBuffering by remember { mutableStateOf(false) }
 
-    val feedState = rememberFeedPlayerState(allowInterpolation = false)
+    val feedState = rememberFeedPlayerState()
 
     key(feedState) {
         SlidingWindowEffect(

@@ -19,6 +19,8 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.client.xvideos.common.settings.Settings
+import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +44,7 @@ fun VideoFiltersControl(
     modifier: Modifier = Modifier,
     showCas: Boolean = false,
     onSaveResult: (() -> Unit)? = null,
+    showInterpolation: Boolean = false,
     extraControls: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Box(modifier) {
@@ -127,6 +130,20 @@ fun VideoFiltersControl(
                             )
                         }
                         extraControls?.invoke(this)
+                        if (showInterpolation && remember(context) { SmoothMotion.isSupported(context) }) {
+                            val enabled by Settings.video_frame_interpolation.field.collectAsState()
+                            val fps by Settings.video_frame_interpolation_max_fps.field.collectAsState()
+                            TextButton(onClick = {
+                                when {
+                                    !enabled -> { Settings.video_frame_interpolation_max_fps.setValue(60); Settings.video_frame_interpolation.setValue(true) }
+                                    fps < 90 -> Settings.video_frame_interpolation_max_fps.setValue(90)
+                                    fps < 120 -> Settings.video_frame_interpolation_max_fps.setValue(120)
+                                    else -> Settings.video_frame_interpolation.setValue(false)
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (enabled) "Интерполяция · $fps fps" else "Интерполяция выключена")
+                            }
+                        }
                         onSaveResult?.let { save ->
                             TextButton(onClick = save, modifier = Modifier.fillMaxWidth()) {
                                 Text("Сохранить результат")

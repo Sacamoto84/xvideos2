@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,9 @@ import com.client.xvideos.common.applock.LocalAppLockActive
 import com.client.xvideos.common.util.KeepScreenOn
 import com.client.xvideos.common.videoplayer.rememberExoPlayerWithLifecycle
 import com.client.xvideos.common.videoplayer.stats.ObserveExoPlayerFrameStats
+import com.client.xvideos.common.settings.Settings
+import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
+import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -53,7 +57,8 @@ fun CMPPlayer2(
     val supportsFilters = videoFilterMode != VideoFilterMode.Disabled && config.drmConfig == null
     val filter = if (supportsFilters) rememberVideoFilterEffect() else null
     val activeFilter = filter.takeIf { videoFilterMode == VideoFilterMode.Active }
-    val fullscreenEffects = remember(activeFilter, config.autoRotate) {
+    val motionHolder = remember { arrayOfNulls<SmoothMotion>(1) }
+    val baseEffects = remember(activeFilter, config.autoRotate) {
         val rotation = rotationToApply(config.autoRotate, effectsApplied = false)?.let { degrees ->
             ScaleAndRotateTransformation.Builder().setRotationDegrees(degrees).build()
         }
@@ -75,8 +80,27 @@ fun CMPPlayer2(
         bufferForPlaybackAfterRebufferM = 100,
         playFromTime = config.playFromTime,
         clips = config.clips,
-        initialVideoEffects = fullscreenEffects.takeIf { supportsFilters },
+        onPlayerCreated = { player ->
+            if (supportsFilters && SmoothMotion.isSupported(context)) {
+                val motion = SmoothMotion.install(player, context, SmoothMotionConfig(enabled = false, redrawPausedFrameOnSurfaceChange = false))
+                motionHolder[0] = motion
+                if (motion.isSupported) player.setVideoEffects(listOf(motion.effect) + baseEffects)
+            } else if (supportsFilters) {
+                player.setVideoEffects(baseEffects)
+            }
+        },
+        onPlayerRelease = { motionHolder[0]?.release(); motionHolder[0] = null },
     )
+    val motion = motionHolder[0]
+    val fullscreenEffects = remember(baseEffects, motion) {
+        listOfNotNull(motion?.takeIf { it.isSupported }?.effect) + baseEffects
+    }
+    val interpolationEnabled by Settings.video_frame_interpolation.field.collectAsState()
+    val interpolationLimit by Settings.video_frame_interpolation_max_fps.field.collectAsState()
+    LaunchedEffect(motion, interpolationEnabled, interpolationLimit, videoFilterMode, config.isPause) {
+        motion?.maxFps = interpolationLimit.coerceIn(60, 120)
+        motion?.enabled = interpolationEnabled && videoFilterMode == VideoFilterMode.Active && !config.isPause
+    }
 
     ObserveExoPlayerFrameStats(
         player = exoPlayer,

@@ -52,6 +52,8 @@ fun rememberExoPlayerWithLifecycle(
     playFromTime: Float? = null,
     clips: List<MediaClip> = emptyList(),
     initialVideoEffects: List<Effect>? = null,
+    onPlayerCreated: (ExoPlayer) -> Unit = {},
+    onPlayerRelease: (ExoPlayer) -> Unit = {},
 ): ExoPlayer {
     val lifecycleOwner = LocalLifecycleOwner.current
     val appContext = remember(context) { context.applicationContext }
@@ -72,6 +74,7 @@ fun rememberExoPlayerWithLifecycle(
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
                 setHandleAudioBecomingNoisy(true)
                 initialVideoEffects?.let(::setVideoEffects)
+                onPlayerCreated(this)
             }
     }
 
@@ -89,6 +92,7 @@ fun rememberExoPlayerWithLifecycle(
         exoPlayer.addListener(errorListener)
         onDispose {
             exoPlayer.removeListener(errorListener)
+            onPlayerRelease(exoPlayer)
             exoPlayer.release()
         }
     }

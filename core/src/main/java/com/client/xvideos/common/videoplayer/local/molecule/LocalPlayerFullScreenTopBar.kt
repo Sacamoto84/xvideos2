@@ -90,7 +90,7 @@ fun LocalPlayerFullScreenTopBar(
             Spacer(Modifier.weight(1f))
         }
 
-        onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it, onSaveResult = onSaveResult) }
+        onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it, onSaveResult = onSaveResult, showInterpolation = true) }
     }
 }
 

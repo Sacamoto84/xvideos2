@@ -100,7 +100,7 @@ fun PlayerFullScreenTopBar(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it) }
+        onFiltersExpandedChange?.let { VideoFiltersControl(filtersExpanded, it, showInterpolation = true) }
 
         X_DashboardExpandMenu(
             isFavorite = isFavorite,
