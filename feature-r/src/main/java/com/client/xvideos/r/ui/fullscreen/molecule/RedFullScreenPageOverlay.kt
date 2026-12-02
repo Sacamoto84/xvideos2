@@ -1,10 +1,10 @@
 package com.client.xvideos.r.ui.fullscreen.molecule
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,15 +40,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import com.client.xvideos.common.settings.Settings
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 import com.client.xvideos.r.common.export.RedOfflineExports
-import android.os.SystemClock
-import kotlinx.coroutines.delay
 
+@OptIn(UnstableApi::class)
 @Composable
 fun RedFullScreenPageOverlay(
     item: GifsInfo,
@@ -99,17 +95,6 @@ fun RedFullScreenPageOverlay(
     val interpolationLimit by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
     val exportProgress by offlineExports.progress.collectAsStateWithLifecycle()
     val activeExport = exportProgress?.takeIf { it.key == downloadedVideoKey(item.userName, item.id) }
-    var nowElapsedRealtime by remember(activeExport?.startedAtElapsedRealtime) {
-        mutableLongStateOf(SystemClock.elapsedRealtime())
-    }
-    LaunchedEffect(activeExport?.startedAtElapsedRealtime) {
-        if (activeExport != null) {
-            while (true) {
-                nowElapsedRealtime = SystemClock.elapsedRealtime()
-                delay(1_000L)
-            }
-        }
-    }
     var interpolationMenu by remember(item.id) { mutableStateOf(false) }
 
     RedFullScreenOverlay(
@@ -180,40 +165,12 @@ fun RedFullScreenPageOverlay(
     )
 
     activeExport?.let { progress ->
-        val elapsed = (nowElapsedRealtime - progress.startedAtElapsedRealtime).coerceAtLeast(0L)
-        val total = elapsed.takeIf { progress.progress > 0 }
-            ?.let { (it * 100L / progress.progress).coerceAtLeast(elapsed) }
-        val remaining = total?.minus(elapsed)?.coerceAtLeast(0L)
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text("Сохранение результата фильтров") },
-            text = {
-                Column {
-                    Text("${progress.progress}%")
-                    LinearProgressIndicator(
-                        progress = { progress.progress / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        "Прошло ${formatExportTime(elapsed)} · осталось ${remaining?.let { "~${formatExportTime(it)}" } ?: "считаем…"}",
-                    )
-                    total?.let { Text("Всего примерно ${formatExportTime(it)}") }
-                }
-            },
-            confirmButton = {
-                OutlinedButton(onClick = offlineExports::cancel) { Text("Отмена") }
-            },
+        RedExportProgressDialog(
+            progressPercent = progress.progress,
+            startedAtElapsedRealtime = progress.startedAtElapsedRealtime,
+            onCancel = offlineExports::cancel,
         )
     }
-}
-
-private fun formatExportTime(milliseconds: Long): String {
-    val seconds = (milliseconds / 1_000L).coerceAtLeast(0L)
-    val hours = seconds / 3_600L
-    val minutes = (seconds % 3_600L) / 60L
-    val remainder = seconds % 60L
-    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, remainder)
-    else "%02d:%02d".format(minutes, remainder)
 }
 
 @Preview

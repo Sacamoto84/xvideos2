@@ -37,6 +37,7 @@ internal class HeavyGlslPipeline(
     private var width = 0
     private var height = 0
     private val pixelSize = FloatArray(2)
+    private val prevFbo = IntArray(1)
 
     private var fboClean: FboTarget? = null
     private var fboFeatA: FboTarget? = null
@@ -77,7 +78,6 @@ internal class HeavyGlslPipeline(
         } else {
             1.0f
         }
-        val prevFbo = IntArray(1)
         GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, prevFbo, 0)
         val outputFbo = prevFbo[0]
 
@@ -148,7 +148,7 @@ internal class HeavyGlslPipeline(
             setBufferAttribute("aPosition", GlUtil.getNormalizedCoordinateBounds(), 4)
         }
 
-    private fun releaseFbos() {
+    fun releaseFbos() {
         fboClean?.release()
         fboClean = null
         fboFeatA?.release()

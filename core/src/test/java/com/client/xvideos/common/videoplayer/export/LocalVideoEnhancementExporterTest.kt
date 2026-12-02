@@ -17,12 +17,13 @@ class LocalVideoEnhancementExporterTest {
         val dir = tempFolder.newFolder("videos")
         val source = File(dir, "sample.mp4").apply { writeText("video") }
 
-        val first = LocalVideoEnhancementExporter.buildOutputFile(source)
-        assertEquals(File(dir, "sample_enhanced.mp4"), first)
+        val engine = VideoExportEngine.HeavyGlsl
+        val first = LocalVideoEnhancementExporter.buildOutputFile(source, engine)
+        assertEquals(File(dir, "sample${engine.fileSuffix}.mp4"), first)
 
         first.writeText("enhanced")
-        val second = LocalVideoEnhancementExporter.buildOutputFile(source)
-        assertEquals(File(dir, "sample_enhanced_1.mp4"), second)
+        val second = LocalVideoEnhancementExporter.buildOutputFile(source, engine)
+        assertEquals(File(dir, "sample${engine.fileSuffix}_1.mp4"), second)
     }
 
     @Test

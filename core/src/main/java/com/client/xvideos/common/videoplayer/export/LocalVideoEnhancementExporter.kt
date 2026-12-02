@@ -77,7 +77,7 @@ internal object LocalVideoEnhancementExporter {
         destination: File? = null,
         onState: (VideoExportState) -> Unit,
     ): File {
-        val (durationUs, frameDurationUs) = withContext(Dispatchers.IO) { readVideoTiming(source) }
+        val (durationUs, _) = withContext(Dispatchers.IO) { readVideoTiming(source) }
         val processingProgress = AtomicInteger(0)
         val reportProgress: (Float) -> Unit = { percent ->
             val boundedPercent = percent.coerceIn(0f, 99.9f)
@@ -85,12 +85,6 @@ internal object LocalVideoEnhancementExporter {
                 maxOf(previous, (boundedPercent * 10f).roundToInt())
             }
             onState(VideoExportState.Processing(updatedTenths / 10f))
-        }
-        val onFrameProgress: (Long, Float) -> Unit = { presentationTimeUs, frameFraction ->
-            if (durationUs > 0L) {
-                val frameEndUs = presentationTimeUs + (frameDurationUs * frameFraction).toLong()
-                reportProgress(frameEndUs.toFloat() * 100f / durationUs.toFloat())
-            }
         }
         val effect: Effect = createVideoFilterEffect(context)
 

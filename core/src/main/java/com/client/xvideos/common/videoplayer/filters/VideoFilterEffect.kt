@@ -86,7 +86,15 @@ private class FilterShader(
 
     override fun flush() {
         super.flush()
-        enhancementPipeline.resetTemporalHistory()
+        enhancementPipeline.releaseFbos()
+        val mode = if (useHdr) VideoEnhancementMode.Standard else enhancementMode()
+        enhancementPipeline.onModeChanged(mode)
+        if (mode != VideoEnhancementMode.HeavyGlsl) {
+            heavyGlslPipeline?.release()
+            heavyGlslPipeline = null
+        } else {
+            heavyGlslPipeline?.releaseFbos()
+        }
     }
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
@@ -99,38 +107,13 @@ private class FilterShader(
         detail[1] = settings.sharpness / 5f
 
         val mode = if (useHdr) VideoEnhancementMode.Standard else enhancementMode()
-        if (mode == VideoEnhancementMode.HeavyGlsl) {
-            try {
-                val pipeline = heavyGlslPipeline ?: HeavyGlslPipeline(values).also {
-                    it.configure(width, height)
-                    heavyGlslPipeline = it
-                }
-                pipeline.drawFrame(inputTexId, presentationTimeUs)
-            } catch (error: GlUtil.GlException) {
-                throw VideoFrameProcessingException(error, presentationTimeUs)
-            }
-            return
+        enhancementPipeline.onModeChanged(mode)
+        if (mode != VideoEnhancementMode.HeavyGlsl && heavyGlslPipeline != null) {
+            heavyGlslPipeline?.release()
+            heavyGlslPipeline = null
         }
         if (mode != VideoEnhancementMode.Standard) {
-            val enh = enhancementSettings()
-            val casStrength = if (settings.sharpness > 0) {
-                detail[1].coerceAtLeast(0.9f)
-            } else {
-                ((settings.sharpness + 5) / 5f) * 0.9f
-            }
-            val modeStrength = when (mode) {
-                VideoEnhancementMode.DeblockDebandCas -> enh.deblock / 10f
-                VideoEnhancementMode.Anime4kRestore -> (enh.cnnGain / 10f) * 0.9f
-                VideoEnhancementMode.HeavyGlsl -> 0f
-                VideoEnhancementMode.TemporalCas -> enh.temporalDenoise / 10f
-                VideoEnhancementMode.ClarityCas -> (enh.clarity / 10f) * 0.9f
-                VideoEnhancementMode.Standard -> 0f
-            }
-            try {
-                enhancementPipeline.draw(mode, inputTexId, color, detail[0], casStrength, modeStrength)
-            } catch (error: GlUtil.GlException) {
-                throw VideoFrameProcessingException(error, presentationTimeUs)
-            }
+            drawEnhancementMode(mode, settings, inputTexId, presentationTimeUs)
             return
         }
 
@@ -145,6 +128,40 @@ private class FilterShader(
             program.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GlUtil.checkGlError()
+        } catch (error: GlUtil.GlException) {
+            throw VideoFrameProcessingException(error, presentationTimeUs)
+        }
+    }
+
+    private fun drawEnhancementMode(
+        mode: VideoEnhancementMode,
+        settings: VideoFilterValues,
+        inputTexId: Int,
+        presentationTimeUs: Long,
+    ) {
+        try {
+            if (mode == VideoEnhancementMode.HeavyGlsl) {
+                val pipeline = heavyGlslPipeline ?: HeavyGlslPipeline(values).also {
+                    it.configure(width, height)
+                    heavyGlslPipeline = it
+                }
+                pipeline.drawFrame(inputTexId, presentationTimeUs)
+                return
+            }
+            val enh = enhancementSettings()
+            val casStrength = if (settings.sharpness > 0) {
+                detail[1].coerceAtLeast(0.9f)
+            } else {
+                ((settings.sharpness + 5) / 5f) * 0.9f
+            }
+            val modeStrength = when (mode) {
+                VideoEnhancementMode.DeblockDebandCas -> enh.deblock / 10f
+                VideoEnhancementMode.Anime4kRestore -> (enh.cnnGain / 10f) * 0.9f
+                VideoEnhancementMode.TemporalCas -> enh.temporalDenoise / 10f
+                VideoEnhancementMode.ClarityCas -> (enh.clarity / 10f) * 0.9f
+                VideoEnhancementMode.HeavyGlsl, VideoEnhancementMode.Standard -> 0f
+            }
+            enhancementPipeline.draw(mode, inputTexId, color, detail[0], casStrength, modeStrength)
         } catch (error: GlUtil.GlException) {
             throw VideoFrameProcessingException(error, presentationTimeUs)
         }

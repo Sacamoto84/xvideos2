@@ -65,6 +65,8 @@ internal class VideoEnhancementPipeline {
     private var width = 0
     private var height = 0
     private val pixelSize = FloatArray(2)
+    private val prevFbo = IntArray(1)
+    private var activeMode = VideoEnhancementMode.Standard
 
     private var scratchTarget: FboTarget? = null
     private var scratchTargetB: FboTarget? = null
@@ -96,6 +98,29 @@ internal class VideoEnhancementPipeline {
         hasHistory = false
     }
 
+    fun onModeChanged(mode: VideoEnhancementMode) {
+        if (activeMode == mode) return
+        activeMode = mode
+        if (mode == VideoEnhancementMode.Standard) {
+            releaseFbos()
+            return
+        }
+        if (mode != VideoEnhancementMode.Anime4kRestore) {
+            scratchTargetB?.release()
+            scratchTargetB = null
+        }
+        if (mode != VideoEnhancementMode.TemporalCas) {
+            historyA?.release()
+            historyA = null
+            historyB?.release()
+            historyB = null
+            hasHistory = false
+        } else {
+            scratchTarget?.release()
+            scratchTarget = null
+        }
+    }
+
     fun draw(
         mode: VideoEnhancementMode,
         inputTexId: Int,
@@ -104,7 +129,7 @@ internal class VideoEnhancementPipeline {
         strength: Float,
         modeStrength: Float,
     ) {
-        val prevFbo = IntArray(1)
+        onModeChanged(mode)
         GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, prevFbo, 0)
         val outputFbo = prevFbo[0]
 
@@ -345,7 +370,7 @@ internal class VideoEnhancementPipeline {
     private fun ensureTemporalDenoiseProgram(): GlProgram =
         temporalDenoiseProgram ?: createProgram(TEMPORAL_DENOISE_FRAGMENT_SHADER).also { temporalDenoiseProgram = it }
 
-    private fun releaseFbos() {
+    fun releaseFbos() {
         scratchTarget?.release()
         scratchTarget = null
         scratchTargetB?.release()
