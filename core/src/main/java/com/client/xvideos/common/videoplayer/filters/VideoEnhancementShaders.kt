@@ -102,12 +102,32 @@ internal class VideoEnhancementPipeline {
         if (activeMode == mode) return
         activeMode = mode
         if (mode == VideoEnhancementMode.Standard) {
-            releaseFbos()
+            release()
             return
+        }
+        if (mode != VideoEnhancementMode.DeblockDebandCas) {
+            deblockDebandProgram?.delete()
+            deblockDebandProgram = null
         }
         if (mode != VideoEnhancementMode.Anime4kRestore) {
             scratchTargetB?.release()
             scratchTargetB = null
+            listOfNotNull(
+                anime4kPass1Program,
+                anime4kPass2Program,
+                anime4kPass3Program,
+                anime4kPass4Program,
+            ).forEach { it.delete() }
+            anime4kPass1Program = null
+            anime4kPass2Program = null
+            anime4kPass3Program = null
+            anime4kPass4Program = null
+        }
+        if (mode != VideoEnhancementMode.ClarityCas) {
+            clarityBlurProgram?.delete()
+            clarityBlurProgram = null
+            clarityCasColorProgram?.delete()
+            clarityCasColorProgram = null
         }
         if (mode != VideoEnhancementMode.TemporalCas) {
             historyA?.release()
@@ -115,9 +135,15 @@ internal class VideoEnhancementPipeline {
             historyB?.release()
             historyB = null
             hasHistory = false
+            temporalDenoiseProgram?.delete()
+            temporalDenoiseProgram = null
         } else {
             scratchTarget?.release()
             scratchTarget = null
+        }
+        if (mode != VideoEnhancementMode.DeblockDebandCas && mode != VideoEnhancementMode.TemporalCas) {
+            casColorProgram?.delete()
+            casColorProgram = null
         }
     }
 

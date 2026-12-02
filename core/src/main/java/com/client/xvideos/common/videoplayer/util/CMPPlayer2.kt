@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.Effect
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.ScaleAndRotateTransformation
@@ -111,15 +112,13 @@ fun CMPPlayer2(
     // Плеерам с фильтрами конвейер настроен до prepare, чтобы переключать их на ходу.
     // Остальные плееры запрашивают эффекты только при повороте кадра.
     var rotationEffectsApplied by remember(exoPlayer) { mutableStateOf(false) }
+    var lastAppliedEffects by remember(exoPlayer) { mutableStateOf(if (supportsFilters) fullscreenEffects else null) }
     LaunchedEffect(exoPlayer, config.autoRotate, supportsFilters, fullscreenEffects) {
-        if (supportsFilters) {
-            exoPlayer.setVideoEffects(fullscreenEffects)
-            return@LaunchedEffect
-        }
-        val degrees = rotationToApply(config.autoRotate, rotationEffectsApplied) ?: return@LaunchedEffect
-        val rotateEffect = ScaleAndRotateTransformation.Builder().setRotationDegrees(degrees).build()
-        exoPlayer.setVideoEffects(listOf(rotateEffect))
-        rotationEffectsApplied = true
+        val (applied, rotated) = applyCmpVideoEffects(
+            exoPlayer, supportsFilters, fullscreenEffects, lastAppliedEffects, config.autoRotate, rotationEffectsApplied,
+        )
+        lastAppliedEffects = applied
+        rotationEffectsApplied = rotated
     }
 
     // При блокировке приложения немедленно снимаем воспроизведение и глушим звук.
@@ -187,6 +186,28 @@ fun CMPPlayer2(
             }
         }
     }
+}
+
+@OptIn(UnstableApi::class)
+private fun applyCmpVideoEffects(
+    exoPlayer: androidx.media3.exoplayer.ExoPlayer,
+    supportsFilters: Boolean,
+    fullscreenEffects: List<Effect>,
+    lastAppliedEffects: List<Effect>?,
+    autoRotate: Boolean,
+    rotationEffectsApplied: Boolean,
+): Pair<List<Effect>?, Boolean> {
+    if (supportsFilters) {
+        if (lastAppliedEffects != fullscreenEffects) {
+            exoPlayer.setVideoEffects(fullscreenEffects)
+        }
+        return fullscreenEffects to rotationEffectsApplied
+    }
+    val degrees = rotationToApply(autoRotate, rotationEffectsApplied)
+        ?: return lastAppliedEffects to rotationEffectsApplied
+    val rotateEffect = ScaleAndRotateTransformation.Builder().setRotationDegrees(degrees).build()
+    exoPlayer.setVideoEffects(listOf(rotateEffect))
+    return lastAppliedEffects to true
 }
 
 private fun PlayerSpeed.toFloat(): Float = this.speed
