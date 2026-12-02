@@ -133,6 +133,9 @@ class FeedPlayerState(
             repeatMode = Player.REPEAT_MODE_ONE
             videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
             setHandleAudioBecomingNoisy(true)
+            // Держим кодеки прогретыми между страницами — иначе выигрыш от пула
+            // съедается пересозданием декодера на каждом свайпе.
+            setForegroundMode(true)
         }
     }
 

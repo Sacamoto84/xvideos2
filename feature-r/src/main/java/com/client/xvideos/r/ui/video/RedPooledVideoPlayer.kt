@@ -227,12 +227,10 @@ fun RedPooledVideoPlayer(
     // лента под экраном замка могла заиграть со звуком (проход 201, S1).
     LifecycleStartEffect(player, mediaItem, play, isCurrentPage, isAppLockActive, interpolate) {
         val shouldPlay = play && isCurrentPage && !appLockActive.value
-        player?.setForegroundMode(isCurrentPage)
         smoothMotion?.enabled = shouldPlay && interpolate
         player?.playWhenReady = shouldPlay
         onStopOrDispose {
             player?.playWhenReady = false
-            player?.setForegroundMode(false)
             smoothMotion?.enabled = false
         }
     }

@@ -21,6 +21,7 @@ fun rememberFeedPlayerState(
     // раньше, а режим выключался уже на освобождённом.
     DisposableEffect(state) { onDispose { state.release() } }
     LifecycleStartEffect(state) {
+        state.setForegroundMode(true)
         onStopOrDispose { state.setForegroundMode(false) }
     }
     return state
