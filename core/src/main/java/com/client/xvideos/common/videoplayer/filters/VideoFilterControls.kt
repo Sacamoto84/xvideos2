@@ -118,6 +118,8 @@ internal data class VideoFilterState(
     val applied = bypassed.fold(saved) { values, parameter -> parameter.write(values, 0) }
     val appliedEnhancementMode: VideoEnhancementMode
         get() = if (enhancementBypassed) VideoEnhancementMode.Standard else enhancementMode
+    val hasActiveEffects: Boolean
+        get() = applied != VideoFilterValues.Neutral || appliedEnhancementMode != VideoEnhancementMode.Standard
     val appliedEnhancementSettings: VideoEnhancementSettings
         get() = bypassedEnhancements.fold(enhancementSettings) { settings, parameter ->
             parameter.write(settings, 0)

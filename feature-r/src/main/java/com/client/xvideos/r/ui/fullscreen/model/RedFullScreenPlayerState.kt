@@ -31,6 +31,15 @@ class RedFullScreenPlayerState {
 
     /** Флаг активного воспроизведения видео. */
     var play by mutableStateOf(true)
+    var cleanMode by mutableStateOf(false)
+        private set
+
+    fun enterCleanMode() {
+        playPauseFeedback.clear()
+        if (!play) togglePlay()
+        cleanMode = true
+    }
+
     val playPauseFeedback = PlayPauseFeedbackState(
         togglePlaybackAndGetPaused = {
             togglePlay()
@@ -98,6 +107,7 @@ class RedFullScreenPlayerState {
         if (play) {
             currentPlayerControls?.play()
         } else {
+            cleanMode = false
             currentPlayerControls?.pause()
         }
     }

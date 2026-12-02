@@ -96,10 +96,12 @@ fun CMPPlayer2(
         listOfNotNull(motion?.takeIf { it.isSupported }?.effect) + baseEffects
     }
     val interpolationEnabled by Settings.video_frame_interpolation.field.collectAsState()
-    val interpolationLimit by Settings.video_frame_interpolation_max_fps.field.collectAsState()
-    LaunchedEffect(motion, interpolationEnabled, interpolationLimit, videoFilterMode, config.isPause) {
-        motion?.maxFps = interpolationLimit.coerceIn(60, 120)
-        motion?.enabled = interpolationEnabled && videoFilterMode == VideoFilterMode.Active && !config.isPause
+    val savedInterpolationFps by Settings.video_frame_interpolation_max_fps.field.collectAsState()
+    val interpolationFps = supportedInterpolationFps().effectiveInterpolationFps(savedInterpolationFps)
+    LaunchedEffect(motion, interpolationEnabled, interpolationFps, videoFilterMode, config.isPause) {
+        if (interpolationFps != null) motion?.maxFps = interpolationFps
+        motion?.enabled = interpolationEnabled && interpolationFps != null &&
+            videoFilterMode == VideoFilterMode.Active && !config.isPause
     }
 
     ObserveExoPlayerFrameStats(

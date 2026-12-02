@@ -21,6 +21,12 @@ internal fun Window.applyAppWindowStyle() {
 
 /** Показывает или прячет статус-бар; спрятанный на время возвращается свайпом. */
 internal fun Window.setStatusBarVisible(visible: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        setFlags(
+            if (visible) 0 else WindowManager.LayoutParams.FLAG_FULLSCREEN,
+            WindowManager.LayoutParams.FLAG_FULLSCREEN,
+        )
+    }
     val controller = WindowCompat.getInsetsController(this, decorView)
     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     if (visible) {

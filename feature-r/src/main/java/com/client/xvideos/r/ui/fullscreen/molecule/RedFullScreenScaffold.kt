@@ -33,12 +33,13 @@ fun RedFullScreenScaffold(
     isVideoBuffering: Boolean,
     percentDownload: Float,
     controlsContent: @Composable () -> Unit,
+    showControls: Boolean = true,
     content: @Composable (bottomPadding: Dp) -> Unit
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            Column(modifier = Modifier.background(Theme.R.colorCommonBackground)) {
+            if (showControls) Column(modifier = Modifier.background(Theme.R.colorCommonBackground)) {
                 Box(
                     Modifier
                         .padding(bottom = 1.dp)
@@ -70,8 +71,9 @@ fun RedFullScreenScaffold(
                 }
             }
         }
-    ) { padding ->
-        content(padding.calculateBottomPadding() / 2)
+    ) { _ ->
+        // Нижняя панель лежит поверх видео и не меняет размеры кадра.
+        content(0.dp)
     }
 }
 

@@ -13,6 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.client.xvideos.common.videoplayer.ui.component.PlayPauseFeedback
+import com.client.xvideos.common.ui.statusbar.LocalStatusBarRequests
 import com.client.xvideos.r.common.downloader.DownloadRed
 import com.client.xvideos.r.ui.fullscreen.bottom_bar.FeedPlaybackActions
 import com.client.xvideos.r.ui.fullscreen.bottom_bar.FeedPlaybackState
@@ -26,6 +27,13 @@ fun RedFullScreenFeedScaffold(
     content: @Composable (bottomPadding: Dp) -> Unit
 ) {
     val percentDownload by downloadRed.downloader.percent.collectAsStateWithLifecycle()
+    if (player.cleanMode) {
+        val requests = LocalStatusBarRequests.current
+        DisposableEffect(requests) {
+            requests.acquireHidePlaybackIndicators()
+            onDispose { requests.releaseHidePlaybackIndicators() }
+        }
+    }
     DisposableEffect(player) {
         onDispose { player.playPauseFeedback.clear() }
     }
@@ -42,6 +50,7 @@ fun RedFullScreenFeedScaffold(
         onSeek = { player.currentPlayerControls?.seekTo(it) },
         isVideoBuffering = isVideoBuffering,
         percentDownload = percentDownload,
+        showControls = !player.cleanMode,
         controlsContent = {
             val actions = remember(player) {
                 FeedPlaybackActions(
@@ -70,7 +79,7 @@ fun RedFullScreenFeedScaffold(
         content = { bottomPadding ->
             Box(Modifier.fillMaxSize()) {
                 content(bottomPadding)
-                PlayPauseFeedback(
+                if (!player.cleanMode) PlayPauseFeedback(
                     state = player.playPauseFeedback,
                     modifier = Modifier.align(Alignment.Center).padding(bottom = bottomPadding),
                 )

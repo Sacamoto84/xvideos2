@@ -1,5 +1,8 @@
 package com.client.xvideos.screenSettings.section
 
+import com.client.xvideos.common.videoplayer.util.effectiveInterpolationFps
+import com.client.xvideos.common.videoplayer.util.supportedInterpolationFps
+
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,19 +26,23 @@ import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 @Composable
 @OptIn(UnstableApi::class)
 internal fun VideoInterpolationSettings() {
-    val targetFps by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
+    val savedFps by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
+    val fpsOptions = supportedInterpolationFps()
+    val targetFps = fpsOptions.effectiveInterpolationFps(savedFps)
     val settings by Settings.open_svpflow_options.field.collectAsStateWithLifecycle()
     val options = remember(settings) { OpenSvpFlowOptions.decode(settings) }
     val context = LocalContext.current
     val preview = LocalInspectionMode.current
-    val smoothSupported = remember(context, preview) { preview || SmoothMotion.isSupported(context) }
+    val smoothSupported = targetFps != null && remember(context, preview) { preview || SmoothMotion.isSupported(context) }
     val openSupported = remember(context, preview) { preview || OpenSvpFlowOptions.isSupported(context) }
     var benchmark by remember { mutableStateOf<InterpolationBenchmarkMode?>(null) }
 
     SettingsSectionTitle("Плавность воспроизведения в R")
     SettingsGroup {
-        InterpolationChoice("Целевая частота SmoothMotion", "$targetFps fps", listOf(60, 90, 120), { "$it fps" }) {
-            Settings.video_frame_interpolation_max_fps.setValue(it)
+        if (targetFps != null) {
+            InterpolationChoice("Целевая частота SmoothMotion", "$targetFps fps", fpsOptions, { "$it fps" }) {
+                Settings.video_frame_interpolation_max_fps.setValue(it)
+            }
         }
     }
 
@@ -58,5 +65,5 @@ internal fun VideoInterpolationSettings() {
             onClick = if (openSupported) ({ benchmark = InterpolationBenchmarkMode.OPEN_SVPFLOW_EXPORT }) else null,
         )
     }
-    benchmark?.let { mode -> InterpolationBenchmarkDialog(mode, options, targetFps) { benchmark = null } }
+    benchmark?.let { mode -> InterpolationBenchmarkDialog(mode, options, targetFps ?: 60) { benchmark = null } }
 }

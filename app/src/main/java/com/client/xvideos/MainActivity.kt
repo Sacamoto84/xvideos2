@@ -345,7 +345,9 @@ class MainActivity : ComponentActivity()//, ImageLoaderFactory
                                     onVisibleChange = ::applyStatusBarVisibility,
                                 )
                                 // После подложки бара: нарисованный раньше, он уходил под её градиент.
-                                AppNetworkSpeedMonitorLite()
+                                if (statusBarRequests.hidePlaybackIndicatorRequests == 0) {
+                                    AppNetworkSpeedMonitorLite()
+                                }
                             }
 
                             if (isAppMinimized && blurRecentTasks) {

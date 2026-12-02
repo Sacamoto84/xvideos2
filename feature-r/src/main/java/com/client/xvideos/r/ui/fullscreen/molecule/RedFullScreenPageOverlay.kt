@@ -1,5 +1,8 @@
 package com.client.xvideos.r.ui.fullscreen.molecule
 
+import com.client.xvideos.common.videoplayer.util.effectiveInterpolationFps
+import com.client.xvideos.common.videoplayer.util.supportedInterpolationFps
+
 import androidx.compose.runtime.Composable
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -92,7 +95,9 @@ fun RedFullScreenPageOverlay(
     val context = LocalContext.current
     val supportedInterpolation = remember(context) { SmoothMotion.isSupported(context) }
     val interpolationEnabled by Settings.video_frame_interpolation.field.collectAsStateWithLifecycle()
-    val interpolationLimit by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
+    val savedFps by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
+    val fpsOptions = supportedInterpolationFps()
+    val interpolationLimit = fpsOptions.effectiveInterpolationFps(savedFps) ?: 0
     val exportProgress by offlineExports.progress.collectAsStateWithLifecycle()
     val activeExport = exportProgress?.takeIf { it.key == downloadedVideoKey(item.userName, item.id) }
     var interpolationMenu by remember(item.id) { mutableStateOf(false) }
@@ -105,21 +110,21 @@ fun RedFullScreenPageOverlay(
         isLiked = isLiked,
         isDownloaded = isDownloaded,
         onAvatarClick = { navigator.push(ScreenRedProfile(item.userName)) },
-        onBack = onBack,
+        onEnterCleanMode = player::enterCleanMode,
         filtersExpanded = showFilters,
         onFiltersExpandedChange = { showFilters = it },
         onSaveResult = if (!isExport && sourceFileUrl.isNotBlank()) {{
             player.play = false
             offlineExports.startRealtime(item, if (interpolationEnabled) interpolationLimit else 0)
         }} else null,
-        interpolationControl = if (!isExport && supportedInterpolation) {{
+        interpolationControl = if (!isExport && supportedInterpolation && fpsOptions.isNotEmpty()) {{
             Column {
                 TextButton(onClick = { interpolationMenu = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.SlowMotionVideo, contentDescription = null)
                     Text(if (interpolationEnabled) "Интерполяция · ${interpolationLimit} fps" else "Интерполяция выключена")
                 }
                 DropdownMenu(expanded = interpolationMenu, onDismissRequest = { interpolationMenu = false }) {
-                    listOf(0, 60, 90, 120).forEach { fps ->
+                    (listOf(0) + fpsOptions).forEach { fps ->
                         DropdownMenuItem(
                             text = { Text(if (fps == 0) "Без интерполяции" else "$fps fps") },
                             leadingIcon = if ((if (interpolationEnabled) interpolationLimit else 0) == fps) {{ Icon(Icons.Default.Check, null) }} else null,
@@ -186,7 +191,6 @@ private fun RedFullScreenPageOverlayPreview() {
         isLiked = true,
         isDownloaded = false,
         onAvatarClick = {},
-        onBack = {},
         onToggleRotate = {},
         onTagClick = {},
         actionsMenu = {}

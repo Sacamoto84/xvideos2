@@ -1,6 +1,7 @@
 package com.client.xvideos.r.ui.fullscreen.molecule
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.videoplayer.feed.FeedPlayerState
 import com.client.xvideos.common.videoplayer.feed.rememberFeedPlayerState
+import com.client.xvideos.common.videoplayer.filters.rememberHasActiveVideoFilters
 import com.client.xvideos.r.model.GifsInfo
 import com.client.xvideos.r.ui.fullscreen.ExportedRedVideo
 import com.client.xvideos.r.ui.fullscreen.model.RedFullScreenPlayerState
@@ -55,6 +57,7 @@ internal fun RedFullScreenPage(
     val videoUri = exportedVideo?.path ?: remember(item.id, item.userName, keysLoaded) {
         downloadedKeys?.let { redVideoUrl(item, it) }
     }
+    val hasActiveFilters = rememberHasActiveVideoFilters()
 
     Box(Modifier.fillMaxSize()) {
         if (videoUri == null) {
@@ -69,7 +72,7 @@ internal fun RedFullScreenPage(
                 isMute = player.mute,
                 isCurrentPage = isCurrentPage,
                 allowInterpolation = exportedVideo == null,
-                enableVideoFilters = true,
+                enableVideoFilters = hasActiveFilters,
                 autoRotate = player.autoRotate,
                 timeA = player.timeA,
                 timeB = player.timeB,
@@ -92,6 +95,7 @@ internal fun RedFullScreenPage(
                     if (player.currentPlayerControls === controls) player.currentPlayerControls = null
                 },
                 onClick = { if (isCurrentPage) player.playPauseFeedback.togglePlayback() },
+                cleanMode = player.cleanMode,
                 onBufferingChanged = { buffering ->
                     if (isCurrentPage) {
                         onBuffering(buffering)
@@ -102,7 +106,18 @@ internal fun RedFullScreenPage(
             )
         }
 
-        if (showOverlay) {
+        if (isCurrentPage && player.cleanMode) {
+            Box(
+                Modifier.fillMaxSize().clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClickLabel = "Пауза и выход из чистого режима",
+                    onClick = player.playPauseFeedback::togglePlayback,
+                )
+            )
+        }
+
+        if (showOverlay && !player.cleanMode) {
             overlay()
             if (exportedVideo != null) {
                 Text(

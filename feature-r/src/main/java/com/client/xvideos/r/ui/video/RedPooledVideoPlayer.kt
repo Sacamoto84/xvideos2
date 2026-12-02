@@ -1,10 +1,20 @@
 package com.client.xvideos.r.ui.video
 
+import com.client.xvideos.common.videoplayer.util.effectiveInterpolationFps
+import com.client.xvideos.common.videoplayer.util.supportedInterpolationFps
+
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -162,6 +172,7 @@ fun RedPooledVideoPlayer(
     speed: PlayerSpeed = PlayerSpeed.DEFAULT,
     allowInterpolation: Boolean = true,
     enableVideoFilters: Boolean = false,
+    cleanMode: Boolean = false,
 ) {
     val mediaItem = remember(feedState, index, url) { feedState.mediaItemFor(index, url) }
 
@@ -186,11 +197,12 @@ fun RedPooledVideoPlayer(
         active = isCurrentPage,
     )
     val interpolationEnabled by Settings.video_frame_interpolation.field.collectAsStateWithLifecycle()
-    val interpolationLimit by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
-    val interpolate = allowInterpolation && interpolationEnabled
+    val savedInterpolationFps by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
+    val interpolationFps = supportedInterpolationFps().effectiveInterpolationFps(savedInterpolationFps)
+    val interpolate = allowInterpolation && interpolationEnabled && interpolationFps != null
 
-    LaunchedEffect(smoothMotion, interpolationLimit) {
-        smoothMotion?.maxFps = interpolationLimit.coerceIn(60, 120)
+    LaunchedEffect(smoothMotion, interpolationFps) {
+        if (interpolationFps != null) smoothMotion?.maxFps = interpolationFps
     }
     val abPlayback = remember(player, mediaItem) {
         player?.let { exo ->
@@ -493,10 +505,14 @@ fun RedPooledVideoPlayer(
         if (presentation.coverSurface) Box(Modifier.fillMaxSize().background(Color.Black))
 
         // Всплывающий индикатор масштаба (HUD)
-        VideoZoomHud(
+        if (!cleanMode) VideoZoomHud(
             scale = zoomState.scale,
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                .windowInsetsPadding(
+                    WindowInsets.displayCutout.union(WindowInsets.statusBarsIgnoringVisibility)
+                        .only(WindowInsetsSides.Top),
+                )
                 .padding(top = 16.dp),
             onReset = {
                 coroutineScope.launch {
@@ -506,7 +522,7 @@ fun RedPooledVideoPlayer(
         )
 
         // Нижняя сенсорная зона перемотки — отключается при активном увеличении кадра
-        if (!isZoomed) {
+        if (!cleanMode && !isZoomed) {
             Box(
                 modifier = Modifier
                     .fillMaxHeight(1 / 3f)
@@ -517,7 +533,7 @@ fun RedPooledVideoPlayer(
             )
         }
 
-        if (playbackError != null) {
+        if (playbackError != null && !cleanMode) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 TextButton(onClick = { player?.let(::startOrRetryPlayback) }) {
                     Text("Ошибка воспроизведения — повторить", color = Color.White)

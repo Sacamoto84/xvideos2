@@ -39,6 +39,17 @@ class StatusBarRequests {
         hideRequests = (hideRequests - 1).coerceAtLeast(0)
     }
 
+    var hidePlaybackIndicatorRequests: Int by mutableIntStateOf(0)
+        private set
+
+    fun acquireHidePlaybackIndicators() {
+        hidePlaybackIndicatorRequests += 1
+    }
+
+    fun releaseHidePlaybackIndicators() {
+        hidePlaybackIndicatorRequests = (hidePlaybackIndicatorRequests - 1).coerceAtLeast(0)
+    }
+
     /**
      * Число живых заявок на бар без подложки. Их подают экраны, у которых под
      * баром и так почти чёрный фон: подложка цвета общей темы на нём светится серым.

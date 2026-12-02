@@ -1,13 +1,21 @@
 package com.client.xvideos.r.ui.fullscreen.molecule
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -30,7 +38,6 @@ fun RedFullScreenOverlay(
     isLiked: Boolean,
     isDownloaded: Boolean,
     onAvatarClick: () -> Unit,
-    onBack: () -> Unit,
     onToggleRotate: () -> Unit,
     onTagClick: (String) -> Unit,
     actionsMenu: @Composable () -> Unit,
@@ -39,25 +46,17 @@ fun RedFullScreenOverlay(
     onFiltersExpandedChange: ((Boolean) -> Unit)? = null,
     onSaveResult: (() -> Unit)? = null,
     interpolationControl: (@Composable () -> Unit)? = null,
+    onEnterCleanMode: (() -> Unit)? = null,
 ) {
-    Row(
-        modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+    val safeTop = WindowInsets.displayCutout.union(WindowInsets.statusBarsIgnoringVisibility)
+    Box(modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 4.dp)
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .windowInsetsPadding(safeTop.only(WindowInsetsSides.Top + WindowInsetsSides.Start))
+                .padding(start = 4.dp)
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Назад",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
             UserAvatarWithBadges(
                 profileImageUrl = profileImageUrl,
                 isInCollection = isInCollection,
@@ -68,20 +67,14 @@ fun RedFullScreenOverlay(
             )
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            onFiltersExpandedChange?.let {
-                VideoFiltersControl(filtersExpanded, it, showCas = true, onSaveResult = onSaveResult) {
-                    interpolationControl?.invoke()
-                }
-            }
-            IconButton(onClick = onToggleRotate) {
-                Icon(
-                    Icons.Default.ScreenRotation,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(safeTop.only(WindowInsetsSides.Top + WindowInsetsSides.End))
+                .padding(end = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            actionsMenu()
 
             ExpandMenuVideoTags(
                 item = item,
@@ -89,7 +82,26 @@ fun RedFullScreenOverlay(
                 onClick = onTagClick,
             )
 
-            actionsMenu()
+            IconButton(onClick = onToggleRotate) {
+                Icon(
+                    Icons.Default.ScreenRotation,
+                    contentDescription = "Повернуть видео",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            onFiltersExpandedChange?.let {
+                VideoFiltersControl(filtersExpanded, it, showCas = true, onSaveResult = onSaveResult) {
+                    interpolationControl?.invoke()
+                }
+            }
+
+            if (onEnterCleanMode != null) {
+                IconButton(onClick = onEnterCleanMode) {
+                    Icon(Icons.Default.VisibilityOff, contentDescription = "Чистый режим", tint = Color.White)
+                }
+            }
         }
     }
 }
@@ -105,7 +117,6 @@ private fun RedFullScreenOverlayPreview() {
         isLiked = true,
         isDownloaded = false,
         onAvatarClick = {},
-        onBack = {},
         onToggleRotate = {},
         onTagClick = {},
         actionsMenu = {}

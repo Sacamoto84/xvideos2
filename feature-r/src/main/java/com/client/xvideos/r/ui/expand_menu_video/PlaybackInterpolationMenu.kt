@@ -1,5 +1,8 @@
 package com.client.xvideos.r.ui.expand_menu_video
 
+import com.client.xvideos.common.videoplayer.util.effectiveInterpolationFps
+import com.client.xvideos.common.videoplayer.util.supportedInterpolationFps
+
 import androidx.collection.intListOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
@@ -40,16 +43,18 @@ internal fun PlaybackInterpolationMenu(allowInterpolation: Boolean, closeParent:
     val context = LocalContext.current
     val supported = remember(context) { SmoothMotion.isSupported(context) }
     val enabled by Settings.video_frame_interpolation.field.collectAsStateWithLifecycle()
-    val limit by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
+    val savedFps by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
+    val fpsOptions = supportedInterpolationFps()
+    val limit = fpsOptions.effectiveInterpolationFps(savedFps) ?: 0
     var expanded by remember { mutableStateOf(false) }
     val active = if (enabled) limit else 0
-    val available = supported && allowInterpolation
+    val available = supported && allowInterpolation && fpsOptions.isNotEmpty()
     Box {
         DropdownMenuItem(
             text = {
                 Text(when {
                     !allowInterpolation -> "Готовые 120 fps"
-                    !supported -> "Интерполяция недоступна"
+                    !available -> "Интерполяция недоступна"
                     enabled -> "Интерполяция · $limit fps"
                     else -> "Интерполяция"
                 })
@@ -73,7 +78,7 @@ internal fun PlaybackInterpolationMenu(allowInterpolation: Boolean, closeParent:
                     shapes = MenuDefaults.groupShape(0, 1),
                     modifier = Modifier.widthIn(min = 200.dp),
                 ) {
-                    for (fps in listOf(0, 60, 90, 120)) {
+                    for (fps in listOf(0) + fpsOptions) {
                         DropdownMenuItem(
                             text = { Text(if (fps == 0) "Без интерполяции" else "$fps fps") },
                             modifier = Modifier.semantics { selected = active == fps },

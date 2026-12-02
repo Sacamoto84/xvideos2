@@ -80,7 +80,7 @@ class FeedPlayerState(
                 DefaultRenderersFactory(appContext)
                     // Media3 1.11.1 sends resize messages to both video renderers.
                     // An effects sink on the prewarming renderer has no display surface yet.
-                    .experimentalSetEnableMediaCodecVideoRendererPrewarming(!useSmoothMotion)
+                    .experimentalSetEnableMediaCodecVideoRendererPrewarming(false)
             )
             .setLoadControl(
                 DefaultLoadControl.Builder()

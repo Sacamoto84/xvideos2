@@ -1,5 +1,8 @@
 package com.client.xvideos.common.videoplayer.filters
 
+import com.client.xvideos.common.videoplayer.util.effectiveInterpolationFps
+import com.client.xvideos.common.videoplayer.util.supportedInterpolationFps
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -130,16 +133,19 @@ fun VideoFiltersControl(
                             )
                         }
                         extraControls?.invoke(this)
-                        if (showInterpolation && remember(context) { SmoothMotion.isSupported(context) }) {
+                        val fpsOptions = supportedInterpolationFps()
+                        if (showInterpolation && fpsOptions.isNotEmpty() && remember(context) { SmoothMotion.isSupported(context) }) {
                             val enabled by Settings.video_frame_interpolation.field.collectAsState()
-                            val fps by Settings.video_frame_interpolation_max_fps.field.collectAsState()
+                            val savedFps by Settings.video_frame_interpolation_max_fps.field.collectAsState()
+                            val fps = fpsOptions.effectiveInterpolationFps(savedFps)
                             TextButton(onClick = {
-                                when {
-                                    !enabled -> { Settings.video_frame_interpolation_max_fps.setValue(60); Settings.video_frame_interpolation.setValue(true) }
-                                    fps < 90 -> Settings.video_frame_interpolation_max_fps.setValue(90)
-                                    fps < 120 -> Settings.video_frame_interpolation_max_fps.setValue(120)
-                                    else -> Settings.video_frame_interpolation.setValue(false)
+                                val next = if (enabled && fps != null) {
+                                    fpsOptions.firstOrNull { it > fps }
+                                } else {
+                                    fpsOptions.firstOrNull()
                                 }
+                                if (next != null) Settings.video_frame_interpolation_max_fps.setValue(next)
+                                Settings.video_frame_interpolation.setValue(next != null)
                             }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (enabled) "Интерполяция · $fps fps" else "Интерполяция выключена")
                             }
