@@ -2,16 +2,21 @@ package com.client.xvideos.screenSettings.section
 
 import com.client.xvideos.R
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.screenSettings.components.SettingsDivider
 import com.client.xvideos.screenSettings.components.SettingsGroup
+import com.client.xvideos.screenSettings.components.SettingsListItem
 import com.client.xvideos.screenSettings.components.SettingsValueRow
+import com.client.xvideos.screenSettings.components.IntSliderSetting
 import com.client.xvideos.common.settings.ThumbnailsSize
 import com.client.xvideos.screenSettings.components.ThumbnailSizeSelector
 import com.client.xvideos.common.snackbar.SnackBar
@@ -25,6 +30,8 @@ internal fun LSettingsSection(
     modifier: Modifier = Modifier,
 ) {
     val thumbnailSize by Settings.thumbalistSize.field.collectAsStateWithLifecycle()
+    val waifu2xLimitEnabled by Settings.l_waifu2x_limit_enabled.field.collectAsStateWithLifecycle()
+    val waifu2xLimitMegapixels by Settings.l_waifu2x_limit_megapixels.field.collectAsStateWithLifecycle()
     val currentDisplayName = remember(thumbnailSize) {
         ThumbnailsSize.fromValue(thumbnailSize)?.displayName ?: "?"
     }
@@ -63,6 +70,28 @@ internal fun LSettingsSection(
             currentValue = currentDisplayName,
             onSelected = onSelectThumbnailSize
         )
+        SettingsDivider()
+        SettingsListItem(
+            text = "Ограничить разрешение waifu2x",
+            subtitle = if (waifu2xLimitEnabled) "До $waifu2xLimitMegapixels Мп" else "Без лимита",
+            modifier = Modifier.toggleable(
+                value = waifu2xLimitEnabled,
+                role = Role.Checkbox,
+                onValueChange = { Settings.l_waifu2x_limit_enabled.setValue(it) },
+            ),
+            trailing = { Checkbox(checked = waifu2xLimitEnabled, onCheckedChange = null) },
+        )
+        if (waifu2xLimitEnabled) {
+            IntSliderSetting(
+                text = "Максимальное разрешение waifu2x",
+                value = waifu2xLimitMegapixels,
+                min = 1,
+                max = 64,
+                step = 1,
+                suffix = " Мп",
+                onValueChangeFinished = { Settings.l_waifu2x_limit_megapixels.setValue(it) },
+            )
+        }
     }
 }
 

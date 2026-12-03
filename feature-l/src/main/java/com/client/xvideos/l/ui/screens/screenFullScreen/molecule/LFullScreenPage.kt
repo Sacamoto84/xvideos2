@@ -3,13 +3,17 @@ package com.client.xvideos.l.ui.screens.screenFullScreen.molecule
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -18,8 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import coil3.Image
 import com.client.xvideos.common.coil.UrlImage
 import com.client.xvideos.common.videoplayer.ui.isZoomActive
 import com.client.xvideos.l.model.PicsDetails
@@ -52,9 +59,12 @@ fun LFullScreenPage(
     rotate: Boolean,
     albumName: String,
     autoPlay: Boolean,
-    videoMuted: Boolean,
     seekDragEnabled: Boolean,
     resetZoomTrigger: Int = 0,
+    pictureColorFilter: ColorFilter? = null,
+    waifu2xEnabled: Boolean = false,
+    waifu2xLimit: Int? = null,
+    showOriginal: Boolean = false,
     onZoomChanged: (Boolean) -> Unit = {},
     onToggleFullScreen: () -> Unit
 ) {
@@ -125,7 +135,6 @@ fun LFullScreenPage(
                     autoPlay = autoPlay,
                     isCurrentPage = isCurrentPage,
                     isPlayerActive = isSettledPage,
-                    isMuted = videoMuted,
                     seekDragEnabled = seekDragEnabled,
                     rotate = rotate,
                     resetZoomTrigger = resetZoomTrigger,
@@ -139,6 +148,14 @@ fun LFullScreenPage(
                 }
                 var imageUrlIndex by remember(imageUrls) { mutableIntStateOf(0) }
                 val imageUrl = imageUrls.getOrNull(imageUrlIndex).orEmpty()
+                var originalImage by remember(imageUrl) { mutableStateOf<Image?>(null) }
+                var originalLoadFailed by remember(imageUrl) { mutableStateOf(false) }
+                val enhancement = rememberWaifu2x(
+                    imageUrl, albumName, originalImage,
+                    enabled = waifu2xEnabled && isSettledPage && !pageItem.is_animated,
+                    maxOutputMegapixels = waifu2xLimit,
+                )
+                val enhancedUrl = if (showOriginal) null else enhancement.file?.absolutePath
 
                 val onZoomTap: (Offset) -> Unit = remember(onToggleFullScreen) {
                     { _ -> onToggleFullScreen() }
@@ -147,8 +164,9 @@ fun LFullScreenPage(
                 if (imageUrl.isNotBlank()) {
                     UrlImage(
                         rotate = rotate,
+                        colorFilter = if (pageItem.is_animated) null else pictureColorFilter,
                         contentScale = ContentScale.Fit,
-                        url = imageUrl,
+                        url = enhancedUrl ?: imageUrl,
                         modifier = Modifier
                             .fillMaxSize()
                             .zoomable(
@@ -166,10 +184,19 @@ fun LFullScreenPage(
                                 onTap = onZoomTap
                             ),
                         onSuccess = {},
+                        onImageLoaded = if (enhancedUrl == null && !pageItem.is_animated) {
+                            { loaded -> if (originalImage == null) originalImage = loaded }
+                        } else {
+                            null
+                        },
                         onFailure = {
-                            if (imageUrlIndex < imageUrls.lastIndex) {
+                            if (enhancedUrl != null) {
+                                enhancement.onDisplayFailure()
+                            } else if (imageUrlIndex < imageUrls.lastIndex) {
                                 imageUrlIndex += 1
                                 timber.log.Timber.w("L fullscreen image fallback ${imageUrlIndex}/${imageUrls.lastIndex}")
+                            } else {
+                                originalLoadFailed = true
                             }
                         },
                         albumName = albumName,
@@ -183,6 +210,19 @@ fun LFullScreenPage(
                         // с каждой стороны.
                         isFullScreen = true
                     )
+                    val enhancementMessage = if (waifu2xEnabled && isSettledPage && originalLoadFailed) {
+                        "Исходная картинка не загрузилась"
+                    } else {
+                        enhancement.message
+                    }
+                    enhancementMessage?.let { message ->
+                        Surface(
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Text(message, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                        }
+                    }
                 } else {
                     Box(
                         modifier = Modifier.fillMaxSize(),

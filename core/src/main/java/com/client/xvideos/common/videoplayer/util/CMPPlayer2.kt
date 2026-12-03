@@ -48,6 +48,7 @@ fun CMPPlayer2(
     videoFilterMode: VideoFilterMode = VideoFilterMode.Disabled,
 ) {
     val context = LocalContext.current
+    val isAppLockActive = LocalAppLockActive.current.value
     // Буфер берётся при создании плеера (remember(context)), поэтому превью
     // из отрезков приходит сюда уже со списком отрезков (LocalVideoPreview
     // создаёт хост после чтения длительности).
@@ -81,6 +82,7 @@ fun CMPPlayer2(
         playFromTime = config.playFromTime,
         clips = config.clips,
         onPlayerCreated = { player ->
+            player.volume = if (isAppLockActive) 0f else config.volume
             if (supportsFilters && SmoothMotion.isSupported(context)) {
                 val motion = SmoothMotion.install(player, context, SmoothMotionConfig(enabled = false, redrawPausedFrameOnSurfaceChange = false))
                 motionHolder[0] = motion
@@ -116,8 +118,6 @@ fun CMPPlayer2(
     LaunchedEffect(isBuffering) {
         currentCallbacks.bufferCallback(isBuffering)
     }
-
-    val isAppLockActive = LocalAppLockActive.current.value
 
     LaunchedEffect(exoPlayer, config.isPause, isAppLockActive, config.seekRequest) {
         var lastPosition = Float.NaN

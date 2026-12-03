@@ -74,7 +74,6 @@ class L_FullScreenImage(
         var isFullScreen by remember { mutableStateOf(false) }
 
         val verticalPager by Settings.l_fullscreen_vertical_pager.field.collectAsStateWithLifecycle()
-        val videoMuted by Settings.l_fullscreen_video_muted.field.collectAsStateWithLifecycle()
 
         val initialIndex = remember(filteredPic, item) { resolveInitialIndex(filteredPic, item) }
         val pagerState = rememberPagerState(initialIndex, pageCount = { filteredPic.size })
@@ -137,7 +136,6 @@ class L_FullScreenImage(
             isFullScreen = isFullScreen,
             showInfoDialog = showInfoDialog,
             verticalPager = verticalPager,
-            videoMuted = videoMuted,
             resetZoomTrigger = resetZoomTrigger,
         )
 

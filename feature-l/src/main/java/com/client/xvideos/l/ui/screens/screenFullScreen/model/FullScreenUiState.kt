@@ -17,6 +17,5 @@ data class FullScreenUiState(
     val isFullScreen: Boolean = false,
     val showInfoDialog: Boolean = false,
     val verticalPager: Boolean = false,
-    val videoMuted: Boolean = false,
     val resetZoomTrigger: Int = 0,
 )

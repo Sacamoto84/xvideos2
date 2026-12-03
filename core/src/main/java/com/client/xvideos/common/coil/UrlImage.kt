@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.asDrawable
+import coil3.Image
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
@@ -60,6 +62,15 @@ import kotlinx.coroutines.flow.conflate
 import timber.log.Timber
 import java.io.File
 
+fun resolveUrlImageSource(url: String, albumName: String): Any {
+    if (url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)) {
+        return url.toUri()
+    }
+    val path = if (url.startsWith("file://", ignoreCase = true)) url.substring(7) else url
+    val file = File(path)
+    if (file.isAbsolute || '/' in path || '\\' in path || albumName != "l_likes") return file
+    return File(AppPath.l_likes, path.substringBefore('?'))
+}
 
 @Suppress("LongMethod", "CyclomaticComplexMethod", "UiComposable")
 @Composable
@@ -94,6 +105,8 @@ fun UrlImage(
     isFullScreen: Boolean = false, //Режим полного экрана с поддержкой поворота
 
     backgroung : Color = Color.Transparent,
+    colorFilter: ColorFilter? = null,
+    onImageLoaded: ((Image) -> Unit)? = null,
 
 ) {
 
@@ -168,31 +181,7 @@ fun UrlImage(
     val bytes = progress.bytes
     val total = progress.total
 
-    val dataSource = remember(effectiveUrl, albumName) {
-        if (effectiveUrl.startsWith("https://", ignoreCase = true) ||
-            effectiveUrl.startsWith("http://", ignoreCase = true)
-        ) {
-            effectiveUrl.toUri()
-        } else {
-            val cleanUrl = if (effectiveUrl.startsWith("file://", ignoreCase = true)) {
-                effectiveUrl.substring(7)
-            } else {
-                effectiveUrl
-            }
-            val fileName = cleanUrl.substringAfterLast('/').substringBefore('?')
-            val localFile = File(cleanUrl)
-            if (localFile.isAbsolute || cleanUrl.contains('/') || cleanUrl.contains('\\')) {
-                localFile
-            } else if (albumName.isEmpty()) {
-                File(cleanUrl)
-            } else {
-                when (albumName) {
-                    "l_likes" -> File(AppPath.l_likes, fileName)
-                    else -> File(cleanUrl)
-                }
-            }
-        }
-    }
+    val dataSource = remember(effectiveUrl, albumName) { resolveUrlImageSource(effectiveUrl, albumName) }
 
     // Один глобальный ImageLoader на всё приложение (обновляется после recreate/clearCache)
     val loaderVersion by CoilImageLoaderFactory.version.collectAsStateWithLifecycle()
@@ -220,12 +209,14 @@ fun UrlImage(
     val shouldLoad = isVisible || hasLoaded
 
     val currentOnSuccess by rememberUpdatedState(onSuccess)
+    val currentOnImageLoaded by rememberUpdatedState(onImageLoaded)
     val currentOnFailure by rememberUpdatedState(onFailure)
 
     LaunchedEffect(state) {
-        when (state) {
+        when (val imageState = state) {
             is AsyncImagePainter.State.Success -> {
                 hasLoaded = true
+                currentOnImageLoaded?.invoke(imageState.result.image)
                 currentOnSuccess()
             }
             is AsyncImagePainter.State.Error -> currentOnFailure()
@@ -279,7 +270,7 @@ fun UrlImage(
 
 //            placeholder = forwardingPainter(
 //                painter = painterResource(R.drawable.placeholder),
-//                colorFilter = ColorFilter(Color.Red),
+                colorFilter = colorFilter,
 //                alpha = 0.5f,
 //            ),
                 modifier = Modifier

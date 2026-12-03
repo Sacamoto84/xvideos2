@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,13 +29,15 @@ fun IntSliderSetting(
     enabled: Boolean = true,
     onValueChangeFinished: (Int) -> Unit
 ) {
-    var sliderValue by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    var sliderValue by remember { mutableFloatStateOf(value.toFloat()) }
+    LaunchedEffect(value) { sliderValue = value.toFloat() }
+    val onCommit by rememberUpdatedState(onValueChangeFinished)
     val currentValue = snapSliderValue(sliderValue, min, max, step)
     val steps = ((max - min) / step - 1).coerceAtLeast(0)
 
-    val onFinished = remember(sliderValue, min, max, step, onValueChangeFinished) {
+    val onFinished = remember(min, max, step) {
         {
-            onValueChangeFinished(snapSliderValue(sliderValue, min, max, step))
+            onCommit(snapSliderValue(sliderValue, min, max, step))
         }
     }
     val onSliderChange: (Float) -> Unit = remember(min, max, step) {

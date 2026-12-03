@@ -45,7 +45,6 @@ internal fun LFullScreenVideo(
     autoPlay: Boolean,
     isCurrentPage: Boolean,
     isPlayerActive: Boolean,
-    isMuted: Boolean,
     seekDragEnabled: Boolean,
     rotate: Boolean,
     onTap: () -> Unit,
@@ -71,15 +70,11 @@ internal fun LFullScreenVideo(
         MediaPlayerHost(
             mediaUrl = url,
             isPaused = !autoPlay || !isCurrentPage,
-            isMuted = isMuted,
+            isMuted = true,
             headers = lMediaRequestHeaders()
         )
     }
 
-    // playerHost помнится по url, поэтому переключение звука доводим отдельно.
-    LaunchedEffect(playerHost, isMuted) {
-        if (isMuted) playerHost.mute() else playerHost.unmute()
-    }
     var playbackError by remember(url) { mutableStateOf(false) }
 
     LaunchedEffect(playerHost) {
@@ -158,7 +153,6 @@ private fun LFullScreenVideoPreview() {
         autoPlay = false,
         isCurrentPage = true,
         isPlayerActive = false,
-        isMuted = true,
         seekDragEnabled = false,
         rotate = false,
         onTap = {}

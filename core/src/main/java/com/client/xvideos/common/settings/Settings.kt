@@ -234,10 +234,8 @@ object Settings {
     val thumbalistSize by lazy { SettingElementString( pref, "thumbalistSize", ThumbnailsSize.SMALL.value ) }
 
     val l_fullscreen_vertical_pager by lazy { SettingElementBoolean(pref, "l_fullscreen_vertical_pager", false) }
-
-    /** Звук видео в полноэкранном просмотре L. По умолчанию выключен. */
-    val l_fullscreen_video_muted by lazy { SettingElementBoolean(pref, "l_fullscreen_video_muted", true) }
-
+    val l_waifu2x_limit_enabled by lazy { SettingElementBoolean(pref, "l_waifu2x_limit_enabled", false) }
+    val l_waifu2x_limit_megapixels by lazy { SettingElementInt(pref, "l_waifu2x_limit_megapixels", 10) }
 
     /**
      * Текущее количество столбиков в L Gifs Tab

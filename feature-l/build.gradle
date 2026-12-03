@@ -11,6 +11,16 @@ plugins {
 
 android {
     namespace = 'com.client.xvideos.feature.l'
+    ndkVersion = '30.0.15729638'
+    defaultConfig {
+        externalNativeBuild.cmake {
+            arguments "-DWAIFU2X_DEPS_DIR=${layout.buildDirectory.dir('waifu2x-deps').get().asFile.absolutePath.replace('\\', '/')}"
+        }
+    }
+    externalNativeBuild.cmake {
+        path = file('src/main/cpp/CMakeLists.txt')
+        version = '3.22.1'
+    }
 }
 
 // Список короткий: всё общее приходит транзитивно из :core, который отдаёт
@@ -30,4 +40,6 @@ dependencies {
     testImplementation libs.kotlinx.coroutines.test
     // Подставной HTTP-движок: тесты отказа сервера L без сети.
     testImplementation libs.ktor.client.mock
+    androidTestImplementation libs.androidx.test.runner
+    androidTestImplementation libs.androidx.test.junit
 }
