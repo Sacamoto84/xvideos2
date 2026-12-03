@@ -19,6 +19,7 @@ import java.io.IOException
 
 internal data class Waifu2xPreview(
     val file: File? = null,
+    val processing: Boolean = false,
     val message: String? = null,
     val onDisplayFailure: () -> Unit = {},
 )
@@ -33,7 +34,7 @@ internal fun rememberWaifu2x(
     noiseLevel: Waifu2xNoiseLevel,
 ): Waifu2xPreview {
     if (!enabled || url.isBlank()) return Waifu2xPreview()
-    if (image == null) return Waifu2xPreview(message = "Ожидание исходной картинки")
+    if (image == null) return Waifu2xPreview(processing = true, message = "Ожидание исходной картинки")
 
     val context = LocalContext.current.applicationContext
     var file by remember(url, albumName, maxOutputMegapixels, noiseLevel) { mutableStateOf<File?>(null) }
@@ -61,6 +62,7 @@ internal fun rememberWaifu2x(
 
     return Waifu2xPreview(
         file = file,
+        processing = file == null && error == null,
         message = error ?: if (file == null) "waifu2x · $progress%" else null,
         onDisplayFailure = {
             file = null

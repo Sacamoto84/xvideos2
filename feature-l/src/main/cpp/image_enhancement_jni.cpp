@@ -6,6 +6,8 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <new>
+#include "image_tone_enhancement.h"
 
 namespace {
 constexpr int lutSide = 33;
@@ -60,7 +62,7 @@ Rgb adaptive(const float* p, const Rgb& color) {
     return result;
 }
 
-Rgb spatial(const float* lut, const Rgb& color, float x, float y, float amount) {
+Rgb spatial(const float* lut, const Rgb& color, float x, float y) {
     constexpr int lutArea = lutSide * lutSide;
     constexpr int gridArea = gridSide * gridSide;
     const float* lutWeights = lut + 9 * lutArea;
@@ -68,8 +70,8 @@ Rgb spatial(const float* lut, const Rgb& color, float x, float y, float amount) 
     const float* grid = lutBias + 3;
     const float* gridWeights = grid + 18 * gridArea;
     const float* gridBias = gridWeights + 18;
-    const auto col = location(mix(.5f, x, amount), gridSide);
-    const auto row = location(mix(.5f, y, amount), gridSide);
+    const auto col = location(x, gridSide);
+    const auto row = location(y, gridSide);
     const Location rgb[] = {location(color[0], lutSide), location(color[1], lutSide), location(color[2], lutSide)};
     Rgb result;
     for (int c = 0; c < 3; ++c) {
@@ -107,6 +109,117 @@ Rgb localContrast(const float* p, const Rgb& color, float x, float y, float vibr
             color[1] + delta + vivid * (color[1] - luma),
             color[2] + delta + vivid * (color[2] - luma)};
 }
+
+Location centeredLocation(float value, int side) {
+    const float position = std::clamp(value * side - .5f, 0.f, static_cast<float>(side - 1));
+    const int lower = std::min(static_cast<int>(position), std::max(0, side - 2));
+    return {lower, position - lower};
+}
+
+struct ParameterMap {
+    int width;
+    int height;
+    const float* planes;
+
+    int area() const { return width * height; }
+
+    float sample(int plane, float x, float y) const {
+        const auto col = centeredLocation(x, width);
+        const auto row = centeredLocation(y, height);
+        const int right = std::min(col.start + 1, width - 1);
+        const int bottom = std::min(row.start + 1, height - 1);
+        const float* values = planes + plane * area();
+        return mix(mix(values[row.start * width + col.start], values[row.start * width + right], col.fraction),
+                   mix(values[bottom * width + col.start], values[bottom * width + right], col.fraction), row.fraction);
+    }
+};
+
+Rgb matchLuminance(const Rgb& rgb, float luminance, float delta) {
+    const float target = std::clamp(luminance + delta, 0.f, 1.f);
+    if (target >= luminance) {
+        const float t = (target - luminance) / std::max(1e-6f, 1.f - luminance);
+        return {mix(rgb[0], 1.f, t), mix(rgb[1], 1.f, t), mix(rgb[2], 1.f, t)};
+    }
+    const float t = target / std::max(1e-6f, luminance);
+    return {rgb[0] * t, rgb[1] * t, rgb[2] * t};
+}
+
+Rgb guidedTone(const ParameterMap& map, const Rgb& rgb, float luma, float x, float y) {
+    const float base = std::clamp(map.sample(0, x, y) * luma + map.sample(1, x, y), 0.f, 1.f);
+    const float dark = 1.f - base;
+    const float* controls = map.planes + 2 * map.area();
+    const float delta = base * dark * (controls[0] * dark * dark - controls[1] * base * base);
+    return matchLuminance(rgb, luma, delta);
+}
+
+Rgb zeroDce(const ParameterMap& map, Rgb color, float x, float y) {
+    const float alignedX = (x * (map.width - 1) + .5f) / map.width;
+    const float alignedY = (y * (map.height - 1) + .5f) / map.height;
+    for (int c = 0; c < 3; ++c) {
+        const float curve = map.sample(c, alignedX, alignedY);
+        for (int pass = 0; pass < 8; ++pass) color[c] += curve * (color[c] * color[c] - color[c]);
+    }
+    return color;
+}
+
+struct BilateralGrid {
+    int width;
+    int height;
+    int depth;
+    const float* cells;
+    const float* guide;
+};
+
+Rgb hdrNet(const BilateralGrid& grid, const Rgb& rgb, float x, float y) {
+    const auto r = location(rgb[0], lutSide);
+    const auto g = location(rgb[1], lutSide);
+    const auto b = location(rgb[2], lutSide);
+    const int planeSize = lutSide * lutSide;
+    const float* light = grid.guide + b.start * planeSize;
+    const float guide = std::clamp(mix(
+        interpolate(light, lutSide, r, g), interpolate(light + planeSize, lutSide, r, g), b.fraction), 0.f, 1.f);
+    const auto col = centeredLocation(x, grid.width);
+    const auto row = centeredLocation(y, grid.height);
+    const auto range = centeredLocation(guide, grid.depth);
+    Rgb result{};
+    for (int dy = 0; dy < 2; ++dy) {
+        for (int dx = 0; dx < 2; ++dx) {
+            for (int dz = 0; dz < 2; ++dz) {
+                const float weight = (dx ? col.fraction : 1.f - col.fraction) *
+                    (dy ? row.fraction : 1.f - row.fraction) * (dz ? range.fraction : 1.f - range.fraction);
+                const int cell = ((row.start + dy) * grid.width + col.start + dx) * grid.depth + range.start + dz;
+                const float* coefficients = grid.cells + cell * 12;
+                for (int c = 0; c < 3; ++c) {
+                    const float* a = coefficients + 4 * c;
+                    result[c] += weight * (a[0] * rgb[0] + a[1] * rgb[1] + a[2] * rgb[2] + a[3]);
+                }
+            }
+        }
+    }
+    return result;
+}
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_client_xvideos_l_ui_screens_screenFullScreen_model_LImageEnhancementNative_prepareTone(
+        JNIEnv* env, jobject, jint mode, jintArray preview, jint width, jint height, jfloat first, jfloat second) {
+    if (!preview || width < 1 || height < 1 || width > 512 || height > 512 ||
+        env->GetArrayLength(preview) != width * height || (mode != 4 && mode != 5)) return nullptr;
+    try {
+        image_tone::Plane luminancePreview(width, height);
+        jint* pixels = env->GetIntArrayElements(preview, nullptr);
+        if (!pixels) return nullptr;
+        for (int i = 0; i < width * height; ++i) luminancePreview.data[i] = luminance(unpack(pixels[i]));
+        env->ReleaseIntArrayElements(preview, pixels, JNI_ABORT);
+        const auto data = mode == 4 ? image_tone::localLaplacian(luminancePreview, first, second)
+                                   : image_tone::guidedTone(luminancePreview, first, second);
+        jfloatArray output = env->NewFloatArray(static_cast<jsize>(data.size()));
+        if (output) env->SetFloatArrayRegion(output, 0, static_cast<jsize>(data.size()), data.data());
+        return output;
+    } catch (const std::bad_alloc&) {
+        if (jclass error = env->FindClass("java/lang/OutOfMemoryError")) env->ThrowNew(error, "Tone analysis");
+        return nullptr;
+    }
 }
 
 extern "C" JNIEXPORT jfloatArray JNICALL
@@ -169,14 +282,49 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_client_xvideos_l_ui_screens_screenFullScreen_model_LImageEnhancementNative_applyRows(
         JNIEnv* env, jobject, jint mode, jintArray rows, jfloatArray parameters, jint width,
         jint height, jint startRow, jint rowCount, jfloat strength, jboolean protect,
-        jfloat extra) {
+        jfloat vibrance) {
     if (!rows || !parameters || width < 1 || height < 1 || startRow < 0 ||
         rowCount < 1 || rowCount > height - startRow ||
         static_cast<int64_t>(width) * rowCount > env->GetArrayLength(rows)) return JNI_FALSE;
+    const int length = env->GetArrayLength(parameters);
+    const bool usesMap = mode == 4 || mode == 5 || mode == 7;
     const int expected = mode == 1 ? claheSize : mode == 2 ? adaptiveSize : mode == 3 ? spatialSize : 0;
-    if (expected == 0 || env->GetArrayLength(parameters) != expected) return JNI_FALSE;
+    if (usesMap || mode == 6) {
+        if (length < 3) return JNI_FALSE;
+    } else if (expected == 0 || length != expected) {
+        return JNI_FALSE;
+    }
     jfloat* p = env->GetFloatArrayElements(parameters, nullptr);
     if (!p) return JNI_FALSE;
+    ParameterMap map{};
+    BilateralGrid hdrGrid{};
+    if (usesMap) {
+        if (!(p[0] >= 1.f && p[0] <= 512.f && p[1] >= 1.f && p[1] <= 512.f)) {
+            env->ReleaseFloatArrayElements(parameters, p, JNI_ABORT);
+            return JNI_FALSE;
+        }
+        map = {static_cast<int>(p[0]), static_cast<int>(p[1]), p + 2};
+        const int mapLength = 2 + (mode == 4 ? map.area() : mode == 5 ? 2 * map.area() + 2 : 3 * map.area());
+        if (length != mapLength) {
+            env->ReleaseFloatArrayElements(parameters, p, JNI_ABORT);
+            return JNI_FALSE;
+        }
+    }
+    if (mode == 6) {
+        if (!(p[0] >= 2.f && p[0] <= 64.f && p[1] >= 2.f && p[1] <= 64.f && p[2] >= 2.f && p[2] <= 32.f)) {
+            env->ReleaseFloatArrayElements(parameters, p, JNI_ABORT);
+            return JNI_FALSE;
+        }
+        const int gridWidth = static_cast<int>(p[0]);
+        const int gridHeight = static_cast<int>(p[1]);
+        const int gridDepth = static_cast<int>(p[2]);
+        const int coefficientCount = gridWidth * gridHeight * gridDepth * 12;
+        if (length != 3 + coefficientCount + lutSide * lutSide * lutSide) {
+            env->ReleaseFloatArrayElements(parameters, p, JNI_ABORT);
+            return JNI_FALSE;
+        }
+        hdrGrid = {gridWidth, gridHeight, gridDepth, p + 3, p + 3 + coefficientCount};
+    }
     jint* pixels = env->GetIntArrayElements(rows, nullptr);
     if (!pixels) {
         env->ReleaseFloatArrayElements(parameters, p, JNI_ABORT);
@@ -184,15 +332,27 @@ Java_com_client_xvideos_l_ui_screens_screenFullScreen_model_LImageEnhancementNat
     }
     for (int y = 0; y < rowCount; ++y) {
         const float ny = static_cast<float>(y + startRow) / std::max(1, height - 1);
+        const float cy = (y + startRow + .5f) / height;
         for (int x = 0; x < width; ++x) {
             const int i = y * width + x;
             const auto argb = static_cast<uint32_t>(pixels[i]);
             if ((argb >> 24) == 0) continue;
             const auto rgb = unpack(argb);
-            const float nx = static_cast<float>(x) / std::max(1, width - 1);
-            const auto corrected = mode == 1 ? localContrast(p, rgb, nx, ny, extra)
-                                 : mode == 2 ? adaptive(p, rgb) : spatial(p, rgb, nx, ny, extra);
             const auto luma = luminance(rgb);
+            const float nx = static_cast<float>(x) / std::max(1, width - 1);
+            const float cx = (x + .5f) / width;
+            Rgb corrected;
+            switch (mode) {
+                case 1: corrected = localContrast(p, rgb, nx, ny, vibrance); break;
+                case 2: corrected = adaptive(p, rgb); break;
+                // Published SVDLUT weights use integer division in the CUDA kernel.
+                case 3: corrected = spatial(p, rgb, x / std::max(1, width - 1), (y + startRow) / std::max(1, height - 1)); break;
+                case 4: corrected = matchLuminance(rgb, luma, map.sample(0, cx, cy)); break;
+                case 5: corrected = guidedTone(map, rgb, luma, cx, cy); break;
+                case 6: corrected = hdrNet(hdrGrid, rgb, cx, cy); break;
+                case 7: corrected = zeroDce(map, rgb, nx, ny); break;
+                default: corrected = rgb; break;
+            }
             const float weight = protect ? strength * std::min({1.f, 10.f * luma, 10.f * (1.f - luma)}) : strength;
             uint32_t result = argb & 0xff000000u;
             for (int c = 0; c < 3; ++c) {

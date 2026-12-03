@@ -26,15 +26,15 @@ internal fun rememberPictureEnhancement(
     enabled: Boolean,
     settings: LPictureEnhancementSettings,
 ): PictureEnhancementPreview {
-    if (!enabled) return PictureEnhancementPreview()
-    if (image == null) return PictureEnhancementPreview(message = "Ожидание исходной картинки")
-
     val context = LocalContext.current.applicationContext
-    var bitmap by remember(image, settings) { mutableStateOf<Bitmap?>(null) }
-    var error by remember(image, settings) { mutableStateOf<String?>(null) }
-    LaunchedEffect(context, image, settings) {
+    val renderSettings = settings.copy(paused = false)
+    var bitmap by remember(image, renderSettings) { mutableStateOf<Bitmap?>(null) }
+    var error by remember(image, renderSettings) { mutableStateOf<String?>(null) }
+    LaunchedEffect(context, image, renderSettings, enabled) {
+        if (!enabled || image == null || bitmap != null) return@LaunchedEffect
+        error = null
         try {
-            bitmap = LImageEnhancement.render(context, image, settings)
+            bitmap = LImageEnhancement.render(context, image, renderSettings)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
@@ -47,6 +47,9 @@ internal fun rememberPictureEnhancement(
             error = "Автоулучшение недоступно"
         }
     }
+
+    if (!enabled) return PictureEnhancementPreview()
+    if (image == null) return PictureEnhancementPreview(message = "Ожидание исходной картинки")
 
     return PictureEnhancementPreview(
         bitmap = bitmap,

@@ -17,6 +17,7 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,7 +48,6 @@ import com.client.xvideos.l.ui.element.expandMenu.ExpandMenuP2pHost
 import com.client.xvideos.l.ui.element.expandMenu.ExpandMenuViewModel
 import com.client.xvideos.l.ui.screens.screenFullScreen.atom.FullScreenPositionLabel
 import com.client.xvideos.l.ui.screens.screenFullScreen.model.FullScreenUiState
-import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureEnhancementMode
 import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureEnhancementSettings
 import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureFilters
 import com.client.xvideos.l.ui.screens.screenFullScreen.util.checkerboardBackground
@@ -72,6 +72,7 @@ internal fun FullScreenImageContent(
     val currentItem = state.filteredPic.getOrNull(pagerState.settledPage) ?: state.item
     val hasVideo = currentItem.lAnimationVideoUrl() != null
     var showFilters by remember(currentItem, state.isFullScreen) { mutableStateOf(false) }
+    var showEnhancementSettings by remember(currentItem, state.isFullScreen) { mutableStateOf(false) }
     var waifu2xEnabled by remember(currentItem) { mutableStateOf(false) }
     val savedEnhancement by Settings.l_picture_enhancement.field.collectAsStateWithLifecycle()
     val enhancementSettings = remember(savedEnhancement) { LPictureEnhancementSettings.decode(savedEnhancement) }
@@ -82,10 +83,7 @@ internal fun FullScreenImageContent(
     val waifu2xMegapixels by Settings.l_waifu2x_limit_megapixels.field.collectAsStateWithLifecycle()
     val waifu2xLimit = waifu2xMegapixels.takeIf { limitWaifu2x }
     var pictureFilters by rememberSaveable(stateSaver = LPictureFilters.Saver) { mutableStateOf(LPictureFilters()) }
-    var showOriginal by rememberSaveable { mutableStateOf(false) }
-    val pictureColorFilter = remember(pictureFilters, showOriginal) {
-        if (showOriginal) null else pictureFilters.toColorFilter()
-    }
+    val pictureColorFilter = remember(pictureFilters) { pictureFilters.toColorFilter() }
     val filterControl: @Composable (Modifier) -> Unit = { controlModifier ->
         if (hasVideo) {
             VideoFiltersControl(
@@ -101,15 +99,7 @@ internal fun FullScreenImageContent(
                         .semantics { toggleableState = ToggleableState(waifu2xEnabled) }
                         .combinedClickable(
                             role = Role.Switch,
-                            onClick = {
-                                waifu2xEnabled = !waifu2xEnabled
-                                showOriginal = false
-                                if (waifu2xEnabled && enhancementSettings.mode != LPictureEnhancementMode.Off) {
-                                    Settings.l_picture_enhancement.setValue(
-                                        enhancementSettings.copy(mode = LPictureEnhancementMode.Off).encode(),
-                                    )
-                                }
-                            },
+                            onClick = { waifu2xEnabled = !waifu2xEnabled },
                             onLongClickLabel = "Настройки waifu2x",
                             onLongClick = { showWaifu2xSettings = true },
                         ),
@@ -121,22 +111,42 @@ internal fun FullScreenImageContent(
                         tint = if (waifu2xEnabled) Color(0xFF80DEEA) else Color.White,
                     )
                 }
+                Box {
+                    Box(
+                        modifier = Modifier.size(48.dp).clip(CircleShape)
+                            .semantics { toggleableState = ToggleableState(enhancementSettings.isOn) }
+                            .combinedClickable(
+                                role = Role.Switch,
+                                onClick = {
+                                    Settings.l_picture_enhancement.setValue(enhancementSettings.toggled().encode())
+                                },
+                                onLongClickLabel = "Настройки автоулучшения",
+                                onLongClick = {
+                                    showFilters = false
+                                    showEnhancementSettings = true
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Palette,
+                            contentDescription = "Автоулучшение картинки",
+                            tint = if (enhancementSettings.isOn) Color(0xFF80DEEA) else Color.White,
+                        )
+                    }
+                    if (showEnhancementSettings) {
+                        LPictureEnhancementPopup(
+                            settings = enhancementSettings,
+                            onChange = { Settings.l_picture_enhancement.setValue(it.encode()) },
+                            onDismiss = { showEnhancementSettings = false },
+                        )
+                    }
+                }
                 LPictureFiltersControl(
                     expanded = showFilters,
                     onExpandedChange = { showFilters = it },
                     filters = pictureFilters,
-                    onFiltersChange = {
-                        pictureFilters = it
-                        showOriginal = false
-                    },
-                    showOriginal = showOriginal,
-                    onShowOriginalChange = { showOriginal = it },
-                    enhancementSettings = enhancementSettings,
-                    onEnhancementChange = {
-                        if (it.mode != LPictureEnhancementMode.Off) waifu2xEnabled = false
-                        showOriginal = false
-                        Settings.l_picture_enhancement.setValue(it.encode())
-                    },
+                    onFiltersChange = { pictureFilters = it },
                 )
             }
         }
@@ -174,7 +184,6 @@ internal fun FullScreenImageContent(
                 waifu2xLimit = waifu2xLimit,
                 waifu2xNoiseLevel = waifu2xNoiseLevel,
                 enhancementSettings = enhancementSettings,
-                showOriginal = showOriginal,
                 onZoomChanged = onZoomChanged,
                 onToggleFullScreen = onToggleFullScreen
             )

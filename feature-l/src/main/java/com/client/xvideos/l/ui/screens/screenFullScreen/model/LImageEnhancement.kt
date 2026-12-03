@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.ui.unit.IntSize
 import androidx.annotation.Keep
 import coil3.Image
 import coil3.toBitmap
@@ -18,6 +19,7 @@ import java.nio.FloatBuffer
 
 internal object LImageEnhancement {
     private const val previewSide = 256
+    private const val portraitPreviewSide = 224
     private const val rowsPerBatch = 64
     private val job = Mutex()
     private val sessions = mutableMapOf<LPictureEnhancementMode, OrtSession>()
@@ -32,14 +34,26 @@ internal object LImageEnhancement {
                     input
                 }
                 try {
-                    val preview = preview(pixels)
+                    val side = if (settings.mode.portrait) portraitPreviewSide else previewSide
                     val options = settings.options
                     val parameters = when (settings.mode) {
                         LPictureEnhancementMode.Off -> error("Image enhancement is disabled")
                         LPictureEnhancementMode.Clahe ->
-                            LImageEnhancementNative.clahe(preview, options.clip / 100f)
-                        LPictureEnhancementMode.AdaptiveLut, LPictureEnhancementMode.SvdLut ->
-                            predict(context, settings.mode, preview)
+                            LImageEnhancementNative.clahe(preview(pixels, IntSize(side, side)), options.clip / 100f)
+                        LPictureEnhancementMode.LocalLaplacian -> prepareTone(
+                            pixels, settings.mode, options.detail, options.localContrast,
+                        )
+                        LPictureEnhancementMode.GuidedTone -> prepareTone(
+                            pixels, settings.mode, options.shadows, options.highlights,
+                        )
+                        LPictureEnhancementMode.CsrNet ->
+                            predict(context, settings.mode, pixels, boundedSize(pixels, 512, minimum = 5))
+                        LPictureEnhancementMode.ZeroDce -> {
+                            val size = boundedSize(pixels, (maxOf(pixels.width, pixels.height) / 12).coerceIn(1, 256))
+                            floatArrayOf(size.width.toFloat(), size.height.toFloat()) +
+                                predict(context, settings.mode, pixels, size)
+                        }
+                        else -> predict(context, settings.mode, pixels, IntSize(side, side))
                     }
                     currentCoroutineContext().ensureActive()
                     apply(pixels, settings.mode, options, parameters)
@@ -49,34 +63,55 @@ internal object LImageEnhancement {
             }
         }
 
-    private fun preview(input: Bitmap): IntArray {
-        val scaled = Bitmap.createScaledBitmap(input, previewSide, previewSide, true)
+    private fun boundedSize(input: Bitmap, longestSide: Int, minimum: Int = 1): IntSize {
+        val longest = maxOf(input.width, input.height)
+        val scale = minOf(1f, longestSide.toFloat() / longest)
+        return IntSize(
+            (input.width * scale).toInt().coerceAtLeast(minimum),
+            (input.height * scale).toInt().coerceAtLeast(minimum),
+        )
+    }
+
+    private fun prepareTone(input: Bitmap, mode: LPictureEnhancementMode, first: Int, second: Int): FloatArray {
+        val size = boundedSize(input, 448)
+        return LImageEnhancementNative.prepareTone(
+            mode.nativeId, preview(input, size), size.width, size.height, first / 100f, second / 100f,
+        )
+    }
+
+    private fun preview(input: Bitmap, size: IntSize): IntArray {
+        val scaled = Bitmap.createScaledBitmap(input, size.width, size.height, true)
         try {
-            return IntArray(previewSide * previewSide).also {
-                scaled.getPixels(it, 0, previewSide, 0, 0, previewSide, previewSide)
+            return IntArray(size.width * size.height).also {
+                scaled.getPixels(it, 0, size.width, 0, 0, size.width, size.height)
             }
         } finally {
             if (scaled !== input) scaled.recycle()
         }
     }
 
-    private fun predict(context: Context, mode: LPictureEnhancementMode, preview: IntArray): FloatArray {
+    private fun predict(context: Context, mode: LPictureEnhancementMode, input: Bitmap, size: IntSize): FloatArray {
         val env = OrtEnvironment.getEnvironment()
         val session = sessions.getOrPut(mode) {
-            val asset = if (mode == LPictureEnhancementMode.AdaptiveLut) "adaptive-lut.onnx" else "svdlut.onnx"
+            if (mode.portrait) {
+                // Keep one ResNet in memory when switching between portrait weights.
+                sessions.keys.firstOrNull { it.portrait }?.let { sessions.remove(it)?.close() }
+            }
+            val asset = checkNotNull(mode.asset)
             val model = context.assets.open("image-enhancement/$asset").use { it.readBytes() }
             OrtSession.SessionOptions().use { options ->
                 options.setIntraOpNumThreads(2)
                 env.createSession(model, options)
             }
         }
+        val preview = preview(input, size)
         val channels = FloatArray(preview.size * 3)
         preview.forEachIndexed { index, color ->
             channels[index] = (color ushr 16 and 255) / 255f
             channels[preview.size + index] = (color ushr 8 and 255) / 255f
             channels[2 * preview.size + index] = (color and 255) / 255f
         }
-        val shape = longArrayOf(1, 3, previewSide.toLong(), previewSide.toLong())
+        val shape = longArrayOf(1, 3, size.height.toLong(), size.width.toLong())
         OnnxTensor.createTensor(env, FloatBuffer.wrap(channels), shape).use { tensor ->
             session.run(mapOf("image" to tensor)).use { result ->
                 val buffer = (result[0] as OnnxTensor).floatBuffer
@@ -93,7 +128,7 @@ internal object LImageEnhancement {
     ): Bitmap {
         val (width, height) = input.width to input.height
         val rows = IntArray(width * minOf(height, rowsPerBatch))
-        val extra = if (mode == LPictureEnhancementMode.Clahe) options.vibrance / 100f else options.spatial / 100f
+        val vibrance = options.vibrance / 100f
         val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         try {
             for (top in 0 until height step rowsPerBatch) {
@@ -102,7 +137,7 @@ internal object LImageEnhancement {
                 input.getPixels(rows, 0, width, 0, top, width, count)
                 check(LImageEnhancementNative.applyRows(
                     mode.nativeId, rows, parameters, width, height, top, count,
-                    options.strength / 100f, options.protectTones, extra,
+                    options.strength / 100f, options.protectTones, vibrance,
                 ))
                 result.setPixels(rows, 0, width, 0, top, width, count)
             }
@@ -121,8 +156,11 @@ internal object LImageEnhancementNative {
     }
 
     external fun clahe(pixels: IntArray, clipLimit: Float): FloatArray
+    external fun prepareTone(
+        mode: Int, pixels: IntArray, width: Int, height: Int, first: Float, second: Float,
+    ): FloatArray
     external fun applyRows(
         mode: Int, rows: IntArray, parameters: FloatArray, width: Int,
-        height: Int, startRow: Int, rowCount: Int, strength: Float, protect: Boolean, extra: Float,
+        height: Int, startRow: Int, rowCount: Int, strength: Float, protect: Boolean, vibrance: Float,
     ): Boolean
 }

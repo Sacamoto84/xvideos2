@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,12 +20,16 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,12 +37,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureFilters
-import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureEnhancementSettings
 import kotlin.math.roundToInt
 
 private val picturePresets = listOf(
@@ -51,10 +58,6 @@ internal fun LPictureFiltersControl(
     onExpandedChange: (Boolean) -> Unit,
     filters: LPictureFilters,
     onFiltersChange: (LPictureFilters) -> Unit,
-    showOriginal: Boolean,
-    onShowOriginalChange: (Boolean) -> Unit,
-    enhancementSettings: LPictureEnhancementSettings,
-    onEnhancementChange: (LPictureEnhancementSettings) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier) {
@@ -83,19 +86,13 @@ internal fun LPictureFiltersControl(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Фильтры картинки", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            IconButton(onClick = { onExpandedChange(false) }) {
-                                Icon(Icons.Default.Close, contentDescription = "Закрыть фильтры")
+                            IconButton(
+                                onClick = { onExpandedChange(false) },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Закрыть фильтры", modifier = Modifier.size(20.dp))
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Показать оригинал", Modifier.weight(1f))
-                            Switch(
-                                checked = showOriginal,
-                                onCheckedChange = onShowOriginalChange,
-                                modifier = Modifier.semantics { contentDescription = "Показать оригинал" },
-                            )
-                        }
-                        LPictureEnhancementControls(enhancementSettings, onEnhancementChange)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             picturePresets.forEach { (name, preset) ->
                                 FilterChip(
@@ -130,14 +127,48 @@ private fun PictureFilterSlider(
     onValueChange: (Float) -> Unit,
 ) {
     val percent = ((value - neutral) * 100).roundToInt()
-    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-        Text(label)
-        Text(if (percent > 0) "+$percent%" else "$percent%")
-    }
-    Slider(
+    CompactPictureSlider(
+        title = label,
+        valueText = if (percent > 0) "+$percent%" else "$percent%",
         value = value,
+        range = range,
         onValueChange = onValueChange,
-        valueRange = range,
-        modifier = Modifier.semantics { contentDescription = label },
     )
+}
+
+@Composable
+internal fun CompactPictureSlider(
+    title: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text(valueText, style = MaterialTheme.typography.bodySmall)
+    }
+    val state = remember(range) { SliderState(value = value, trackRange = range) }
+    state.value = value
+    val interactionSource = remember { MutableInteractionSource() }
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
+        Slider(
+            state = state,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
+            interactionSource = interactionSource,
+            modifier = Modifier.fillMaxWidth().height(32.dp)
+                .semantics { contentDescription = title },
+            thumb = { SliderDefaults.Thumb(interactionSource, thumbSize = DpSize(14.dp, 14.dp)) },
+            track = {
+                SliderDefaults.Track(
+                    sliderState = it,
+                    modifier = Modifier.height(4.dp),
+                    thumbTrackGapSize = 0.dp,
+                    drawStopIndicator = null,
+                )
+            },
+        )
+    }
 }
