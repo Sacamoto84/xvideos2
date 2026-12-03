@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import coil3.Image
 import com.client.xvideos.common.coil.resolveUrlImageSource
+import com.client.xvideos.l.model.Waifu2xNoiseLevel
 import com.client.xvideos.l.ui.screens.screenFullScreen.model.LWaifu2x
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
@@ -29,17 +30,18 @@ internal fun rememberWaifu2x(
     image: Image?,
     enabled: Boolean,
     maxOutputMegapixels: Int?,
+    noiseLevel: Waifu2xNoiseLevel,
 ): Waifu2xPreview {
     if (!enabled || url.isBlank()) return Waifu2xPreview()
     if (image == null) return Waifu2xPreview(message = "Ожидание исходной картинки")
 
     val context = LocalContext.current.applicationContext
-    var file by remember(url, albumName, maxOutputMegapixels) { mutableStateOf<File?>(null) }
-    var progress by remember(url, albumName, maxOutputMegapixels) { mutableIntStateOf(0) }
-    var error by remember(url, albumName, maxOutputMegapixels) { mutableStateOf<String?>(null) }
-    LaunchedEffect(url, albumName, context, image, maxOutputMegapixels) {
+    var file by remember(url, albumName, maxOutputMegapixels, noiseLevel) { mutableStateOf<File?>(null) }
+    var progress by remember(url, albumName, maxOutputMegapixels, noiseLevel) { mutableIntStateOf(0) }
+    var error by remember(url, albumName, maxOutputMegapixels, noiseLevel) { mutableStateOf<String?>(null) }
+    LaunchedEffect(url, albumName, context, image, maxOutputMegapixels, noiseLevel) {
         try {
-            file = LWaifu2x.enhance(context, resolveUrlImageSource(url, albumName), image, maxOutputMegapixels) {
+            file = LWaifu2x.enhance(context, resolveUrlImageSource(url, albumName), image, maxOutputMegapixels, noiseLevel) {
                 progress = it
             }
         } catch (cancelled: CancellationException) {

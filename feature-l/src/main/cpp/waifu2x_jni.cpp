@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace {
@@ -37,9 +38,9 @@ int alphaAt(const std::vector<jint>& pixels, int stride, int x, int y) {
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_client_xvideos_l_ui_screens_screenFullScreen_model_LWaifu2xNative_create(
-        JNIEnv* env, jobject, jobject assets, jboolean useGpu) {
+        JNIEnv* env, jobject, jobject assets, jint noiseLevel, jboolean useGpu) {
     AAssetManager* manager = AAssetManager_fromJava(env, assets);
-    if (!manager) return 0;
+    if (!manager || noiseLevel < -1 || noiseLevel > 3) return 0;
 
     auto net = std::make_unique<ncnn::Net>();
     net->opt.num_threads = 2;
@@ -47,10 +48,18 @@ Java_com_client_xvideos_l_ui_screens_screenFullScreen_model_LWaifu2xNative_creat
     if (useGpu) {
         std::call_once(gpuInitialization, [] { ncnn::create_gpu_instance(); });
         if (ncnn::get_gpu_count() == 0) return 0;
-        net->set_vulkan_device(ncnn::get_default_gpu_index());
+        const int gpuIndex = ncnn::get_default_gpu_index();
+        if (ncnn::get_gpu_info(gpuIndex).vendor_id() == 0x13b5) {
+            // На Mali этот путь может вернуть повреждённые пиксели без ошибки Vulkan.
+            net->opt.use_cooperative_matrix = false;
+        }
+        net->set_vulkan_device(gpuIndex);
     }
+    const std::string weights = noiseLevel < 0
+        ? "waifu2x/anime-x2.bin"
+        : "waifu2x/anime-noise" + std::to_string(noiseLevel) + "-x2.bin";
     if (net->load_param(manager, "waifu2x/anime-noise1-x2.param") != 0 ||
-        net->load_model(manager, "waifu2x/anime-noise1-x2.bin") != 0) return 0;
+        net->load_model(manager, weights.c_str()) != 0) return 0;
 
     return reinterpret_cast<jlong>(net.release());
 }

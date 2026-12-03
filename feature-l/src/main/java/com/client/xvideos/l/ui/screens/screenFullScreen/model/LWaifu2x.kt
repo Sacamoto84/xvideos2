@@ -7,6 +7,7 @@ import androidx.annotation.Keep
 import androidx.compose.ui.unit.IntSize
 import coil3.Image
 import coil3.toBitmap
+import com.client.xvideos.l.model.Waifu2xNoiseLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -35,7 +36,6 @@ internal object LWaifu2x {
     private const val tileSize = 128
     private const val padding = 7
     private const val cacheLimit = 96L * 1024 * 1024
-    private const val modelVersion = "upconv7-anime-noise1-x2-v3"
     private val job = Mutex()
 
     suspend fun enhance(
@@ -43,12 +43,14 @@ internal object LWaifu2x {
         source: Any,
         image: Image,
         maxOutputMegapixels: Int? = null,
+        noiseLevel: Waifu2xNoiseLevel = Waifu2xNoiseLevel.Level1,
         onProgress: (Int) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         job.withLock {
             val directory = File(context.cacheDir, "l-waifu2x")
             check(directory.isDirectory || directory.mkdirs()) { "Не удалось открыть кеш waifu2x" }
             val size = waifu2xInputSize(image.width, image.height, maxOutputMegapixels)
+            val modelVersion = "upconv7-anime-noise${noiseLevel.value}-x2-v4"
             val sourceKey = if (source is File) "$source:${source.length()}:${source.lastModified()}" else source.toString()
             val key = MessageDigest.getInstance("SHA-256")
                 .digest("$modelVersion:$size:$sourceKey".toByteArray())
@@ -63,10 +65,10 @@ internal object LWaifu2x {
             val softwareInput = prepareInput(input, size)
             val result = try {
                 try {
-                    enhanceBitmap(context.assets, softwareInput, useGpu = true, onProgress)
+                    enhanceBitmap(context.assets, softwareInput, noiseLevel, useGpu = true, onProgress)
                 } catch (_: InferenceException) {
                     onProgress(0)
-                    enhanceBitmap(context.assets, softwareInput, useGpu = false, onProgress)
+                    enhanceBitmap(context.assets, softwareInput, noiseLevel, useGpu = false, onProgress)
                 }
             } finally {
                 if (softwareInput !== input) softwareInput.recycle()
@@ -99,10 +101,11 @@ internal object LWaifu2x {
     private suspend fun enhanceBitmap(
         assets: AssetManager,
         input: Bitmap,
+        noiseLevel: Waifu2xNoiseLevel,
         useGpu: Boolean,
         onProgress: (Int) -> Unit,
     ): Bitmap {
-        val handle = LWaifu2xNative.create(assets, useGpu)
+        val handle = LWaifu2xNative.create(assets, noiseLevel.value, useGpu)
         if (handle == 0L) throw InferenceException()
         try {
             val width = input.width
@@ -187,7 +190,7 @@ internal object LWaifu2xNative {
         System.loadLibrary("lwaifu2x")
     }
 
-    external fun create(assets: AssetManager, useGpu: Boolean): Long
+    external fun create(assets: AssetManager, noiseLevel: Int, useGpu: Boolean): Long
     external fun destroy(handle: Long)
     external fun upscaleTile(handle: Long, source: IntArray, width: Int, height: Int, target: IntArray): Boolean
 }

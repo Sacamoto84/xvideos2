@@ -30,6 +30,7 @@ import coil3.Image
 import com.client.xvideos.common.coil.UrlImage
 import com.client.xvideos.common.videoplayer.ui.isZoomActive
 import com.client.xvideos.l.model.PicsDetails
+import com.client.xvideos.l.model.Waifu2xNoiseLevel
 import com.client.xvideos.l.model.lAnimationVideoUrl
 import com.client.xvideos.l.model.lFullScreenImageUrls
 import com.client.xvideos.l.model.lPreviewImageUrl
@@ -64,6 +65,7 @@ fun LFullScreenPage(
     pictureColorFilter: ColorFilter? = null,
     waifu2xEnabled: Boolean = false,
     waifu2xLimit: Int? = null,
+    waifu2xNoiseLevel: Waifu2xNoiseLevel = Waifu2xNoiseLevel.Level1,
     showOriginal: Boolean = false,
     onZoomChanged: (Boolean) -> Unit = {},
     onToggleFullScreen: () -> Unit
@@ -154,6 +156,7 @@ fun LFullScreenPage(
                     imageUrl, albumName, originalImage,
                     enabled = waifu2xEnabled && isSettledPage && !pageItem.is_animated,
                     maxOutputMegapixels = waifu2xLimit,
+                    noiseLevel = waifu2xNoiseLevel,
                 )
                 val enhancedUrl = if (showOriginal) null else enhancement.file?.absolutePath
 

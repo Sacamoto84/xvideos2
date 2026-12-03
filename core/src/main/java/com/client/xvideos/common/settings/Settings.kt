@@ -236,6 +236,7 @@ object Settings {
     val l_fullscreen_vertical_pager by lazy { SettingElementBoolean(pref, "l_fullscreen_vertical_pager", false) }
     val l_waifu2x_limit_enabled by lazy { SettingElementBoolean(pref, "l_waifu2x_limit_enabled", false) }
     val l_waifu2x_limit_megapixels by lazy { SettingElementInt(pref, "l_waifu2x_limit_megapixels", 10) }
+    val l_waifu2x_noise_level by lazy { SettingElementInt(pref, "l_waifu2x_noise_level", 1) }
 
     /**
      * Текущее количество столбиков в L Gifs Tab

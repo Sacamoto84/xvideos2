@@ -1,5 +1,6 @@
 package com.client.xvideos.l.ui.screens.screenFullScreen.molecule
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -7,15 +8,16 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,14 +27,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.client.xvideos.common.noRippleClickable
 import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.common.videoplayer.filters.VideoFiltersControl
+import com.client.xvideos.l.model.Waifu2xNoiseLevel
 import com.client.xvideos.l.model.lAnimationVideoUrl
+import com.client.xvideos.l.ui.element.Waifu2xSettingsDialog
 import com.client.xvideos.l.ui.element.expandMenu.ExpandMenu
 import com.client.xvideos.l.ui.element.expandMenu.ExpandMenuP2pHost
 import com.client.xvideos.l.ui.element.expandMenu.ExpandMenuViewModel
@@ -62,6 +71,9 @@ internal fun FullScreenImageContent(
     val hasVideo = currentItem.lAnimationVideoUrl() != null
     var showFilters by remember(currentItem, state.isFullScreen) { mutableStateOf(false) }
     var waifu2xEnabled by remember(currentItem) { mutableStateOf(false) }
+    var showWaifu2xSettings by rememberSaveable(currentItem.id) { mutableStateOf(false) }
+    val waifu2xNoiseValue by Settings.l_waifu2x_noise_level.field.collectAsStateWithLifecycle()
+    val waifu2xNoiseLevel = Waifu2xNoiseLevel.fromValue(waifu2xNoiseValue)
     val limitWaifu2x by Settings.l_waifu2x_limit_enabled.field.collectAsStateWithLifecycle()
     val waifu2xMegapixels by Settings.l_waifu2x_limit_megapixels.field.collectAsStateWithLifecycle()
     val waifu2xLimit = waifu2xMegapixels.takeIf { limitWaifu2x }
@@ -80,12 +92,19 @@ internal fun FullScreenImageContent(
             )
         } else if (!currentItem.is_animated) {
             Row(modifier = controlModifier, verticalAlignment = Alignment.CenterVertically) {
-                IconToggleButton(
-                    checked = waifu2xEnabled,
-                    onCheckedChange = { enabled ->
-                        waifu2xEnabled = enabled
-                        showOriginal = false
-                    },
+                Box(
+                    modifier = Modifier.size(48.dp).clip(CircleShape)
+                        .semantics { toggleableState = ToggleableState(waifu2xEnabled) }
+                        .combinedClickable(
+                            role = Role.Switch,
+                            onClick = {
+                                waifu2xEnabled = !waifu2xEnabled
+                                showOriginal = false
+                            },
+                            onLongClickLabel = "Настройки waifu2x",
+                            onLongClick = { showWaifu2xSettings = true },
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
@@ -138,6 +157,7 @@ internal fun FullScreenImageContent(
                 pictureColorFilter = pictureColorFilter,
                 waifu2xEnabled = waifu2xEnabled,
                 waifu2xLimit = waifu2xLimit,
+                waifu2xNoiseLevel = waifu2xNoiseLevel,
                 showOriginal = showOriginal,
                 onZoomChanged = onZoomChanged,
                 onToggleFullScreen = onToggleFullScreen
@@ -219,6 +239,16 @@ internal fun FullScreenImageContent(
             albumName = state.albumName,
             onThumbnailClick = onThumbnailClick,
             modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+    if (showWaifu2xSettings) {
+        Waifu2xSettingsDialog(
+            noiseLevel = waifu2xNoiseLevel,
+            onSave = {
+                Settings.l_waifu2x_noise_level.setValue(it.value)
+                showWaifu2xSettings = false
+            },
+            onDismiss = { showWaifu2xSettings = false },
         )
     }
 }
