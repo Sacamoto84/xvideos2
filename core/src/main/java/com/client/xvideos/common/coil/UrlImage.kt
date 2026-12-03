@@ -1,5 +1,6 @@
 package com.client.xvideos.common.coil
 
+import android.graphics.Bitmap
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.AnimatedVectorDrawable
@@ -52,6 +53,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
+import coil3.request.CachePolicy
 import coil3.size.Precision
 import coil3.size.Scale
 import com.client.xvideos.common.AppPath
@@ -107,6 +109,7 @@ fun UrlImage(
     backgroung : Color = Color.Transparent,
     colorFilter: ColorFilter? = null,
     onImageLoaded: ((Image) -> Unit)? = null,
+    imageOverride: Bitmap? = null,
 
 ) {
 
@@ -189,11 +192,12 @@ fun UrlImage(
 
     val sizeResolver = rememberConstraintsSizeResolver()
 
-    val imageRequest = remember(appContext, dataSource, rotate, isFullScreen, sizeResolver) {
+    val imageRequest = remember(appContext, dataSource, imageOverride, rotate, isFullScreen, sizeResolver) {
         ImageRequest.Builder(appContext)
-            .data(dataSource)
+            .data(imageOverride ?: dataSource)
             .scale(Scale.FIT)
             .apply {
+                if (imageOverride != null) memoryCachePolicy(CachePolicy.DISABLED)
                 if (!isFullScreen) {
                     size(sizeResolver)
                     precision(Precision.INEXACT)

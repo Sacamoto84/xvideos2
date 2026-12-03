@@ -1,0 +1,13 @@
+Image-Adaptive-3DLUT, Hui Zeng, Jianrui Cai, Lida Li, Zisheng Cao, Lei Zhang.
+https://github.com/HuiZeng/Image-Adaptive-3DLUT/tree/b491f6df64a588864739a157db271e5c848e1805
+Source weights: pretrained_models/sRGB/classifier.pth and pretrained_models/sRGB/LUTs.pth.
+
+SVDLUT, Wontae Kim, Keuntek Lee, Nam Ik Cho.
+https://github.com/WontaeaeKim/SVDLUT/tree/4759030cb6a51641a97f4031f56bc21e032e5cea
+Source weights: pretrained/fiveK_sRGB.pth.
+
+Both repositories distribute their implementations under Apache License 2.0.
+The ONNX assets export the predictors for 256×256 sRGB inputs. The Android
+renderer evaluates their output tables at the source image resolution.
+In SVDLUT it uses normalized floating-point pixel coordinates for grid slicing.
+See feature-l/tools/export_enhancement_models.py for conversion.

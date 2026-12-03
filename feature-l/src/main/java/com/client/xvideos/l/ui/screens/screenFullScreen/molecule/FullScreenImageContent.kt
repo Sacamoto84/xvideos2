@@ -47,6 +47,8 @@ import com.client.xvideos.l.ui.element.expandMenu.ExpandMenuP2pHost
 import com.client.xvideos.l.ui.element.expandMenu.ExpandMenuViewModel
 import com.client.xvideos.l.ui.screens.screenFullScreen.atom.FullScreenPositionLabel
 import com.client.xvideos.l.ui.screens.screenFullScreen.model.FullScreenUiState
+import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureEnhancementMode
+import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureEnhancementSettings
 import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureFilters
 import com.client.xvideos.l.ui.screens.screenFullScreen.util.checkerboardBackground
 import kotlinx.coroutines.launch
@@ -71,6 +73,8 @@ internal fun FullScreenImageContent(
     val hasVideo = currentItem.lAnimationVideoUrl() != null
     var showFilters by remember(currentItem, state.isFullScreen) { mutableStateOf(false) }
     var waifu2xEnabled by remember(currentItem) { mutableStateOf(false) }
+    val savedEnhancement by Settings.l_picture_enhancement.field.collectAsStateWithLifecycle()
+    val enhancementSettings = remember(savedEnhancement) { LPictureEnhancementSettings.decode(savedEnhancement) }
     var showWaifu2xSettings by rememberSaveable(currentItem.id) { mutableStateOf(false) }
     val waifu2xNoiseValue by Settings.l_waifu2x_noise_level.field.collectAsStateWithLifecycle()
     val waifu2xNoiseLevel = Waifu2xNoiseLevel.fromValue(waifu2xNoiseValue)
@@ -100,6 +104,11 @@ internal fun FullScreenImageContent(
                             onClick = {
                                 waifu2xEnabled = !waifu2xEnabled
                                 showOriginal = false
+                                if (waifu2xEnabled && enhancementSettings.mode != LPictureEnhancementMode.Off) {
+                                    Settings.l_picture_enhancement.setValue(
+                                        enhancementSettings.copy(mode = LPictureEnhancementMode.Off).encode(),
+                                    )
+                                }
                             },
                             onLongClickLabel = "Настройки waifu2x",
                             onLongClick = { showWaifu2xSettings = true },
@@ -122,6 +131,12 @@ internal fun FullScreenImageContent(
                     },
                     showOriginal = showOriginal,
                     onShowOriginalChange = { showOriginal = it },
+                    enhancementSettings = enhancementSettings,
+                    onEnhancementChange = {
+                        if (it.mode != LPictureEnhancementMode.Off) waifu2xEnabled = false
+                        showOriginal = false
+                        Settings.l_picture_enhancement.setValue(it.encode())
+                    },
                 )
             }
         }
@@ -158,6 +173,7 @@ internal fun FullScreenImageContent(
                 waifu2xEnabled = waifu2xEnabled,
                 waifu2xLimit = waifu2xLimit,
                 waifu2xNoiseLevel = waifu2xNoiseLevel,
+                enhancementSettings = enhancementSettings,
                 showOriginal = showOriginal,
                 onZoomChanged = onZoomChanged,
                 onToggleFullScreen = onToggleFullScreen

@@ -35,6 +35,7 @@ import com.client.xvideos.l.model.lAnimationVideoUrl
 import com.client.xvideos.l.model.lFullScreenImageUrls
 import com.client.xvideos.l.model.lPreviewImageUrl
 import com.client.xvideos.l.model.safeAspectRatio
+import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureEnhancementSettings
 import kotlinx.coroutines.launch
 import net.engawapg.lib.zoomable.rememberZoomState
 import net.engawapg.lib.zoomable.zoomable
@@ -46,7 +47,7 @@ import net.engawapg.lib.zoomable.zoomable
  * — перенос дословный.
  */
 @Composable
-fun LFullScreenPage(
+internal fun LFullScreenPage(
     pageItem: PicsDetails,
     page: Int,
     currentIndex: Int,
@@ -66,6 +67,7 @@ fun LFullScreenPage(
     waifu2xEnabled: Boolean = false,
     waifu2xLimit: Int? = null,
     waifu2xNoiseLevel: Waifu2xNoiseLevel = Waifu2xNoiseLevel.Level1,
+    enhancementSettings: LPictureEnhancementSettings = LPictureEnhancementSettings(),
     showOriginal: Boolean = false,
     onZoomChanged: (Boolean) -> Unit = {},
     onToggleFullScreen: () -> Unit
@@ -152,13 +154,17 @@ fun LFullScreenPage(
                 val imageUrl = imageUrls.getOrNull(imageUrlIndex).orEmpty()
                 var originalImage by remember(imageUrl) { mutableStateOf<Image?>(null) }
                 var originalLoadFailed by remember(imageUrl) { mutableStateOf(false) }
+                val canEnhance = isSettledPage && !pageItem.is_animated && imageUrl.isNotBlank()
+                val autoEnhancementEnabled = canEnhance && !waifu2xEnabled && enhancementSettings.enabled
                 val enhancement = rememberWaifu2x(
                     imageUrl, albumName, originalImage,
-                    enabled = waifu2xEnabled && isSettledPage && !pageItem.is_animated,
+                    enabled = waifu2xEnabled && canEnhance,
                     maxOutputMegapixels = waifu2xLimit,
                     noiseLevel = waifu2xNoiseLevel,
                 )
+                val autoEnhancement = rememberPictureEnhancement(originalImage, autoEnhancementEnabled, enhancementSettings)
                 val enhancedUrl = if (showOriginal) null else enhancement.file?.absolutePath
+                val enhancedBitmap = if (showOriginal) null else autoEnhancement.bitmap
 
                 val onZoomTap: (Offset) -> Unit = remember(onToggleFullScreen) {
                     { _ -> onToggleFullScreen() }
@@ -170,6 +176,7 @@ fun LFullScreenPage(
                         colorFilter = if (pageItem.is_animated) null else pictureColorFilter,
                         contentScale = ContentScale.Fit,
                         url = enhancedUrl ?: imageUrl,
+                        imageOverride = enhancedBitmap,
                         modifier = Modifier
                             .fillMaxSize()
                             .zoomable(
@@ -187,13 +194,15 @@ fun LFullScreenPage(
                                 onTap = onZoomTap
                             ),
                         onSuccess = {},
-                        onImageLoaded = if (enhancedUrl == null && !pageItem.is_animated) {
+                        onImageLoaded = if (enhancedUrl == null && enhancedBitmap == null && !pageItem.is_animated) {
                             { loaded -> if (originalImage == null) originalImage = loaded }
                         } else {
                             null
                         },
                         onFailure = {
-                            if (enhancedUrl != null) {
+                            if (enhancedBitmap != null) {
+                                autoEnhancement.onDisplayFailure()
+                            } else if (enhancedUrl != null) {
                                 enhancement.onDisplayFailure()
                             } else if (imageUrlIndex < imageUrls.lastIndex) {
                                 imageUrlIndex += 1
@@ -213,10 +222,10 @@ fun LFullScreenPage(
                         // с каждой стороны.
                         isFullScreen = true
                     )
-                    val enhancementMessage = if (waifu2xEnabled && isSettledPage && originalLoadFailed) {
+                    val enhancementMessage = if ((waifu2xEnabled && canEnhance || autoEnhancementEnabled) && originalLoadFailed) {
                         "Исходная картинка не загрузилась"
                     } else {
-                        enhancement.message
+                        enhancement.message ?: autoEnhancement.message
                     }
                     enhancementMessage?.let { message ->
                         Surface(

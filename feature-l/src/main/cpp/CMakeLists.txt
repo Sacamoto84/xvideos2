@@ -22,7 +22,7 @@ endfunction()
 
 prepare_ncnn()
 find_package(ncnn CONFIG REQUIRED)
-add_library(lwaifu2x SHARED waifu2x_jni.cpp)
+add_library(lwaifu2x SHARED waifu2x_jni.cpp image_enhancement_jni.cpp)
 target_compile_features(lwaifu2x PRIVATE cxx_std_17)
 target_link_options(lwaifu2x PRIVATE "LINKER:--exclude-libs,ALL" "$<$<NOT:$<CONFIG:Debug>>:LINKER:--strip-debug>")
 target_link_libraries(lwaifu2x PRIVATE ncnn android)

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureFilters
+import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureEnhancementSettings
 import kotlin.math.roundToInt
 
 private val picturePresets = listOf(
@@ -52,6 +53,8 @@ internal fun LPictureFiltersControl(
     onFiltersChange: (LPictureFilters) -> Unit,
     showOriginal: Boolean,
     onShowOriginalChange: (Boolean) -> Unit,
+    enhancementSettings: LPictureEnhancementSettings,
+    onEnhancementChange: (LPictureEnhancementSettings) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier) {
@@ -84,6 +87,15 @@ internal fun LPictureFiltersControl(
                                 Icon(Icons.Default.Close, contentDescription = "Закрыть фильтры")
                             }
                         }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Показать оригинал", Modifier.weight(1f))
+                            Switch(
+                                checked = showOriginal,
+                                onCheckedChange = onShowOriginalChange,
+                                modifier = Modifier.semantics { contentDescription = "Показать оригинал" },
+                            )
+                        }
+                        LPictureEnhancementControls(enhancementSettings, onEnhancementChange)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             picturePresets.forEach { (name, preset) ->
                                 FilterChip(
@@ -101,14 +113,6 @@ internal fun LPictureFiltersControl(
                         }
                         PictureFilterSlider("Насыщенность", filters.saturation, 0f..2f, neutral = 1f) {
                             onFiltersChange(filters.copy(saturation = it))
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Показать оригинал", Modifier.weight(1f))
-                            Switch(
-                                checked = showOriginal,
-                                onCheckedChange = onShowOriginalChange,
-                                modifier = Modifier.semantics { contentDescription = "Показать оригинал" },
-                            )
                         }
                     }
                 }

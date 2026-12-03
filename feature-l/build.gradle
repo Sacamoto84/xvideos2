@@ -13,6 +13,7 @@ android {
     namespace = 'com.client.xvideos.feature.l'
     ndkVersion = '30.0.15729638'
     defaultConfig {
+        consumerProguardFiles 'consumer-rules.pro'
         externalNativeBuild.cmake {
             arguments "-DWAIFU2X_DEPS_DIR=${layout.buildDirectory.dir('waifu2x-deps').get().asFile.absolutePath.replace('\\', '/')}"
         }
@@ -28,6 +29,7 @@ android {
 dependencies {
 
     api project(':core')
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
 
     coreLibraryDesugaring libs.desugar.jdk.libs
 
