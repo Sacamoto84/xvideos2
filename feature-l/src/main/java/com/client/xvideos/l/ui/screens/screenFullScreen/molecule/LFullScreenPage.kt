@@ -3,17 +3,13 @@ package com.client.xvideos.l.ui.screens.screenFullScreen.molecule
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -23,19 +19,16 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.Image
-import com.client.xvideos.common.coil.UrlImage
 import com.client.xvideos.common.videoplayer.ui.isZoomActive
 import com.client.xvideos.l.model.PicsDetails
-import com.client.xvideos.l.model.Waifu2xNoiseLevel
 import com.client.xvideos.l.model.lAnimationVideoUrl
 import com.client.xvideos.l.model.lFullScreenImageUrls
 import com.client.xvideos.l.model.lPreviewImageUrl
 import com.client.xvideos.l.model.safeAspectRatio
-import com.client.xvideos.l.ui.screens.screenFullScreen.model.LPictureEnhancementSettings
 import kotlinx.coroutines.launch
 import net.engawapg.lib.zoomable.rememberZoomState
 import net.engawapg.lib.zoomable.zoomable
@@ -64,16 +57,16 @@ internal fun LFullScreenPage(
     seekDragEnabled: Boolean,
     resetZoomTrigger: Int = 0,
     pictureColorFilter: ColorFilter? = null,
-    waifu2xEnabled: Boolean = false,
-    waifu2xLimit: Int? = null,
-    waifu2xNoiseLevel: Waifu2xNoiseLevel = Waifu2xNoiseLevel.Level1,
-    enhancementSettings: LPictureEnhancementSettings = LPictureEnhancementSettings(),
+    enhancement: FullscreenEnhancement,
+    bottomThumbnailsVisible: Boolean = false,
     onZoomChanged: (Boolean) -> Unit = {},
     onToggleFullScreen: () -> Unit
 ) {
     val zoomState = rememberZoomState()
     val coroutineScope = rememberCoroutineScope()
     val isCurrentPage = currentIndex == page
+    var pageHeight by remember { mutableIntStateOf(0) }
+    var pictureHeight by remember { mutableIntStateOf(0) }
 
     // derivedStateOf, а не settledIndex параметром: чтение settledPage в scope
     // Content рекомпозило весь экран на каждый settle. Здесь рекомпозятся только
@@ -110,7 +103,8 @@ internal fun LFullScreenPage(
     // UrlImage) рисуют за пределами layout-границ, из-за чего соседние страницы
     // накладывались друг на друга при прокрутке.
     Box(
-        modifier = Modifier.fillMaxSize().clipToBounds(),
+        modifier = Modifier.fillMaxSize().clipToBounds()
+            .then(if (enhancement.showDetails) Modifier.onSizeChanged { pageHeight = it.height } else Modifier),
         contentAlignment = Alignment.Center
     ) {
     // Повёрнутый на 90° кадр меняет стороны местами.
@@ -120,6 +114,7 @@ internal fun LFullScreenPage(
     Box(
         modifier = Modifier
             .aspectRatio(pageRatio, matchHeightConstraintsFirst = false)
+            .then(if (enhancement.showDetails) Modifier.onSizeChanged { pictureHeight = it.height } else Modifier)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             val videoUrl = pageItem.lAnimationVideoUrl()
@@ -149,110 +144,42 @@ internal fun LFullScreenPage(
                 val imageUrls = remember(pageItem.url_to_original, pageItem.thumbnails) {
                     pageItem.lFullScreenImageUrls()
                 }
-                var imageUrlIndex by remember(imageUrls) { mutableIntStateOf(0) }
-                val imageUrl = imageUrls.getOrNull(imageUrlIndex).orEmpty()
-                var originalImage by remember(imageUrl) { mutableStateOf<Image?>(null) }
-                var originalLoadFailed by remember(imageUrl) { mutableStateOf(false) }
-                val canEnhance = isSettledPage && !pageItem.is_animated && imageUrl.isNotBlank()
-                val autoEnhancementEnabled = canEnhance && enhancementSettings.enabled
-                val waifu2x = rememberWaifu2x(
-                    imageUrl, albumName, originalImage,
-                    enabled = waifu2xEnabled && canEnhance,
-                    maxOutputMegapixels = waifu2xLimit,
-                    noiseLevel = waifu2xNoiseLevel,
-                )
-                val waifu2xUrl = waifu2x.file?.absolutePath
-                var waifu2xImage by remember(waifu2xUrl) { mutableStateOf<Image?>(null) }
-                // While waifu2x is producing or loading its output, avoid processing the original twice.
-                val autoEnhancementInput = if (waifu2x.processing || waifu2xUrl != null) {
-                    waifu2xImage
+                val thumbnailOverlap = if (enhancement.showDetails && bottomThumbnailsVisible) {
+                    val gap = with(LocalDensity.current) {
+                        ((pageHeight - pictureHeight).coerceAtLeast(0) / 2f).toDp()
+                    }
+                    (FullScreenThumbnailPanelHeight - gap).coerceAtLeast(0.dp)
                 } else {
-                    originalImage
+                    0.dp
                 }
-                val autoEnhancement = rememberPictureEnhancement(
-                    autoEnhancementInput, autoEnhancementEnabled, enhancementSettings,
-                )
-                val displayedEnhancement = autoEnhancement.bitmap
-
                 val onZoomTap: (Offset) -> Unit = remember(onToggleFullScreen) {
                     { _ -> onToggleFullScreen() }
                 }
-
-                if (imageUrl.isNotBlank()) {
-                    UrlImage(
-                        rotate = rotate,
-                        colorFilter = if (pageItem.is_animated) null else pictureColorFilter,
-                        contentScale = ContentScale.Fit,
-                        url = waifu2xUrl ?: imageUrl,
-                        imageOverride = displayedEnhancement,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .zoomable(
-                                zoomState = zoomState,
-                                enableOneFingerZoom = false,
-                                onDoubleTap = { position ->
-                                    coroutineScope.launch {
-                                        if (zoomState.scale > 1.0f) {
-                                            zoomState.changeScale(1.0f, Offset.Zero)
-                                        } else {
-                                            zoomState.changeScale(2.5f, position)
-                                        }
-                                    }
-                                },
-                                onTap = onZoomTap
-                            ),
-                        onSuccess = {},
-                        onImageLoaded = when {
-                            displayedEnhancement != null || pageItem.is_animated -> null
-                            waifu2xUrl != null -> { loaded -> if (waifu2xImage == null) waifu2xImage = loaded }
-                            else -> { loaded -> if (originalImage == null) originalImage = loaded }
-                        },
-                        onFailure = {
-                            if (displayedEnhancement != null) {
-                                autoEnhancement.onDisplayFailure()
-                            } else if (waifu2xUrl != null) {
-                                waifu2x.onDisplayFailure()
-                            } else if (imageUrlIndex < imageUrls.lastIndex) {
-                                imageUrlIndex += 1
-                                timber.log.Timber.w("L fullscreen image fallback ${imageUrlIndex}/${imageUrls.lastIndex}")
-                            } else {
-                                originalLoadFailed = true
+                EnhanceableFullscreenPicture(
+                    imageUrls = imageUrls,
+                    enhancement = enhancement,
+                    isSettledPage = isSettledPage,
+                    albumName = albumName,
+                    rotate = rotate,
+                    autoPlay = autoPlay,
+                    isAnimated = pageItem.is_animated,
+                    colorFilter = pictureColorFilter,
+                    thumbnailOverlap = thumbnailOverlap,
+                    imageModifier = Modifier.zoomable(
+                        zoomState = zoomState,
+                        enableOneFingerZoom = false,
+                        onDoubleTap = { position ->
+                            coroutineScope.launch {
+                                if (zoomState.scale > 1.0f) {
+                                    zoomState.changeScale(1.0f, Offset.Zero)
+                                } else {
+                                    zoomState.changeScale(2.5f, position)
+                                }
                             }
                         },
-                        albumName = albumName,
-                        autoPlay = autoPlay,
-                        isAnimated = pageItem.is_animated,
-                        // isVisible не передаём: UrlImage не начинает загрузку, пока
-                        // isVisible == false, а currentPage переключается только на
-                        // середине свайпа — соседняя картинка начинала качаться уже
-                        // на экране. Сколько страниц держать загруженными, решает
-                        // пейджер: beyondViewportPageCount = 1 — текущая и по одной
-                        // с каждой стороны.
-                        isFullScreen = true
-                    )
-                    val enhancementMessage = when {
-                        originalLoadFailed && (waifu2xEnabled && canEnhance || autoEnhancementEnabled) ->
-                            "Исходная картинка не загрузилась"
-                        autoEnhancementEnabled && waifu2xUrl != null && waifu2xImage == null ->
-                            "Загрузка результата waifu2x"
-                        else -> waifu2x.message ?: autoEnhancement.message
-                    }
-                    enhancementMessage?.let { message ->
-                        Surface(
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
-                            shape = MaterialTheme.shapes.small,
-                        ) {
-                            Text(message, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Нет ссылки на изображение", color = Color.Gray)
-                    }
-                }
+                        onTap = onZoomTap,
+                    ),
+                )
             }
         }
     }

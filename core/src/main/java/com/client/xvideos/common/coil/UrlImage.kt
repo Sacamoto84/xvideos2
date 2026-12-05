@@ -49,11 +49,14 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.asDrawable
 import coil3.Image
+import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
+import coil3.compose.useExistingImageAsPlaceholder
 import coil3.request.ImageRequest
 import coil3.request.CachePolicy
+import coil3.request.crossfade
 import coil3.size.Precision
 import coil3.size.Scale
 import com.client.xvideos.common.AppPath
@@ -75,6 +78,7 @@ fun resolveUrlImageSource(url: String, albumName: String): Any {
 }
 
 @Suppress("LongMethod", "CyclomaticComplexMethod", "UiComposable")
+@OptIn(ExperimentalCoilApi::class)
 @Composable
 fun UrlImage(
 
@@ -110,6 +114,7 @@ fun UrlImage(
     colorFilter: ColorFilter? = null,
     onImageLoaded: ((Image) -> Unit)? = null,
     imageOverride: Bitmap? = null,
+    keepPreviousImageWhileLoading: Boolean = false,
 
 ) {
 
@@ -192,12 +197,18 @@ fun UrlImage(
 
     val sizeResolver = rememberConstraintsSizeResolver()
 
-    val imageRequest = remember(appContext, dataSource, imageOverride, rotate, isFullScreen, sizeResolver) {
+    val imageRequest = remember(
+        appContext, dataSource, imageOverride, rotate, isFullScreen, sizeResolver, keepPreviousImageWhileLoading,
+    ) {
         ImageRequest.Builder(appContext)
             .data(imageOverride ?: dataSource)
             .scale(Scale.FIT)
             .apply {
                 if (imageOverride != null) memoryCachePolicy(CachePolicy.DISABLED)
+                if (keepPreviousImageWhileLoading) {
+                    useExistingImageAsPlaceholder(true)
+                    crossfade(false)
+                }
                 if (!isFullScreen) {
                     size(sizeResolver)
                     precision(Precision.INEXACT)
@@ -308,12 +319,12 @@ fun UrlImage(
                     )
             )
 
-            when (state) {
+            when (val imageState = state) {
                 is AsyncImagePainter.State.Empty -> { }
 
                 is AsyncImagePainter.State.Loading -> {
 
-                    if (isVisibleLoadingIndicator) {
+                    if (isVisibleLoadingIndicator && (!keepPreviousImageWhileLoading || imageState.painter == null)) {
 
                         Box( modifier = Modifier.matchParentSize(), contentAlignment = Alignment.Center )
                         {
@@ -341,7 +352,7 @@ fun UrlImage(
                     // («Ошибка загрузки: filePath == null»). Подробность нужна в
                     // журнале, на экране достаточно значка. В журнал идут имя файла
                     // и класс ошибки: в адресе и в тексте сетевой ошибки — имя сайта.
-                    val error = (state as AsyncImagePainter.State.Error).result.throwable
+                    val error = imageState.result.throwable
                     LaunchedEffect(url, error) {
                         Timber.w("!!! UrlImage load failed %s: %s", url.fileNameForLog(), error.javaClass.simpleName)
                     }

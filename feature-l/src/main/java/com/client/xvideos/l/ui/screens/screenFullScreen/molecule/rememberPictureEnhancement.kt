@@ -16,9 +16,13 @@ import timber.log.Timber
 
 internal data class PictureEnhancementPreview(
     val bitmap: Bitmap? = null,
+    val appliedSettings: LPictureEnhancementSettings? = null,
+    val processing: Boolean = false,
     val message: String? = null,
     val onDisplayFailure: () -> Unit = {},
 )
+
+private data class RenderedEnhancement(val settings: LPictureEnhancementSettings, val bitmap: Bitmap)
 
 @Composable
 internal fun rememberPictureEnhancement(
@@ -27,14 +31,17 @@ internal fun rememberPictureEnhancement(
     settings: LPictureEnhancementSettings,
 ): PictureEnhancementPreview {
     val context = LocalContext.current.applicationContext
-    val renderSettings = settings.copy(paused = false)
-    var bitmap by remember(image, renderSettings) { mutableStateOf<Bitmap?>(null) }
-    var error by remember(image, renderSettings) { mutableStateOf<String?>(null) }
-    LaunchedEffect(context, image, renderSettings, enabled) {
-        if (!enabled || image == null || bitmap != null) return@LaunchedEffect
+    val mode = settings.mode
+    val options = settings.options
+    var rendered by remember(image) { mutableStateOf<RenderedEnhancement?>(null) }
+    val ready = rendered?.settings?.let { it.mode == mode && it.options == options } == true
+    var error by remember(image, mode, options) { mutableStateOf<String?>(null) }
+    LaunchedEffect(context, image, mode, options, enabled) {
+        if (!enabled || image == null || ready) return@LaunchedEffect
         error = null
         try {
-            bitmap = LImageEnhancement.render(context, image, renderSettings)
+            val renderSettings = settings.copy(paused = false)
+            rendered = RenderedEnhancement(renderSettings, LImageEnhancement.render(context, image, renderSettings))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
@@ -49,14 +56,19 @@ internal fun rememberPictureEnhancement(
     }
 
     if (!enabled) return PictureEnhancementPreview()
-    if (image == null) return PictureEnhancementPreview(message = "Ожидание исходной картинки")
+    if (image == null) return PictureEnhancementPreview(processing = true, message = "Ожидание исходной картинки")
 
+    val bitmap = if (error == null) rendered?.bitmap else null
     return PictureEnhancementPreview(
         bitmap = bitmap,
-        message = error ?: if (bitmap == null) "Обработка · ${settings.mode.label}" else null,
+        appliedSettings = rendered?.settings.takeIf { bitmap != null },
+        processing = !ready && error == null,
+        message = error ?: if (!ready) "Обработка · ${settings.mode.label}" else null,
         onDisplayFailure = {
-            bitmap = null
-            error = "Не удалось показать улучшенную картинку"
+            if (bitmap != null && rendered?.bitmap === bitmap) {
+                rendered = null
+                if (ready) error = "Не удалось показать улучшенную картинку"
+            }
         },
     )
 }

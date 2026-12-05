@@ -15,27 +15,13 @@ SVDLUT grid slicing follows the integer coordinate division in the published
 CUDA implementation, matching the behavior used with these weights.
 See feature-l/tools/export_enhancement_models.py for conversion.
 
-CSRNet, He et al., ECCV 2020.
-https://github.com/hejingwenhejingwen/CSRNet/tree/cfc57bde0bd1e8fcf567a52de488122d7ee5bd6b
-Source weights: experiments/pretrain_models/csrnet.pth. The conditioned
-pointwise network is sampled on a 33×33×33 RGB lookup table.
-
 Zero-DCE++, Li et al.
 https://github.com/Li-Chongyi/Zero-DCE_extension/tree/09f202b690f82da939b8e6ec8535960ae97ad8bd
 Source weights: Zero-DCE++/snapshots_Zero_DCE++/Epoch99.pth. The ONNX model
 predicts RGB curve maps. Android upsamples the maps and applies eight passes.
-See feature-l/tools/export_retouch_models.py for both conversions.
+See feature-l/tools/export_retouch_models.py for conversion.
 
-HDRNet, Gharbi et al., SIGGRAPH 2017 (Apache-2.0).
-https://github.com/google/hdrnet/tree/e9a5bf59a232ee7562d02a6cf4dc5cef6191b6c6
-Source weights: the sRGB HDRNetCurves faces checkpoint, mirrored at:
-https://github.com/cwxcode/HDR_Net_Google/tree/2d93dd5fda751ca60827d07959fc14e3c2e68cb4/pretrained_models/faces
-The ONNX predictor emits the bilateral grid and a sampled guidance function.
-See feature-l/tools/export_hdrnet.py for conversion.
-
-Fast Local Laplacian: Aubry et al., Fast Local Laplacian Filters (2014).
-https://people.csail.mit.edu/hasinoff/pubs/AubryEtAl14-lapfilters.pdf
 Guided Filter: He, Sun and Tang, Guided Image Filtering (2010).
 https://people.csail.mit.edu/kaiming/eccv10/index.html
-Both are native implementations that analyze luminance at bounded resolution
-and apply luminance corrections at the loaded image resolution.
+The native implementation analyzes luminance at bounded resolution
+and applies luminance corrections at the loaded image resolution.

@@ -17,6 +17,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material3.Checkbox
@@ -43,6 +44,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -58,6 +62,8 @@ import kotlin.math.roundToInt
 @Composable
 internal fun LPictureEnhancementPopup(
     settings: LPictureEnhancementSettings,
+    showDetails: Boolean,
+    onShowDetailsChange: (Boolean) -> Unit,
     onChange: (LPictureEnhancementSettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -93,6 +99,13 @@ internal fun LPictureEnhancementPopup(
                         )
                     }
                     Text("Автоулучшение", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    Checkbox(
+                        checked = showDetails,
+                        onCheckedChange = onShowDetailsChange,
+                        modifier = Modifier.size(32.dp).semantics {
+                            contentDescription = "Показывать модель и настройки на картинке"
+                        },
+                    )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
                         Icon(
                             Icons.Default.Close,
@@ -164,8 +177,22 @@ private fun LPictureEnhancementControls(
             }
             DropdownMenu(expanded = modeMenuExpanded, onDismissRequest = { modeMenuExpanded = false }) {
                 LPictureEnhancementMode.entries.filterNot { it == LPictureEnhancementMode.Off }.forEach { mode ->
+                    val isSelected = mode == settings.mode
                     DropdownMenuItem(
                         text = { Text(mode.label) },
+                        modifier = Modifier.semantics { selected = isSelected },
+                        trailingIcon = {
+                            if (isSelected) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            } else {
+                                Box(Modifier.size(18.dp))
+                            }
+                        },
                         onClick = {
                             modeMenuExpanded = false
                             onChange(settings.copy(mode = mode, paused = false))
@@ -200,14 +227,6 @@ private fun LPictureEnhancementControls(
         }
         EnhancementSlider("Насыщенность приглушённых цветов", options.vibrance) {
             onChange(settings.withOptions(options.copy(vibrance = it)))
-        }
-    }
-    if (settings.mode == LPictureEnhancementMode.LocalLaplacian) {
-        EnhancementSlider("Мелкие детали", options.detail) {
-            onChange(settings.withOptions(options.copy(detail = it)))
-        }
-        EnhancementSlider("Локальный контраст", options.localContrast) {
-            onChange(settings.withOptions(options.copy(localContrast = it)))
         }
     }
     if (settings.mode == LPictureEnhancementMode.GuidedTone) {

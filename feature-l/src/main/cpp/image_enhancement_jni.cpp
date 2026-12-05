@@ -162,57 +162,20 @@ Rgb zeroDce(const ParameterMap& map, Rgb color, float x, float y) {
     return color;
 }
 
-struct BilateralGrid {
-    int width;
-    int height;
-    int depth;
-    const float* cells;
-    const float* guide;
-};
-
-Rgb hdrNet(const BilateralGrid& grid, const Rgb& rgb, float x, float y) {
-    const auto r = location(rgb[0], lutSide);
-    const auto g = location(rgb[1], lutSide);
-    const auto b = location(rgb[2], lutSide);
-    const int planeSize = lutSide * lutSide;
-    const float* light = grid.guide + b.start * planeSize;
-    const float guide = std::clamp(mix(
-        interpolate(light, lutSide, r, g), interpolate(light + planeSize, lutSide, r, g), b.fraction), 0.f, 1.f);
-    const auto col = centeredLocation(x, grid.width);
-    const auto row = centeredLocation(y, grid.height);
-    const auto range = centeredLocation(guide, grid.depth);
-    Rgb result{};
-    for (int dy = 0; dy < 2; ++dy) {
-        for (int dx = 0; dx < 2; ++dx) {
-            for (int dz = 0; dz < 2; ++dz) {
-                const float weight = (dx ? col.fraction : 1.f - col.fraction) *
-                    (dy ? row.fraction : 1.f - row.fraction) * (dz ? range.fraction : 1.f - range.fraction);
-                const int cell = ((row.start + dy) * grid.width + col.start + dx) * grid.depth + range.start + dz;
-                const float* coefficients = grid.cells + cell * 12;
-                for (int c = 0; c < 3; ++c) {
-                    const float* a = coefficients + 4 * c;
-                    result[c] += weight * (a[0] * rgb[0] + a[1] * rgb[1] + a[2] * rgb[2] + a[3]);
-                }
-            }
-        }
-    }
-    return result;
-}
 }
 
 extern "C" JNIEXPORT jfloatArray JNICALL
-Java_com_client_xvideos_l_ui_screens_screenFullScreen_model_LImageEnhancementNative_prepareTone(
-        JNIEnv* env, jobject, jint mode, jintArray preview, jint width, jint height, jfloat first, jfloat second) {
+Java_com_client_xvideos_l_ui_screens_screenFullScreen_model_LImageEnhancementNative_prepareGuidedTone(
+        JNIEnv* env, jobject, jintArray preview, jint width, jint height, jfloat shadows, jfloat highlights) {
     if (!preview || width < 1 || height < 1 || width > 512 || height > 512 ||
-        env->GetArrayLength(preview) != width * height || (mode != 4 && mode != 5)) return nullptr;
+        env->GetArrayLength(preview) != width * height) return nullptr;
     try {
         image_tone::Plane luminancePreview(width, height);
         jint* pixels = env->GetIntArrayElements(preview, nullptr);
         if (!pixels) return nullptr;
         for (int i = 0; i < width * height; ++i) luminancePreview.data[i] = luminance(unpack(pixels[i]));
         env->ReleaseIntArrayElements(preview, pixels, JNI_ABORT);
-        const auto data = mode == 4 ? image_tone::localLaplacian(luminancePreview, first, second)
-                                   : image_tone::guidedTone(luminancePreview, first, second);
+        const auto data = image_tone::guidedTone(luminancePreview, shadows, highlights);
         jfloatArray output = env->NewFloatArray(static_cast<jsize>(data.size()));
         if (output) env->SetFloatArrayRegion(output, 0, static_cast<jsize>(data.size()), data.data());
         return output;
@@ -287,9 +250,9 @@ Java_com_client_xvideos_l_ui_screens_screenFullScreen_model_LImageEnhancementNat
         rowCount < 1 || rowCount > height - startRow ||
         static_cast<int64_t>(width) * rowCount > env->GetArrayLength(rows)) return JNI_FALSE;
     const int length = env->GetArrayLength(parameters);
-    const bool usesMap = mode == 4 || mode == 5 || mode == 7;
+    const bool usesMap = mode == 5 || mode == 7;
     const int expected = mode == 1 ? claheSize : mode == 2 ? adaptiveSize : mode == 3 ? spatialSize : 0;
-    if (usesMap || mode == 6) {
+    if (usesMap) {
         if (length < 3) return JNI_FALSE;
     } else if (expected == 0 || length != expected) {
         return JNI_FALSE;
@@ -297,33 +260,17 @@ Java_com_client_xvideos_l_ui_screens_screenFullScreen_model_LImageEnhancementNat
     jfloat* p = env->GetFloatArrayElements(parameters, nullptr);
     if (!p) return JNI_FALSE;
     ParameterMap map{};
-    BilateralGrid hdrGrid{};
     if (usesMap) {
         if (!(p[0] >= 1.f && p[0] <= 512.f && p[1] >= 1.f && p[1] <= 512.f)) {
             env->ReleaseFloatArrayElements(parameters, p, JNI_ABORT);
             return JNI_FALSE;
         }
         map = {static_cast<int>(p[0]), static_cast<int>(p[1]), p + 2};
-        const int mapLength = 2 + (mode == 4 ? map.area() : mode == 5 ? 2 * map.area() + 2 : 3 * map.area());
+        const int mapLength = mode == 5 ? 4 + 2 * map.area() : 2 + 3 * map.area();
         if (length != mapLength) {
             env->ReleaseFloatArrayElements(parameters, p, JNI_ABORT);
             return JNI_FALSE;
         }
-    }
-    if (mode == 6) {
-        if (!(p[0] >= 2.f && p[0] <= 64.f && p[1] >= 2.f && p[1] <= 64.f && p[2] >= 2.f && p[2] <= 32.f)) {
-            env->ReleaseFloatArrayElements(parameters, p, JNI_ABORT);
-            return JNI_FALSE;
-        }
-        const int gridWidth = static_cast<int>(p[0]);
-        const int gridHeight = static_cast<int>(p[1]);
-        const int gridDepth = static_cast<int>(p[2]);
-        const int coefficientCount = gridWidth * gridHeight * gridDepth * 12;
-        if (length != 3 + coefficientCount + lutSide * lutSide * lutSide) {
-            env->ReleaseFloatArrayElements(parameters, p, JNI_ABORT);
-            return JNI_FALSE;
-        }
-        hdrGrid = {gridWidth, gridHeight, gridDepth, p + 3, p + 3 + coefficientCount};
     }
     jint* pixels = env->GetIntArrayElements(rows, nullptr);
     if (!pixels) {
@@ -347,9 +294,7 @@ Java_com_client_xvideos_l_ui_screens_screenFullScreen_model_LImageEnhancementNat
                 case 2: corrected = adaptive(p, rgb); break;
                 // Published SVDLUT weights use integer division in the CUDA kernel.
                 case 3: corrected = spatial(p, rgb, x / std::max(1, width - 1), (y + startRow) / std::max(1, height - 1)); break;
-                case 4: corrected = matchLuminance(rgb, luma, map.sample(0, cx, cy)); break;
                 case 5: corrected = guidedTone(map, rgb, luma, cx, cy); break;
-                case 6: corrected = hdrNet(hdrGrid, rgb, cx, cy); break;
                 case 7: corrected = zeroDce(map, rgb, nx, ny); break;
                 default: corrected = rgb; break;
             }

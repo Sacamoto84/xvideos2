@@ -15,67 +15,107 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
 import java.nio.FloatBuffer
 
 internal object LImageEnhancement {
     private const val previewSide = 256
     private const val portraitPreviewSide = 224
     private const val rowsPerBatch = 64
+    private const val softwareCopyLimit = 16 * 1024 * 1024
     private val job = Mutex()
     private val sessions = mutableMapOf<LPictureEnhancementMode, OrtSession>()
+    private var lastInput: InputAnalysis? = null
+
+    private class InputAnalysis(input: Bitmap, val generation: Int) {
+        val bitmap = WeakReference(input)
+        var softwareCopy: Bitmap? = null
+        var parameters: PreparedParameters? = null
+    }
+
+    private data class AnalysisSettings(
+        val mode: LPictureEnhancementMode,
+        val clip: Int? = null,
+        val shadows: Int? = null,
+        val highlights: Int? = null,
+    )
+
+    private data class PreparedParameters(
+        val settings: AnalysisSettings,
+        val values: FloatArray,
+    )
 
     suspend fun render(context: Context, image: Image, settings: LPictureEnhancementSettings): Bitmap =
         withContext(Dispatchers.Default) {
             job.withLock {
                 val input = image.toBitmap()
+                val generation = input.generationId
+                val cached = lastInput
+                val inputAnalysis = if (cached?.bitmap?.get() === input && cached.generation == generation) {
+                    cached
+                } else {
+                    cached?.softwareCopy?.recycle()
+                    InputAnalysis(input, generation).also { lastInput = it }
+                }
                 val pixels = if (input.config == Bitmap.Config.HARDWARE) {
-                    checkNotNull(input.copy(Bitmap.Config.ARGB_8888, false))
+                    inputAnalysis.softwareCopy ?: checkNotNull(input.copy(Bitmap.Config.ARGB_8888, false)).also {
+                        if (it.allocationByteCount <= softwareCopyLimit) inputAnalysis.softwareCopy = it
+                    }
                 } else {
                     input
                 }
                 try {
                     val side = if (settings.mode.portrait) portraitPreviewSide else previewSide
                     val options = settings.options
-                    val parameters = when (settings.mode) {
-                        LPictureEnhancementMode.Off -> error("Image enhancement is disabled")
-                        LPictureEnhancementMode.Clahe ->
-                            LImageEnhancementNative.clahe(preview(pixels, IntSize(side, side)), options.clip / 100f)
-                        LPictureEnhancementMode.LocalLaplacian -> prepareTone(
-                            pixels, settings.mode, options.detail, options.localContrast,
-                        )
-                        LPictureEnhancementMode.GuidedTone -> prepareTone(
-                            pixels, settings.mode, options.shadows, options.highlights,
-                        )
-                        LPictureEnhancementMode.CsrNet ->
-                            predict(context, settings.mode, pixels, boundedSize(pixels, 512, minimum = 5))
-                        LPictureEnhancementMode.ZeroDce -> {
-                            val size = boundedSize(pixels, (maxOf(pixels.width, pixels.height) / 12).coerceIn(1, 256))
-                            floatArrayOf(size.width.toFloat(), size.height.toFloat()) +
-                                predict(context, settings.mode, pixels, size)
+                    val analysis = when (settings.mode) {
+                        LPictureEnhancementMode.Clahe -> AnalysisSettings(settings.mode, clip = options.clip)
+                        LPictureEnhancementMode.GuidedTone ->
+                            AnalysisSettings(settings.mode, shadows = options.shadows, highlights = options.highlights)
+                        else -> AnalysisSettings(settings.mode)
+                    }
+                    val preparedParameters = inputAnalysis.parameters
+                    val parameters = if (preparedParameters?.settings == analysis) {
+                        preparedParameters.values
+                    } else {
+                        val values = when (settings.mode) {
+                            LPictureEnhancementMode.Off -> error("Image enhancement is disabled")
+                            LPictureEnhancementMode.Clahe ->
+                                LImageEnhancementNative.clahe(preview(pixels, IntSize(side, side)), options.clip / 100f)
+                            LPictureEnhancementMode.GuidedTone ->
+                                prepareGuidedTone(pixels, options.shadows, options.highlights)
+                            LPictureEnhancementMode.ZeroDce -> {
+                                val size = boundedSize(
+                                    pixels, (maxOf(pixels.width, pixels.height) / 12).coerceIn(1, 256),
+                                )
+                                floatArrayOf(size.width.toFloat(), size.height.toFloat()) +
+                                    predict(context, settings.mode, pixels, size)
+                            }
+                            else -> predict(context, settings.mode, pixels, IntSize(side, side))
                         }
-                        else -> predict(context, settings.mode, pixels, IntSize(side, side))
+                        inputAnalysis.parameters = PreparedParameters(analysis, values)
+                        values
                     }
                     currentCoroutineContext().ensureActive()
                     apply(pixels, settings.mode, options, parameters)
                 } finally {
-                    if (pixels !== input) pixels.recycle()
+                    if (pixels !== input && pixels !== inputAnalysis.softwareCopy) pixels.recycle()
                 }
             }
         }
 
-    private fun boundedSize(input: Bitmap, longestSide: Int, minimum: Int = 1): IntSize {
+    private fun boundedSize(input: Bitmap, longestSide: Int): IntSize {
         val longest = maxOf(input.width, input.height)
         val scale = minOf(1f, longestSide.toFloat() / longest)
         return IntSize(
-            (input.width * scale).toInt().coerceAtLeast(minimum),
-            (input.height * scale).toInt().coerceAtLeast(minimum),
+            (input.width * scale).toInt().coerceAtLeast(1),
+            (input.height * scale).toInt().coerceAtLeast(1),
         )
     }
 
-    private fun prepareTone(input: Bitmap, mode: LPictureEnhancementMode, first: Int, second: Int): FloatArray {
+    private fun prepareGuidedTone(input: Bitmap, shadows: Int, highlights: Int): FloatArray {
         val size = boundedSize(input, 448)
-        return LImageEnhancementNative.prepareTone(
-            mode.nativeId, preview(input, size), size.width, size.height, first / 100f, second / 100f,
+        return LImageEnhancementNative.prepareGuidedTone(
+            preview(input, size), size.width, size.height, shadows / 100f, highlights / 100f,
         )
     }
 
@@ -156,8 +196,8 @@ internal object LImageEnhancementNative {
     }
 
     external fun clahe(pixels: IntArray, clipLimit: Float): FloatArray
-    external fun prepareTone(
-        mode: Int, pixels: IntArray, width: Int, height: Int, first: Float, second: Float,
+    external fun prepareGuidedTone(
+        pixels: IntArray, width: Int, height: Int, shadows: Float, highlights: Float,
     ): FloatArray
     external fun applyRows(
         mode: Int, rows: IntArray, parameters: FloatArray, width: Int,

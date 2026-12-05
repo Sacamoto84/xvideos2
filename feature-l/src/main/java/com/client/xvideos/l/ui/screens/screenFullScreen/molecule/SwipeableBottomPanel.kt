@@ -15,10 +15,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+internal val FullScreenThumbnailPanelHeight = 80.dp
+
 @Composable
 fun SwipeableBottomPanel(
     modifier: Modifier = Modifier,
-    contentHeight: Dp = 80.dp,
+    contentHeight: Dp = FullScreenThumbnailPanelHeight,
     content: @Composable () -> Unit
 ) {
     Box(modifier = modifier.fillMaxSize()) {

@@ -1,7 +1,6 @@
 package com.client.xvideos.l.ui.screens.screenFullScreen.model
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -52,26 +51,17 @@ class LImageEnhancementTest {
         val source = sample()
         val sourceFile = File.createTempFile("enhancement-source-", ".png", context.cacheDir)
         try {
-            val file = LWaifu2x.enhance(
+            val upscaled = LWaifu2x.enhance(
                 context, sourceFile, source.asImage(), noiseLevel = Waifu2xNoiseLevel.Level1,
             ) {}
+            val settings = LPictureEnhancementSettings(LPictureEnhancementMode.Clahe)
+            val result = LImageEnhancement.render(context, upscaled.asImage(), settings)
             try {
-                val upscaled = checkNotNull(BitmapFactory.decodeFile(file.path))
-                try {
-                    val settings = LPictureEnhancementSettings(LPictureEnhancementMode.Clahe)
-                    val result = LImageEnhancement.render(context, upscaled.asImage(), settings)
-                    try {
-                        assertEquals(source.width * 2, result.width)
-                        assertEquals(source.height * 2, result.height)
-                        assertNotEquals(upscaled.getPixel(90, 100), result.getPixel(90, 100))
-                    } finally {
-                        result.recycle()
-                    }
-                } finally {
-                    upscaled.recycle()
-                }
+                assertEquals(source.width * 2, result.width)
+                assertEquals(source.height * 2, result.height)
+                assertNotEquals(upscaled.getPixel(90, 100), result.getPixel(90, 100))
             } finally {
-                file.delete()
+                result.recycle()
             }
         } finally {
             sourceFile.delete()

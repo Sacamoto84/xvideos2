@@ -1,7 +1,6 @@
 package com.client.xvideos.l.ui.screens.screenFullScreen.model
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -10,6 +9,8 @@ import com.client.xvideos.l.model.Waifu2xNoiseLevel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -63,28 +64,22 @@ class LWaifu2xTest {
         try {
             val progress = mutableListOf<Int>()
             val result = LWaifu2x.enhance(context, key, input.asImage(), onProgress = progress::add)
-            try {
-                val decoded = BitmapFactory.decodeFile(result.path)
-                try {
-                    assertEquals(258, decoded.width)
-                    assertEquals(38, decoded.height)
-                    assertNotEquals(Color.BLACK, decoded.getPixel(257, 19))
-                    assertEquals(255, Color.alpha(decoded.getPixel(257, 19)))
-                    assertEquals(100, progress.last())
-                    val cached = LWaifu2x.enhance(context, key, input.asImage()) { error("Unexpected cache miss") }
-                    assertEquals(result, cached)
-                    val alternate = LWaifu2x.enhance(context, key, input.asImage(), noiseLevel = Waifu2xNoiseLevel.Off) {}
-                    try {
-                        assertNotEquals(result, alternate)
-                    } finally {
-                        alternate.delete()
-                    }
-                } finally {
-                    decoded.recycle()
-                }
-            } finally {
-                result.delete()
-            }
+            assertEquals(258, result.width)
+            assertEquals(38, result.height)
+            assertNotEquals(Color.BLACK, result.getPixel(257, 19))
+            assertEquals(255, Color.alpha(result.getPixel(257, 19)))
+            assertEquals(100, progress.last())
+            val cached = LWaifu2x.enhance(context, key, input.asImage()) { error("Unexpected cache miss") }
+            assertSame(result, cached)
+            val alternate = LWaifu2x.enhance(context, key, input.asImage(), noiseLevel = Waifu2xNoiseLevel.Off) {}
+            assertNotSame(result, alternate)
+            val previousPage = LWaifu2x.enhance(context, key, input.asImage()) { error("Unexpected cache miss") }
+            assertSame(result, previousPage)
+            LWaifu2x.enhance(context, "$key-next", input.asImage()) {}
+            LWaifu2x.enhance(context, "$key-other", input.asImage()) {}
+            val fromDisk = LWaifu2x.enhance(context, key, input.asImage()) { error("Unexpected disk cache miss") }
+            assertNotSame(result, fromDisk)
+            assertTrue(result.sameAs(fromDisk))
         } finally {
             input.recycle()
         }

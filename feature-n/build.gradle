@@ -15,6 +15,7 @@ android {
 
 dependencies {
     api project(':core')
+    implementation project(':feature-l')
 
     coreLibraryDesugaring libs.desugar.jdk.libs
 

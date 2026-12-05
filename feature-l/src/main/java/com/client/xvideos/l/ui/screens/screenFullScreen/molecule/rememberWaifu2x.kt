@@ -1,5 +1,6 @@
 package com.client.xvideos.l.ui.screens.screenFullScreen.molecule
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,11 +15,10 @@ import com.client.xvideos.l.model.Waifu2xNoiseLevel
 import com.client.xvideos.l.ui.screens.screenFullScreen.model.LWaifu2x
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
-import java.io.File
 import java.io.IOException
 
 internal data class Waifu2xPreview(
-    val file: File? = null,
+    val bitmap: Bitmap? = null,
     val processing: Boolean = false,
     val message: String? = null,
     val onDisplayFailure: () -> Unit = {},
@@ -37,12 +37,12 @@ internal fun rememberWaifu2x(
     if (image == null) return Waifu2xPreview(processing = true, message = "Ожидание исходной картинки")
 
     val context = LocalContext.current.applicationContext
-    var file by remember(url, albumName, maxOutputMegapixels, noiseLevel) { mutableStateOf<File?>(null) }
-    var progress by remember(url, albumName, maxOutputMegapixels, noiseLevel) { mutableIntStateOf(0) }
-    var error by remember(url, albumName, maxOutputMegapixels, noiseLevel) { mutableStateOf<String?>(null) }
+    var bitmap by remember(url, albumName, image, maxOutputMegapixels, noiseLevel) { mutableStateOf<Bitmap?>(null) }
+    var progress by remember(url, albumName, image, maxOutputMegapixels, noiseLevel) { mutableIntStateOf(0) }
+    var error by remember(url, albumName, image, maxOutputMegapixels, noiseLevel) { mutableStateOf<String?>(null) }
     LaunchedEffect(url, albumName, context, image, maxOutputMegapixels, noiseLevel) {
         try {
-            file = LWaifu2x.enhance(context, resolveUrlImageSource(url, albumName), image, maxOutputMegapixels, noiseLevel) {
+            bitmap = LWaifu2x.enhance(context, resolveUrlImageSource(url, albumName), image, maxOutputMegapixels, noiseLevel) {
                 progress = it
             }
         } catch (cancelled: CancellationException) {
@@ -61,11 +61,11 @@ internal fun rememberWaifu2x(
     }
 
     return Waifu2xPreview(
-        file = file,
-        processing = file == null && error == null,
-        message = error ?: if (file == null) "waifu2x · $progress%" else null,
+        bitmap = bitmap,
+        processing = bitmap == null && error == null,
+        message = error ?: if (bitmap == null) "waifu2x · $progress%" else null,
         onDisplayFailure = {
-            file = null
+            bitmap = null
             error = "Не удалось открыть улучшенную картинку"
         },
     )

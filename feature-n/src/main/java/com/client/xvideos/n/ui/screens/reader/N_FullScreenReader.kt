@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerScope
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.hilt.getScreenModel
@@ -37,6 +39,11 @@ import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.common.ui.scroll.PagerPosition
 import com.client.xvideos.common.ui.statusbar.HideStatusBarEffect
 import com.client.xvideos.common.util.getTopInsetDp
+import com.client.xvideos.l.ui.screens.screenFullScreen.molecule.FullscreenEnhancementControls
+import com.client.xvideos.l.ui.screens.screenFullScreen.molecule.rememberFullscreenEnhancement
+import com.client.xvideos.n.ui.atom.NFullscreenEnhancementOverlay
+import com.client.xvideos.n.ui.atom.NFullscreenImagePage
+import com.client.xvideos.n.ui.atom.isEnhanceableNImage
 import com.client.xvideos.n.model.NGallery
 import com.client.xvideos.n.model.NPage
 import com.client.xvideos.n.model.NPicture
@@ -45,7 +52,6 @@ import com.client.xvideos.n.ui.molecule.NPictureItemExpandMenu
 import com.client.xvideos.n.ui.screens.gallery.ScreenNGallery
 import com.client.xvideos.n.ui.screens.gallery.ScreenNGallerySM
 import com.client.xvideos.n.ui.screens.reader.atom.NReaderTopBar
-import com.client.xvideos.n.ui.screens.reader.atom.ReaderImagePage
 import com.client.xvideos.n.ui.screens.reader.molecule.NReaderBottomStrip
 import com.client.xvideos.n.ui.screens.reader.molecule.ReaderLoadingScreen
 import kotlinx.coroutines.launch
@@ -175,6 +181,22 @@ fun N_FullScreenReaderContent(
     onPageSelected: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val settledPicture = gallery.pages.getOrNull(pagerState.settledPage)
+    val settledUrl = settledPicture?.let { it.imageUrl(gallery.mediaId) }
+    val enhancement = rememberFullscreenEnhancement(settledUrl)
+    val canEnhance = settledPicture != null && isEnhanceableNImage(settledPicture.ext, settledUrl.orEmpty())
+    val thumbnailOverlap = if (showControls && gallery.pages.isNotEmpty()) 72.dp else 0.dp
+    val pageContent: @Composable PagerScope.(Int) -> Unit = { index ->
+        val page = gallery.pages[index]
+        NFullscreenImagePage(
+            url = page.imageUrl(gallery.mediaId),
+            ext = page.ext,
+            enhancement = enhancement,
+            isSettledPage = pagerState.settledPage == index,
+            thumbnailOverlap = thumbnailOverlap,
+            onTap = onToggleControls,
+        )
+    }
     val topInset = getTopInsetDp()
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -193,28 +215,16 @@ fun N_FullScreenReaderContent(
                 VerticalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
-                    key = { index -> gallery.pages[index].pageNumber }
-                ) { pageIndex ->
-                    ReaderImagePage(
-                        page = gallery.pages[pageIndex],
-                        mediaId = gallery.mediaId,
-                        isSettledPage = pagerState.settledPage == pageIndex,
-                        onTap = onToggleControls
-                    )
-                }
+                    key = { index -> gallery.pages[index].pageNumber },
+                    pageContent = pageContent,
+                )
             } else {
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
-                    key = { index -> gallery.pages[index].pageNumber }
-                ) { pageIndex ->
-                    ReaderImagePage(
-                        page = gallery.pages[pageIndex],
-                        mediaId = gallery.mediaId,
-                        isSettledPage = pagerState.settledPage == pageIndex,
-                        onTap = onToggleControls
-                    )
-                }
+                    key = { index -> gallery.pages[index].pageNumber },
+                    pageContent = pageContent,
+                )
             }
         }
 
@@ -239,6 +249,7 @@ fun N_FullScreenReaderContent(
                 onToggleOrientation = onToggleOrientation,
                 topInset = topInset,
                 menuContent = {
+                    if (showControls && canEnhance) FullscreenEnhancementControls(enhancement)
                     if (currentPicture != null) {
                         NPictureItemExpandMenu(
                             picture = currentPicture,
@@ -249,6 +260,10 @@ fun N_FullScreenReaderContent(
                     }
                 }
             )
+        }
+
+        if (!showControls && canEnhance) {
+            NFullscreenEnhancementOverlay(enhancement, Modifier.align(Alignment.TopEnd))
         }
 
         // Нижняя лента миниатюр
