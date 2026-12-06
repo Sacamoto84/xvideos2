@@ -39,6 +39,7 @@ class RepositoryServerFailureTest {
             AppPath.init(context)
         }
 
+        private const val TEST_URL = "${LusciousEndpoints.REST}album/list"
         private const val API_OK = """{"data":{"ok":true}}"""
         private const val WRONG_CREDENTIALS_PAGE =
             "<html><body>The username and/or password you specified are not correct.</body></html>"
@@ -88,7 +89,7 @@ class RepositoryServerFailureTest {
         val server = FakeServer(apiStatus = HttpStatusCode.InternalServerError, apiBody = SERVER_ERROR_PAGE)
         val repository = repository(server)
 
-        val error = repository.openURI("{}").exceptionOrNull()
+        val error = repository.postSiteApi(TEST_URL, "{}").exceptionOrNull()
 
         assertTrue("ожидалась LServerErrorException, пришло $error", error is LServerErrorException)
         assertEquals("Сервер L недоступен (HTTP 500)", error?.message)
@@ -102,7 +103,7 @@ class RepositoryServerFailureTest {
         val notices = mutableListOf<String>()
         val repository = repository(server, notices, SavedProfile(CREDENTIALS))
 
-        val result = repository.openURI("{}")
+        val result = repository.postSiteApi(TEST_URL, "{}")
 
         assertEquals(API_OK, result.getOrNull())
         assertEquals(1, notices.size)
@@ -115,8 +116,8 @@ class RepositoryServerFailureTest {
         val notices = mutableListOf<String>()
         val repository = repository(server, notices, SavedProfile(CREDENTIALS))
 
-        repository.openURI("{}")
-        repository.openURI("{\"q\":2}")
+        repository.postSiteApi(TEST_URL, "{}")
+        repository.postSiteApi(TEST_URL, "{\"q\":2}")
 
         assertEquals(1, server.loginCalls.get())
         assertEquals(2, server.apiCalls.get())
@@ -130,9 +131,9 @@ class RepositoryServerFailureTest {
         val saved = SavedProfile(CREDENTIALS)
         val repository = repository(server, notices, saved)
 
-        repository.openURI("{}")
+        repository.postSiteApi(TEST_URL, "{}")
         saved.save(CREDENTIALS.withPassword("another"))
-        repository.openURI("{\"q\":2}")
+        repository.postSiteApi(TEST_URL, "{\"q\":2}")
 
         assertEquals(2, server.loginCalls.get())
         assertEquals(2, notices.size)
@@ -144,7 +145,7 @@ class RepositoryServerFailureTest {
         val notices = mutableListOf<String>()
         val repository = repository(server, notices, SavedProfile(CREDENTIALS))
 
-        val result = repository.openURI("{}")
+        val result = repository.postSiteApi(TEST_URL, "{}")
 
         assertTrue(result.isSuccess)
         assertTrue(notices.single(), notices.single().contains("неверный логин или пароль"))
@@ -156,7 +157,7 @@ class RepositoryServerFailureTest {
         val notices = mutableListOf<String>()
         val repository = repository(server, notices, SavedProfile(CREDENTIALS))
 
-        val result = repository.openURI("{}")
+        val result = repository.postSiteApi(TEST_URL, "{}")
 
         assertTrue(result.isSuccess)
         assertEquals(1, server.loginCalls.get())

@@ -5,7 +5,6 @@ import com.client.xvideos.common.AppPath
 import com.client.xvideos.common.fileDB.folder.AppFileDatabase
 import com.client.xvideos.l.net.graphQl.mediaCategoriesFlow
 import com.client.xvideos.l.repository.Repository
-import com.client.xvideos.l.repository.RepositoryUriConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,10 +68,10 @@ class LusciousLazyCategoriesTest {
     private class RecordingRepository : Repository(AppFileDatabase()) {
         val requestCount = AtomicInteger(0)
 
-        override suspend fun openURI(data: String, config: RepositoryUriConfig): Result<String> {
+        override suspend fun getSiteApi(url: String): Result<String> {
             requestCount.incrementAndGet()
             return Result.success(
-                """{"data":{"media_categories":{"genres":[],"filter_settings":null,"languages":[],"content_types":[],"audiences":[]}}}"""
+                """{"auth":{"state":"anonymous"},"genres":[],"filter_settings":null,"languages":[{"id":"1","title":"English"}],"content_types":[],"audiences":[]}"""
             )
         }
     }

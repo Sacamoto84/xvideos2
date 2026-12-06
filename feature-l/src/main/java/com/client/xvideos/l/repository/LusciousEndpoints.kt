@@ -11,14 +11,8 @@ package com.client.xvideos.l.repository
 object LusciousEndpoints {
     const val WEB = "https://www.luscious.net"
     const val REST = "$WEB/api/v1/"
-    /** Конечная точка единого GraphQL API (nobatch) для вошедших пользователей. */
+    /** Прежняя точка входа GraphQL, которую распознаёт отладочная проба. */
     const val API = "$WEB/graphql/nobatch/"
-    /**
-     * Конечная точка GraphQL для анонимов — та же, что у сайта
-     * (`CERES_GRAPHQL_ENDPOINT_ANONYMOUS`). Сайт ходит сюда GET-запросами без
-     * cookies, и Cloudflare кэширует ответы.
-     */
-    const val API_ANONYMOUS = API
     /** Базовый URL портала L. */
     const val HOME = "https://members.luscious.net"
     /** Страница авторизации пользователя с формой логина. */
@@ -31,7 +25,7 @@ object LusciousEndpoints {
     fun isLusciousUrl(url: String?): Boolean =
         !url.isNullOrBlank() && (url.startsWith(HOME) || url.startsWith("https://luscious.net") || url.startsWith(WEB))
 
-    /** Проверяет, указывает ли URL на конечную точку GraphQL API. */
+    /** Проверяет, указывает ли URL на API сайта. */
     fun isApiUrl(url: String?): Boolean =
-        !url.isNullOrBlank() && (url.startsWith(API) || url.startsWith("$HOME/graphql/nobatch/"))
+        url != null && (url.startsWith(REST) || url.startsWith(API) || url.startsWith("$HOME/graphql/nobatch/"))
 }

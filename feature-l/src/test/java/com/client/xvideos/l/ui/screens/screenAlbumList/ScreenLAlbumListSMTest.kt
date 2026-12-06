@@ -7,8 +7,8 @@ import com.client.xvideos.common.AppPath
 import com.client.xvideos.common.fileDB.folder.AppFileDatabase
 import com.client.xvideos.l.model.AlbumListFilter
 import com.client.xvideos.l.net.Luscious
-import com.client.xvideos.l.net.graphQl.getAlbumListGraphQL1
-import com.client.xvideos.l.net.graphQl.getAlbumListWithAggregations
+import com.client.xvideos.l.net.albumListRequest
+import com.client.xvideos.l.net.albumAggregationsRequest
 import com.client.xvideos.l.repository.Repository
 import com.client.xvideos.l.repository.RepositoryUriConfig
 import kotlinx.coroutines.CompletableDeferred
@@ -66,12 +66,12 @@ class ScreenLAlbumListSMTest {
             val name = if (filter == OLD) "old" else "new"
             val totalPages = if (filter == OLD) OLD_TOTAL_PAGES else NEW_TOTAL_PAGES
             val info = """{"page":$page,"total_pages":$totalPages,"total_items":${totalPages * 30},"items_per_page":30}"""
-            return """{"data":{"album":{"list":{"info":$info,"items":[{"id":"$page","title":"$name $page"}]}}}}"""
+            return """{"info":$info,"items":[{"id":"$page","title":"$name $page"}]}"""
         }
 
         private fun aggregationsJson(genre: String): String {
             val genres = """{"field":{"short_name":"genre_ids"},"values":[{"count":5,"term":"$genre","is_active":false}]}"""
-            return """{"data":{"album":{"list_with_aggregations":{"aggregations":[$genres]}}}}"""
+            return """{"aggregations":[$genres]}"""
         }
     }
 
@@ -89,20 +89,21 @@ class ScreenLAlbumListSMTest {
         val listRequests: MutableList<Pair<AlbumListFilter, Int>> = Collections.synchronizedList(mutableListOf())
         val aggregationRequests: MutableList<AlbumListFilter> = Collections.synchronizedList(mutableListOf())
 
-        override suspend fun openURI(data: String, config: RepositoryUriConfig): Result<String> {
+        override suspend fun getSiteApi(url: String): Result<String> = Result.failure(IOException("нет ответа"))
+
+        override suspend fun postSiteApi(url: String, data: String, config: RepositoryUriConfig): Result<String> {
             for (filter in listOf(OLD, NEW)) {
-                if (data == getAlbumListWithAggregations(1, filter)) {
+                if (url.endsWith("/album/list_with_aggregations") && data == albumAggregationsRequest(1, filter)) {
                     aggregationRequests += filter
                     return aggregations(filter)
                 }
                 for (page in 1..MAX_PAGE) {
-                    if (data == getAlbumListGraphQL1(page, filter)) {
+                    if (url.endsWith("/album/list") && data == albumListRequest(page, filter)) {
                         listRequests += filter to page
                         return list(filter, page)
                     }
                 }
             }
-            // Справочник категорий, который фасад L запрашивает при создании.
             return Result.failure(IOException("нет ответа"))
         }
     }

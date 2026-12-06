@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
 /** Серверы разделов, имена которых проверяет диагностика DNS: подпись раздела и имя сервера. */
 private val DIAGNOSED_HOSTS: List<Pair<String, String>> = listOf(
     "X" to urlStart,
-    "L" to LusciousEndpoints.API_ANONYMOUS,
+    "L" to LusciousEndpoints.WEB,
     "R" to Route.BASE,
 ).mapNotNull { (section, url) -> runCatching { URI(url).host }.getOrNull()?.let { section to it } }
 

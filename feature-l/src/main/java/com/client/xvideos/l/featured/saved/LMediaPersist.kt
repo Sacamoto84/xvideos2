@@ -18,13 +18,10 @@ import com.client.xvideos.l.net.Luscious
 import com.client.xvideos.l.repository.LusciousEndpoints
 import com.client.xvideos.l.net.L_ALBUM_BUNDLE_CACHE_MAX_AGE_MS
 import com.client.xvideos.l.net.L_ALBUM_BUNDLE_CACHE_SCHEMA_VERSION
-import com.client.xvideos.l.net.graphQl.getAlbumInfo
+import com.client.xvideos.l.net.fetchAlbumDetails
 import com.client.xvideos.l.net.json.LJson
-import com.client.xvideos.l.repository.RepositoryUriConfig
 import io.ktor.client.HttpClient
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonObject
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.defaultRequest
@@ -375,10 +372,7 @@ internal suspend fun lFetchAlbumDetails(luscious: Luscious, albumId: Int): Album
         luscious.repository.deleteAlbumBundleCache(albumId)
     }
 
-    val query = getAlbumInfo(albumId)
-    return luscious.repository.openURI(query, config = RepositoryUriConfig.DIRECT)
-        .getOrNull()
-        ?.parseAlbumDetails()
+    return fetchAlbumDetails(albumId, luscious.repository).getOrNull()
 }
 
 /** Разбирает JSON бандла кэша альбома. */
@@ -386,19 +380,6 @@ private fun String.parseAlbumBundleCache(): LAlbumBundleCache? = runCatching {
     LJson.decodeFromString<LAlbumBundleCache>(this)
 }.onFailure {
     Timber.w(it, "L album bundle cache parse failed")
-}.getOrNull()
-
-/** Разбирает GraphQL-ответ с полями `data.album.get` в [AlbumDetails]. */
-private fun String.parseAlbumDetails(): AlbumDetails? = runCatching {
-    val get = LJson.parseToJsonElement(this).jsonObject["data"]
-        ?.jsonObject
-        ?.get("album")
-        ?.jsonObject
-        ?.get("get")
-        ?: return null
-    LJson.decodeFromJsonElement<AlbumDetails>(get)
-}.onFailure {
-    Timber.w(it, "L album metadata parse failed")
 }.getOrNull()
 
 /* ---------- Сохранение PicsDetails в папку ---------- */

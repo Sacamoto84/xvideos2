@@ -3,7 +3,6 @@ package com.client.xvideos.l.repository
 import com.client.xvideos.l.model.AlbumDetails
 import com.client.xvideos.l.model.PicsDetails
 import com.client.xvideos.l.model.extractAnchorId
-import com.client.xvideos.l.net.graphQl.getFavoritesByDatePictureSet
 import kotlinx.serialization.json.decodeFromJsonElement
 import com.client.xvideos.l.ui.screens.explorer.tab.saved.serverLikes.ScreenLServerLikesSM
 import com.client.xvideos.l.ui.screens.explorer.tab.saved.subscribedAlbums.ScreenLSubscribedAlbumsSM
@@ -35,23 +34,6 @@ class LusciousServerFavoritesTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-    }
-
-    @Test
-    fun `getFavoritesByDatePictureSet generates query without userId when userId is null`() {
-        val queryJson = getFavoritesByDatePictureSet(userId = null, page = 1)
-        assertFalse(queryJson.contains("\$user_id: ID!"))
-        assertFalse(queryJson.contains("\"user_id\""))
-        assertTrue(queryJson.contains("\"operationName\":\"FavoritesByDatePictureSet\""))
-        assertTrue(queryJson.contains("list_by_date(show_likes: \$show_likes)"))
-    }
-
-    @Test
-    fun `getFavoritesByDatePictureSet generates query with userId when userId is provided`() {
-        val queryJson = getFavoritesByDatePictureSet(userId = "12345", page = 2)
-        assertTrue(queryJson.contains("\$user_id: ID!"))
-        assertTrue(queryJson.contains("\"user_id\":\"12345\""))
-        assertTrue(queryJson.contains("list_by_date(user_id: \$user_id, show_likes: \$show_likes)"))
     }
 
     @Test
@@ -237,23 +219,6 @@ class LusciousServerFavoritesTest {
     }
 
     @Test
-    fun `getFavoritesByDatePicture generates query without userId when userId is null`() {
-        val queryJson = com.client.xvideos.l.net.graphQl.getFavoritesByDatePicture(userId = null, page = 1)
-        assertFalse(queryJson.contains("\$user_id: ID!"))
-        assertFalse(queryJson.contains("\"user_id\""))
-        assertTrue(queryJson.contains("\"operationName\":\"FavoritesByDatePicture\""))
-        assertTrue(queryJson.contains("list_by_date(show_likes: \$show_likes)"))
-    }
-
-    @Test
-    fun `getFavoritesByDatePicture generates query with userId when userId is provided`() {
-        val queryJson = com.client.xvideos.l.net.graphQl.getFavoritesByDatePicture(userId = "2470381", page = 1)
-        assertTrue(queryJson.contains("\$user_id: ID!"))
-        assertTrue(queryJson.contains("\"user_id\":\"2470381\""))
-        assertTrue(queryJson.contains("list_by_date(user_id: \$user_id, show_likes: \$show_likes)"))
-    }
-
-    @Test
     fun `FavoritesByDatePicture response with album object correctly decodes PicsDetails`() {
         val sampleResponse = """
         {
@@ -362,77 +327,6 @@ class LusciousServerFavoritesTest {
     }
 
     @Test
-    fun `getFavoriteAdd generates valid GraphQL payload for picture like`() {
-        val payload = com.client.xvideos.l.net.graphQl.getFavoriteAdd(
-            anchorId = "62276966",
-            anchorType = "picture",
-            favoriteType = "like"
-        )
-        assertTrue(payload.contains("\"id\":\"51\""))
-        assertTrue(payload.contains("\"operationName\":\"FavoriteAdd\""))
-        assertTrue(payload.contains("mutation FavoriteAdd(\$input: FavoriteInput!)"))
-        assertTrue(payload.contains("\"anchor_id\":\"62276966\""))
-        assertTrue(payload.contains("\"anchor_type\":\"picture\""))
-        assertTrue(payload.contains("\"favorite_type\":\"like\""))
-    }
-
-    @Test
-    fun `FavoriteAdd success response parses without errors`() {
-        val successResponse = """
-        {
-          "data": {
-            "favorite": {
-              "add_favorite": {
-                "errors": []
-              }
-            }
-          }
-        }
-        """.trimIndent()
-
-        val json = com.client.xvideos.l.net.json.LJson.parseToJsonElement(successResponse) as kotlinx.serialization.json.JsonObject
-        val rootErrors = json["errors"] as? kotlinx.serialization.json.JsonArray
-        assertNull(rootErrors)
-
-        val addFavoriteObj = json["data"]?.let { it as kotlinx.serialization.json.JsonObject }
-            ?.get("favorite")?.let { it as kotlinx.serialization.json.JsonObject }
-            ?.get("add_favorite")?.let { it as kotlinx.serialization.json.JsonObject }
-
-        val mutationErrors = addFavoriteObj?.get("errors") as? kotlinx.serialization.json.JsonArray
-        assertTrue(mutationErrors?.isEmpty() == true)
-    }
-
-    @Test
-    fun `FavoriteAdd mutation error response contains error messages`() {
-        val errorResponse = """
-        {
-          "data": {
-            "favorite": {
-              "add_favorite": {
-                "errors": [
-                  {
-                    "code": "ALREADY_LIKED",
-                    "message": "You have already liked this picture"
-                  }
-                ]
-              }
-            }
-          }
-        }
-        """.trimIndent()
-
-        val json = com.client.xvideos.l.net.json.LJson.parseToJsonElement(errorResponse) as kotlinx.serialization.json.JsonObject
-        val addFavoriteObj = json["data"]?.let { it as kotlinx.serialization.json.JsonObject }
-            ?.get("favorite")?.let { it as kotlinx.serialization.json.JsonObject }
-            ?.get("add_favorite")?.let { it as kotlinx.serialization.json.JsonObject }
-
-        val mutationErrors = addFavoriteObj?.get("errors") as? kotlinx.serialization.json.JsonArray
-        assertEquals(1, mutationErrors?.size)
-        val firstError = mutationErrors?.first() as kotlinx.serialization.json.JsonObject
-        assertEquals("You have already liked this picture", (firstError["message"] as kotlinx.serialization.json.JsonPrimitive).content)
-    }
-
-    @Test
     fun `extractAnchorId extracts ID from id property, url, and fallback`() {
         val picWithId = PicsDetails(id = "62276966")
         assertEquals("62276966", picWithId.extractAnchorId())
@@ -533,120 +427,6 @@ class LusciousServerFavoritesTest {
 
         assertTrue(pictureMatchesSlug(picture, ulid))
         assertTrue(pictureMatchesSlug(picture, ulid.lowercase()))
-    }
-
-    @Test
-    fun `getFavoriteRemove generates valid GraphQL mutation and variables`() {
-        val queryJson = com.client.xvideos.l.net.graphQl.getFavoriteRemove(
-            anchorId = "53066694",
-            anchorType = "picture",
-            favoriteType = "like"
-        )
-
-        val json = com.client.xvideos.l.net.json.LJson.parseToJsonElement(queryJson) as kotlinx.serialization.json.JsonObject
-        assertEquals("9", (json["id"] as kotlinx.serialization.json.JsonPrimitive).content)
-        assertEquals("FavoriteRemove", (json["operationName"] as kotlinx.serialization.json.JsonPrimitive).content)
-
-        val queryStr = (json["query"] as kotlinx.serialization.json.JsonPrimitive).content
-        assertTrue(queryStr.contains("mutation FavoriteRemove"))
-        assertTrue(queryStr.contains("remove_favorite(input: ${'$'}input)"))
-
-        val variables = json["variables"] as kotlinx.serialization.json.JsonObject
-        val input = variables["input"] as kotlinx.serialization.json.JsonObject
-        assertEquals("53066694", (input["anchor_id"] as kotlinx.serialization.json.JsonPrimitive).content)
-        assertEquals("picture", (input["anchor_type"] as kotlinx.serialization.json.JsonPrimitive).content)
-        assertEquals("like", (input["favorite_type"] as kotlinx.serialization.json.JsonPrimitive).content)
-    }
-
-    @Test
-    fun `FavoriteRemove success response parses with empty errors`() {
-        val successResponse = """
-        {
-          "data": {
-            "favorite": {
-              "remove_favorite": {
-                "errors": []
-              }
-            }
-          }
-        }
-        """.trimIndent()
-
-        val json = com.client.xvideos.l.net.json.LJson.parseToJsonElement(successResponse) as kotlinx.serialization.json.JsonObject
-        val removeFavoriteObj = json["data"]?.let { it as kotlinx.serialization.json.JsonObject }
-            ?.get("favorite")?.let { it as kotlinx.serialization.json.JsonObject }
-            ?.get("remove_favorite")?.let { it as kotlinx.serialization.json.JsonObject }
-
-        val mutationErrors = removeFavoriteObj?.get("errors") as? kotlinx.serialization.json.JsonArray
-        assertTrue(mutationErrors?.isEmpty() == true)
-    }
-
-    @Test
-    fun `FavoriteRemove mutation error response contains error messages`() {
-        val errorResponse = """
-        {
-          "data": {
-            "favorite": {
-              "remove_favorite": {
-                "errors": [
-                  {
-                    "code": "NOT_FAVORITED",
-                    "message": "Item is not in favorites"
-                  }
-                ]
-              }
-            }
-          }
-        }
-        """.trimIndent()
-
-        val json = com.client.xvideos.l.net.json.LJson.parseToJsonElement(errorResponse) as kotlinx.serialization.json.JsonObject
-        val removeFavoriteObj = json["data"]?.let { it as kotlinx.serialization.json.JsonObject }
-            ?.get("favorite")?.let { it as kotlinx.serialization.json.JsonObject }
-            ?.get("remove_favorite")?.let { it as kotlinx.serialization.json.JsonObject }
-
-        val mutationErrors = removeFavoriteObj?.get("errors") as? kotlinx.serialization.json.JsonArray
-        assertEquals(1, mutationErrors?.size)
-        val firstError = mutationErrors?.first() as kotlinx.serialization.json.JsonObject
-        assertEquals("Item is not in favorites", (firstError["message"] as kotlinx.serialization.json.JsonPrimitive).content)
-    }
-
-    @Test
-    fun `getFavoriteAdd generates valid GraphQL payload for album like with id 32 and anchor_type album`() {
-        val payload = com.client.xvideos.l.net.graphQl.getFavoriteAdd(
-            anchorId = "587656",
-            anchorType = "album",
-            favoriteType = "like"
-        )
-
-        val json = com.client.xvideos.l.net.json.LJson.parseToJsonElement(payload) as kotlinx.serialization.json.JsonObject
-        assertEquals("32", (json["id"] as kotlinx.serialization.json.JsonPrimitive).content)
-        assertEquals("FavoriteAdd", (json["operationName"] as kotlinx.serialization.json.JsonPrimitive).content)
-
-        val variables = json["variables"] as kotlinx.serialization.json.JsonObject
-        val input = variables["input"] as kotlinx.serialization.json.JsonObject
-        assertEquals("587656", (input["anchor_id"] as kotlinx.serialization.json.JsonPrimitive).content)
-        assertEquals("album", (input["anchor_type"] as kotlinx.serialization.json.JsonPrimitive).content)
-        assertEquals("like", (input["favorite_type"] as kotlinx.serialization.json.JsonPrimitive).content)
-    }
-
-    @Test
-    fun `getFavoriteRemove generates valid GraphQL payload for album unlike`() {
-        val payload = com.client.xvideos.l.net.graphQl.getFavoriteRemove(
-            anchorId = "587656",
-            anchorType = "album",
-            favoriteType = "like"
-        )
-
-        val json = com.client.xvideos.l.net.json.LJson.parseToJsonElement(payload) as kotlinx.serialization.json.JsonObject
-        assertEquals("9", (json["id"] as kotlinx.serialization.json.JsonPrimitive).content)
-        assertEquals("FavoriteRemove", (json["operationName"] as kotlinx.serialization.json.JsonPrimitive).content)
-
-        val variables = json["variables"] as kotlinx.serialization.json.JsonObject
-        val input = variables["input"] as kotlinx.serialization.json.JsonObject
-        assertEquals("587656", (input["anchor_id"] as kotlinx.serialization.json.JsonPrimitive).content)
-        assertEquals("album", (input["anchor_type"] as kotlinx.serialization.json.JsonPrimitive).content)
-        assertEquals("like", (input["favorite_type"] as kotlinx.serialization.json.JsonPrimitive).content)
     }
 
     @Test

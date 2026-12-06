@@ -3,8 +3,6 @@ package com.client.xvideos.l.repository
 import com.client.xvideos.common.util.runCatchingCancellable
 import com.client.xvideos.l.model.AlbumDetails
 import com.client.xvideos.l.model.PicsDetails
-import com.client.xvideos.l.net.graphQl.FavoriteAdd
-import com.client.xvideos.l.net.graphQl.FavoriteRemove
 import com.client.xvideos.l.net.json.LJson
 import com.client.xvideos.l.net.normalizePictureUrls
 import dagger.Binds
@@ -32,6 +30,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,7 +41,7 @@ internal class LSessionRequiredException :
 /**
  * Реализация репозитория серверных подписок и лайков L.
  *
- * Осуществляет взаимодействие с GraphQL API L для синхронизации
+ * Использует REST API L для синхронизации
  * избранных альбомов и лайкнутых картинок пользователя, а также выполнения мутаций
  * добавления и удаления из избранного.
  *
@@ -193,20 +192,7 @@ class LusciousServerFavoritesRepositoryImpl @Inject constructor(
         anchorId: String,
         anchorType: String,
         favoriteType: String
-    ): Result<Unit> {
-        val cleanAnchorId = anchorId.trim()
-        if (cleanAnchorId.isBlank()) {
-            return Result.failure(IllegalArgumentException("anchor_id cannot be blank"))
-        }
-
-        val rawResult = FavoriteAdd(
-            repository = repository,
-            anchorId = cleanAnchorId,
-            anchorType = anchorType,
-            favoriteType = favoriteType
-        )
-        return parseFavoriteMutationResult(rawResult, "add_favorite", "FavoriteAdd")
-    }
+    ): Result<Unit> = changeFavorite("add", anchorId, anchorType, favoriteType)
 
     /**
      * Ищет id картинки на сервере по фрагменту её адреса: листает страницы
@@ -282,55 +268,46 @@ class LusciousServerFavoritesRepositoryImpl @Inject constructor(
         anchorType: String,
         favoriteType: String
     ): Result<Unit> {
-        val cleanAnchorId = anchorId.trim()
-        if (cleanAnchorId.isBlank()) {
-            return Result.failure(IllegalArgumentException("anchor_id cannot be blank"))
-        }
-
-        val rawResult = FavoriteRemove(repository).removeFavorite(
-            anchorId = cleanAnchorId,
-            anchorType = anchorType,
-            favoriteType = favoriteType
-        )
-        return parseFavoriteMutationResult(rawResult, "remove_favorite", "FavoriteRemove")
-            .onSuccess { if (anchorType == "album") _removedAlbumIds.tryEmit(cleanAnchorId) }
+        return changeFavorite("remove", anchorId, anchorType, favoriteType)
+            .onSuccess { if (anchorType.trim() == "album") _removedAlbumIds.tryEmit(anchorId.trim()) }
     }
 
     private val _removedAlbumIds = MutableSharedFlow<String>(extraBufferCapacity = REMOVED_ALBUMS_BUFFER)
 
     override val removedAlbumIds: SharedFlow<String> = _removedAlbumIds.asSharedFlow()
 
-    /**
-     * Разбирает результат мутации добавления/удаления избранного, проверяя ошибки GraphQL и структуры мутации.
-     */
-    private fun parseFavoriteMutationResult(
-        rawResult: Result<String>,
-        mutationField: String,
-        operationLabel: String
+    private suspend fun changeFavorite(
+        action: String,
+        anchorId: String,
+        anchorType: String,
+        favoriteType: String,
     ): Result<Unit> {
-        if (rawResult.isFailure) {
-            return Result.failure(rawResult.exceptionOrNull() ?: IllegalStateException("Request failed"))
+        val cleanAnchorId = anchorId.trim()
+        if (cleanAnchorId.isBlank()) {
+            return Result.failure(IllegalArgumentException("Пустой идентификатор альбома или картинки"))
         }
-
-        return runCatching {
-            val raw = rawResult.getOrThrow()
+        val data = buildJsonObject {
+            put("anchor_id", cleanAnchorId)
+            put("anchor_type", anchorType.trim())
+            put("favorite_type", favoriteType.trim())
+        }.toString()
+        return repository.postSiteMutation("${LusciousEndpoints.REST}favorite/$action", data).mapCatching { raw ->
             val json = LJson.parseToJsonElement(raw).jsonObject
-
-            json["errors"].errorMessagesOrNull("GraphQL error")?.let { throw IllegalStateException(it) }
-
-            json.objectAt("data", "favorite", mutationField)
-                ?.get("errors")
-                .errorMessagesOrNull("Mutation error")
-                ?.let { throw IllegalStateException(it) }
-            Unit
-        }.onFailure { e ->
-            Timber.e("Failed to parse $operationLabel response: ${e.javaClass.simpleName}")
+            val failureMessage = "Сайт L отклонил изменение избранного"
+            json["errors"].errorMessagesOrNull(failureMessage)?.let { error(it) }
+            val status = json["status"].contentOrNull()
+            check(status == null || status == "ok" || status == "success") { failureMessage }
+            when (val apiError = json["error"]) {
+                null, JsonNull -> Unit
+                is JsonPrimitive -> check(apiError.content.isBlank() || apiError.content == "false") { failureMessage }
+                else -> error(failureMessage)
+            }
         }
     }
 }
 
 /**
- * Проверяет соответствие адресов картинки в GraphQL-ответе [picObj] искомому ключу [targetSlug].
+ * Проверяет соответствие адресов картинки в ответе API [picObj] искомому ключу [targetSlug].
  *
  * Ключ должен стоять в адресе целиком, а не частью другого слова или числа.
  * У файла без длинного идентификатора ключ короткий — хвост имени вроде `0012`,

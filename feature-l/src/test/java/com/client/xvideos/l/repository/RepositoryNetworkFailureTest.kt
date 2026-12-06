@@ -60,6 +60,7 @@ class RepositoryNetworkFailureTest {
             AppPath.init(context)
         }
 
+        private const val TEST_URL = "${LusciousEndpoints.REST}album/list"
         private const val API_OK = """{"data":{"a":1}}"""
         private const val WRONG_CREDENTIALS_PAGE =
             "<html><body>The username and/or password you specified are not correct.</body></html>"
@@ -176,17 +177,44 @@ class RepositoryNetworkFailureTest {
     // --- Вход ---
 
     @Test
+    fun `серверное избранное отправляет запрос с cookie и не повторяет сбойную запись`() = runBlocking {
+        val server = FakeServer().apply {
+            login = { respond("<html>welcome</html>", HttpStatusCode.OK, HTML_WITH_SESSION_COOKIE) }
+            api = { request ->
+                if (request.url.encodedPath.endsWith("/add")) {
+                    respond("""{"status":"ok"}""", HttpStatusCode.OK, JSON)
+                } else {
+                    respond("{}", HttpStatusCode.BadGateway, JSON)
+                }
+            }
+        }
+        val favorites = LusciousServerFavoritesRepositoryImpl(repository(server, SavedProfile(CREDENTIALS)))
+
+        assertTrue(favorites.likeAlbum("25").isSuccess)
+        assertTrue(favorites.unlikePicture("42").exceptionOrNull() is LServerErrorException)
+        assertEquals(listOf("/api/v1/favorite/add", "/api/v1/favorite/remove"), server.apiCalls.map { it.url.encodedPath })
+        assertTrue(server.apiCalls.all { it.method == HttpMethod.Post && it.headers[HttpHeaders.Cookie] == SESSION_COOKIE })
+        assertEquals(
+            listOf(
+                """{"anchor_id":"25","anchor_type":"album","favorite_type":"like"}""",
+                """{"anchor_id":"42","anchor_type":"picture","favorite_type":"like"}""",
+            ),
+            server.apiCalls.map { (it.body as TextContent).text },
+        )
+    }
+
+    @Test
     fun `после сбоя сети при входе вход повторяется, когда пауза прошла`() = runBlocking {
         val server = FakeServer().apply { login = { throw UnknownHostException("нет сети") } }
         val repository = repository(server, SavedProfile(CREDENTIALS))
 
-        repository.openURI(query("A"))
-        server.login = FakeServer.LOGIN_OK
+        repository.postSiteApi(TEST_URL, query("A"))
+        server.login = { respond("<html>welcome</html>", HttpStatusCode.OK, HTML_WITH_SESSION_COOKIE) }
         now += L_LOGIN_RETRY_INTERVAL_MS
-        repository.openURI(query("B"))
+        repository.postSiteApi(TEST_URL, query("B"))
 
         assertEquals(2, server.loginCalls.get())
-        assertEquals(LusciousEndpoints.API + "?operationName=B", server.apiCalls.last().url.toString())
+        assertEquals(SESSION_COOKIE, server.apiCalls.last().headers[HttpHeaders.Cookie])
     }
 
     @Test
@@ -194,9 +222,9 @@ class RepositoryNetworkFailureTest {
         val server = FakeServer().apply { login = { throw UnknownHostException("нет сети") } }
         val repository = repository(server, SavedProfile(CREDENTIALS))
 
-        repository.openURI(query("A"))
+        repository.postSiteApi(TEST_URL, query("A"))
         now += L_LOGIN_RETRY_INTERVAL_MS - 1
-        repository.openURI(query("B"))
+        repository.postSiteApi(TEST_URL, query("B"))
 
         assertEquals(1, server.loginCalls.get())
     }
@@ -208,9 +236,9 @@ class RepositoryNetworkFailureTest {
         }
         val repository = repository(server, SavedProfile(CREDENTIALS))
 
-        repository.openURI(query("A"))
+        repository.postSiteApi(TEST_URL, query("A"))
         now += L_LOGIN_RETRY_INTERVAL_MS
-        repository.openURI(query("B"))
+        repository.postSiteApi(TEST_URL, query("B"))
 
         assertEquals(2, server.loginCalls.get())
     }
@@ -222,9 +250,9 @@ class RepositoryNetworkFailureTest {
         }
         val repository = repository(server, SavedProfile(CREDENTIALS))
 
-        repository.openURI(query("A"))
+        repository.postSiteApi(TEST_URL, query("A"))
         now += L_LOGIN_RETRY_INTERVAL_MS
-        repository.openURI(query("B"))
+        repository.postSiteApi(TEST_URL, query("B"))
 
         assertEquals(1, server.loginCalls.get())
     }
@@ -239,9 +267,9 @@ class RepositoryNetworkFailureTest {
         val notices = mutableListOf<String>()
         val repository = repository(server, SavedProfile(CREDENTIALS), notices)
 
-        repository.openURI(query("A"))
+        repository.postSiteApi(TEST_URL, query("A"))
 
-        assertEquals("после отказа запрос идёт анонимно", HttpMethod.Get, server.apiCalls.single().method)
+        assertNull("после отказа запрос идёт анонимно", server.apiCalls.single().headers[HttpHeaders.Cookie])
         assertEquals("об отказе входа сообщается", 1, notices.size)
     }
 
@@ -252,9 +280,9 @@ class RepositoryNetworkFailureTest {
         }
         val repository = repository(server, SavedProfile(CREDENTIALS))
 
-        repository.openURI(query("A"))
+        repository.postSiteApi(TEST_URL, query("A"))
         now += L_LOGIN_RETRY_INTERVAL_MS
-        repository.openURI(query("B"))
+        repository.postSiteApi(TEST_URL, query("B"))
 
         assertEquals(2, server.loginCalls.get())
     }
@@ -265,9 +293,9 @@ class RepositoryNetworkFailureTest {
         val notices = mutableListOf<String>()
         val repository = repository(server, SavedProfile(CREDENTIALS), notices)
 
-        repository.openURI(query("A"))
+        repository.postSiteApi(TEST_URL, query("A"))
         now += L_LOGIN_RETRY_INTERVAL_MS
-        repository.openURI(query("B"))
+        repository.postSiteApi(TEST_URL, query("B"))
 
         assertEquals(1, notices.size)
     }
@@ -276,17 +304,17 @@ class RepositoryNetworkFailureTest {
 
     @Test
     fun `после очистки логина и пароля запросы идут анонимно`() = runBlocking {
-        val server = FakeServer()
+        val server = FakeServer().apply { login = { respond("<html>welcome</html>", HttpStatusCode.OK, HTML_WITH_SESSION_COOKIE) } }
         val saved = SavedProfile(CREDENTIALS)
         val repository = repository(server, saved)
 
-        repository.openURI(query("A"))
+        repository.postSiteApi(TEST_URL, query("A"))
         saved.save(UserProfile())
-        repository.openURI(query("B"))
+        repository.postSiteApi(TEST_URL, query("B"))
 
         assertEquals("выход не должен обращаться ко входу", 1, server.loginCalls.get())
-        assertEquals("до выхода запрос идёт от вошедшего", HttpMethod.Post, server.apiCalls.first().method)
-        assertEquals("после выхода запрос идёт анонимно", HttpMethod.Get, server.apiCalls.last().method)
+        assertEquals("до выхода запрос идёт от вошедшего", SESSION_COOKIE, server.apiCalls.first().headers[HttpHeaders.Cookie])
+        assertNull("после выхода запрос идёт анонимно", server.apiCalls.last().headers[HttpHeaders.Cookie])
     }
 
     @Test
@@ -297,11 +325,11 @@ class RepositoryNetworkFailureTest {
         val saved = SavedProfile(CREDENTIALS)
         val repository = repository(server, saved)
 
-        repository.openURI(query("A"))
+        repository.postSiteApi(TEST_URL, query("A"))
         // Как в настройках: «Выйти» и «Войти» идут подряд, запросов между ними нет.
         saved.save(UserProfile())
         saved.save(CREDENTIALS)
-        repository.openURI(query("B"))
+        repository.postSiteApi(TEST_URL, query("B"))
 
         assertEquals(2, server.loginCalls.get())
     }
@@ -314,10 +342,10 @@ class RepositoryNetworkFailureTest {
         val saved = SavedProfile(CREDENTIALS)
         val repository = repository(server, saved)
 
-        repository.openURI(query("A"))
+        repository.postSiteApi(TEST_URL, query("A"))
         saved.save(UserProfile())
         saved.save(CREDENTIALS.copy(email = "other@example.com"))
-        repository.openURI(query("B"))
+        repository.postSiteApi(TEST_URL, query("B"))
 
         assertEquals("cookie сессии не дошла до запроса вошедшего", SESSION_COOKIE, server.apiCalls.first().headers[HttpHeaders.Cookie])
         assertEquals(2, server.loginRequests.size)
@@ -335,19 +363,19 @@ class RepositoryNetworkFailureTest {
         val saved = SavedProfile(CREDENTIALS)
         val repository = repository(server, saved)
 
-        repository.openURI(query("A"))
+        repository.postSiteApi(TEST_URL, query("A"))
         // «Выйти» и «Войти» другим аккаунтом подряд; его вход срывается по сети,
         // и клиент остаётся не вошедшим.
         saved.save(UserProfile())
         saved.save(CREDENTIALS.copy(email = "other@example.com"))
         server.login = { throw UnknownHostException("нет сети") }
-        repository.openURI(query("B"))
+        repository.postSiteApi(TEST_URL, query("B"))
         // Снова «Выйти», запрос видит пустой профиль, затем входит третий аккаунт.
         saved.save(UserProfile())
-        repository.openURI(query("C"))
+        repository.postSiteApi(TEST_URL, query("C"))
         saved.save(CREDENTIALS.copy(email = "third@example.com"))
         server.login = FakeServer.LOGIN_OK
-        repository.openURI(query("D"))
+        repository.postSiteApi(TEST_URL, query("D"))
 
         assertEquals(3, server.loginRequests.size)
         assertNull(
@@ -366,13 +394,13 @@ class RepositoryNetworkFailureTest {
         val repository = repository(server, saved, onClientCreated = { clientsCreated.update { it + 1 } })
 
         // Сервер ответил HTML-проверкой: признак поднят, запрос ждёт паузу перед повтором.
-        val challenged = async(Dispatchers.Default) { repository.openURI(query("A")) }
+        val challenged = async(Dispatchers.Default) { repository.postSiteApi(TEST_URL, query("A")) }
         repository.protectionUiState.first { it.active }
         challenged.cancel()
         challenged.join()
 
         saved.save(UserProfile())
-        val afterLogout = async(Dispatchers.Default) { repository.openURI(query("B")) }
+        val afterLogout = async(Dispatchers.Default) { repository.postSiteApi(TEST_URL, query("B")) }
         // Второй клиент создаёт выход: с этой точки сброс сессии заведомо идёт,
         // и признаку хватает короткого ожидания, чтобы погаснуть, если его гасят.
         clientsCreated.first { it == 2 }
@@ -391,19 +419,19 @@ class RepositoryNetworkFailureTest {
         val saved = SavedProfile(CREDENTIALS)
         var interrupted: Job? = null
         val repository = repository(server, saved, onClientCreated = { interrupted?.cancel() })
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
 
         // Запрос отменяется в тот момент, когда выход уже сменил клиент, но кэш
         // ещё не очищен. Смена клиента и очистка кэша — одно неделимое
         // действие: между ними нет точки, где отмена остановила бы выход.
         saved.save(UserProfile())
-        val request = launch(Dispatchers.Default, start = CoroutineStart.LAZY) { repository.openURI(query("B")) }
+        val request = launch(Dispatchers.Default, start = CoroutineStart.LAZY) { repository.postSiteApi(TEST_URL, query("B")) }
         interrupted = request
         request.join()
         interrupted = null
         assertTrue("запрос должен быть отменён при смене клиента", request.isCancelled)
 
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
 
         assertEquals(
             "ответ вошедшего остался в кэше и отдан после выхода",
@@ -417,10 +445,10 @@ class RepositoryNetworkFailureTest {
         val server = FakeServer().apply { login = { throw UnknownHostException("нет сети") } }
         val repository = repository(server, SavedProfile(CREDENTIALS))
 
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
         server.login = FakeServer.LOGIN_OK
         now += L_LOGIN_RETRY_INTERVAL_MS
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
 
         assertEquals(2, server.apiCalls.size)
     }
@@ -431,9 +459,9 @@ class RepositoryNetworkFailureTest {
         val saved = SavedProfile(CREDENTIALS)
         val repository = repository(server, saved)
 
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
         saved.save(CREDENTIALS.copy(email = "other@example.com"))
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
 
         assertEquals(2, server.apiCalls.size)
     }
@@ -444,15 +472,15 @@ class RepositoryNetworkFailureTest {
         val saved = SavedProfile(CREDENTIALS)
         val repository = repository(server, saved)
 
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
         // Вход нового аккаунта срывается: кэш после входа не чистится, и ответ
         // прежнего аккаунта убирает только сброс сессии по номеру записи.
         server.login = { throw UnknownHostException("нет сети") }
         saved.save(CREDENTIALS.copy(email = "other@example.com"))
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
 
         assertEquals(2, server.apiCalls.size)
-        assertEquals("второй запрос идёт анонимно", HttpMethod.Get, server.apiCalls.last().method)
+        assertNull("второй запрос идёт анонимно", server.apiCalls.last().headers[HttpHeaders.Cookie])
     }
 
     @Test
@@ -461,9 +489,9 @@ class RepositoryNetworkFailureTest {
         val saved = SavedProfile(CREDENTIALS)
         val repository = repository(server, saved)
 
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
         saved.save(UserProfile())
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
 
         assertEquals(2, server.apiCalls.size)
     }
@@ -473,8 +501,8 @@ class RepositoryNetworkFailureTest {
         val server = FakeServer()
         val repository = repository(server)
 
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
 
         assertEquals(1, server.apiCalls.size)
     }
@@ -497,12 +525,12 @@ class RepositoryNetworkFailureTest {
         val repository = repository(server, SavedProfile(CREDENTIALS))
 
         // Анонимный запрос ушёл и ждёт ответа.
-        val inFlight = async(Dispatchers.Default) { repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM) }
+        val inFlight = async(Dispatchers.Default) { repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM) }
         anonymousSent.await()
         // Соседний запрос тем временем выполняет вход — кэш при этом очищается.
         server.login = FakeServer.LOGIN_OK
         now += L_LOGIN_RETRY_INTERVAL_MS
-        val afterLogin = async(Dispatchers.Default) { repository.openURI(query("B")) }
+        val afterLogin = async(Dispatchers.Default) { repository.postSiteApi(TEST_URL, query("B")) }
         while (server.loginCalls.get() < 2) delay(10)
         delay(200)
         // Анонимный ответ приходит уже после очистки.
@@ -510,7 +538,7 @@ class RepositoryNetworkFailureTest {
         inFlight.await()
         afterLogin.await()
 
-        repository.openURI(query("A"), RepositoryUriConfig.CACHE_RAM)
+        repository.postSiteApi(TEST_URL, query("A"), RepositoryUriConfig.CACHE_RAM)
 
         assertEquals(
             "анонимный ответ остался в кэше и отдан вошедшему",
@@ -525,7 +553,7 @@ class RepositoryNetworkFailureTest {
     fun `без сети ошибка приходит с первой попытки`() = runBlocking {
         val server = FakeServer().apply { api = { throw UnknownHostException("нет сети") } }
 
-        val error = repository(server).openURI(query("A")).exceptionOrNull()
+        val error = repository(server).postSiteApi(TEST_URL, query("A")).exceptionOrNull()
 
         assertTrue("ожидалась UnknownHostException, пришло $error", error is UnknownHostException)
         assertEquals(1, server.apiCalls.size)
@@ -535,7 +563,7 @@ class RepositoryNetworkFailureTest {
     fun `таймаут соединения не повторяется`() = runBlocking {
         val server = FakeServer().apply { api = { throw SocketTimeoutException("timeout") } }
 
-        val error = repository(server).openURI(query("A")).exceptionOrNull()
+        val error = repository(server).postSiteApi(TEST_URL, query("A")).exceptionOrNull()
 
         assertTrue("ожидалась SocketTimeoutException, пришло $error", error is SocketTimeoutException)
         assertEquals(1, server.apiCalls.size)
@@ -551,7 +579,7 @@ class RepositoryNetworkFailureTest {
             }
         }
 
-        val result = repository(server).openURI(query("A"))
+        val result = repository(server).postSiteApi(TEST_URL, query("A"))
 
         assertEquals(API_OK, result.getOrNull())
         assertEquals(2, server.apiCalls.size)
@@ -563,7 +591,7 @@ class RepositoryNetworkFailureTest {
             api = { respond(SERVER_ERROR_PAGE, HttpStatusCode.BadGateway, HTML) }
         }
 
-        val error = repository(server, backoffMs = 1).openURI(query("A")).exceptionOrNull()
+        val error = repository(server, backoffMs = 1).postSiteApi(TEST_URL, query("A")).exceptionOrNull()
 
         assertTrue("ожидалась LServerErrorException, пришло $error", error is LServerErrorException)
         assertEquals(6, server.apiCalls.size)
@@ -575,7 +603,7 @@ class RepositoryNetworkFailureTest {
         val firstAnswered = CompletableDeferred<Unit>()
         val server = FakeServer().apply {
             api = { request ->
-                val isFirst = request.url.parameters["operationName"] == "A" && failed.compareAndSet(false, true)
+                val isFirst = request.operation() == "A" && failed.compareAndSet(false, true)
                 if (isFirst) {
                     firstAnswered.complete(Unit)
                     respond(SERVER_ERROR_PAGE, HttpStatusCode.BadGateway, HTML)
@@ -586,12 +614,12 @@ class RepositoryNetworkFailureTest {
         }
         val repository = repository(server)
 
-        val first = async(Dispatchers.Default) { repository.openURI(query("A")) }
+        val first = async(Dispatchers.Default) { repository.postSiteApi(TEST_URL, query("A")) }
         firstAnswered.await()
-        val second = async(Dispatchers.Default) { repository.openURI(query("B")) }
+        val second = async(Dispatchers.Default) { repository.postSiteApi(TEST_URL, query("B")) }
 
         assertTrue(first.await().isSuccess)
         assertTrue(second.await().isSuccess)
-        assertEquals(listOf("A", "B", "A"), server.apiCalls.map { it.url.parameters["operationName"] })
+        assertEquals(listOf("A", "B", "A"), server.apiCalls.map { it.operation() })
     }
 }

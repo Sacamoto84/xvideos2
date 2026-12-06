@@ -4,7 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import com.client.xvideos.common.util.replaceWith
 import com.client.xvideos.l.model.AlbumListTopHits
-import com.client.xvideos.l.net.graphQl.getAlbumListTopHitsQuery
+import com.client.xvideos.l.repository.LusciousEndpoints
 import com.client.xvideos.l.net.json.LJson
 import com.client.xvideos.l.repository.Repository
 import com.client.xvideos.l.repository.toLUserMessage
@@ -18,14 +18,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonArray
 import timber.log.Timber
 
 /**
  * Загрузчик и реактивный держатель топовых популярных альбомов L (Top Hits).
  *
- * Выполняет запрос `getAlbumListTopHitsQuery()` и заполняет snapshot-список [items].
+ * Загружает подборки через API сайта и заполняет snapshot-список [items].
  * О сбое сообщает [loadError] — экран показывает его вместе с кнопкой повтора.
  *
  * @property repository Репозиторий сетевых запросов.
@@ -60,21 +59,19 @@ class AlbumTopHitsImpl(
         loadJob = scope.launch(Dispatchers.IO) {
             val list = try {
                 Timber.d("getAlbumTopHits")
-                val query = getAlbumListTopHitsQuery()
-                val raw = repository.openURI(query).getOrElse { error ->
+                val url = "${LusciousEndpoints.REST}album/list_top_hits"
+                val raw = repository.postSiteApi(url, albumTopHitsRequest()).getOrElse { error ->
                     // Раньше отказ молча оставлял вкладку пустой.
                     _loadError.value = error.toLUserMessage()
                     return@launch
                 }
-                if (raw.isBlank()) return@launch
-                val json = LJson.parseToJsonElement(raw).jsonObject
-                val get =
-                    json["data"]?.jsonObject?.get("album")?.jsonObject?.get("list_top_hits")?.jsonArray
-                get?.mapNotNull { element ->
+                val sections = LJson.parseToJsonElement(raw) as? JsonArray
+                    ?: error("Сайт L вернул ответ без списка топ-подборок")
+                sections.mapNotNull { element ->
                     runCatching { LJson.decodeFromJsonElement<AlbumListTopHits>(element) }
                         .onFailure { Timber.w("getAlbumTopHits: раздел не разобран и пропущен: ${it.javaClass.simpleName}") }
                         .getOrNull()
-                }.orEmpty()
+                }
             } catch (t: CancellationException) {
                 throw t
             } catch (t: Throwable) {

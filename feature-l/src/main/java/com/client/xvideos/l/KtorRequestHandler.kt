@@ -130,49 +130,12 @@ class KtorRequestHandler(
         }
     }
 
-    /**
-     * Выполняет HTTP POST-запрос с телом в формате `application/json` (используется для GraphQL).
-     *
-     * @param url Целевой URL GraphQL endpoint.
-     * @param data Сырая строка JSON запроса.
-     */
-    suspend fun postJson(url: String, data: String): LHttpResponse {
-        return client.post {
-            url(graphQlPostUrl(url, data))
-            header(REQUESTED_WITH_HEADER, REQUESTED_WITH_XHR)
-            contentType(ContentType.Application.Json)
-            setBody(TextContent(data, ContentType.Application.Json))
-        }.toLResponse()
-    }
-
-    /**
-     * Анонимный GraphQL-запрос так же, как его шлёт сайт: GET с запросом в URL
-     * ([anonymousGraphQlGetUrl]), без cookies, с `X-Requested-With`. Такие
-     * ответы кэширует Cloudflare. Мутации и слишком длинные запросы идут POST
-     * на тот же адрес с `?operationName=` — тоже как у сайта и тоже без cookies.
-     *
-     * @param endpoint Анонимный GraphQL endpoint.
-     * @param data Сырая строка JSON запроса.
-     */
-    suspend fun graphQlAnonymous(endpoint: String, data: String): LHttpResponse {
-        val getUrl = anonymousGraphQlGetUrl(endpoint, data)
-        val response = if (getUrl != null) {
-            anonymousClient.get(getUrl) {
-                header(REQUESTED_WITH_HEADER, REQUESTED_WITH_XHR)
-            }
-        } else {
-            anonymousClient.post(graphQlPostUrl(endpoint, data)) {
-                header(REQUESTED_WITH_HEADER, REQUESTED_WITH_XHR)
-                contentType(ContentType.Application.Json)
-                setBody(TextContent(data, ContentType.Application.Json))
-            }
-        }
-        return response.toLResponse()
-    }
-
     internal suspend fun getSiteApi(url: String): LHttpResponse {
         val sessionClient = if (loggedIn) client else anonymousClient
-        return sessionClient.get(url).toLResponse()
+        return sessionClient.get(url) {
+            header(REQUESTED_WITH_HEADER, REQUESTED_WITH_XHR)
+            header(HttpHeaders.Accept, ContentType.Application.Json.toString())
+        }.toLResponse()
     }
 
     internal suspend fun postSiteApi(url: String, data: String): LHttpResponse {
@@ -180,6 +143,8 @@ class KtorRequestHandler(
         return sessionClient.post(url) {
             header(REQUESTED_WITH_HEADER, REQUESTED_WITH_XHR)
             header(HttpHeaders.Accept, ContentType.Application.Json.toString())
+            header(HttpHeaders.Origin, WEB)
+            header(HttpHeaders.Referrer, "$WEB/")
             contentType(ContentType.Application.Json)
             setBody(TextContent(data, ContentType.Application.Json))
         }.toLResponse()
@@ -344,7 +309,7 @@ class KtorRequestHandler(
 }
 
 /**
- * Ответ на GraphQL-запрос как есть. Повторить его, счесть отказом сервера или
+ * Ответ на HTTP-запрос как есть. Повторить его, счесть отказом сервера или
  * отдать тело решает [Repository][com.client.xvideos.l.repository.Repository].
  *
  * @property statusCode HTTP-код ответа.
@@ -359,9 +324,9 @@ class LHttpResponse(
      *
      * @throws LServerErrorException сервер ответил 5xx, и это не проверка Cloudflare (та бывает и с кодом 503).
      */
-    fun bodyOrServerError(requireSuccess: Boolean = false): String {
+    fun bodyOrServerError(): String {
         if (statusCode in SERVER_ERROR_CODES && !isCloudflareChallenge) throw LServerErrorException(statusCode)
-        if (requireSuccess && statusCode !in 200..299 && !isCloudflareChallenge) {
+        if (statusCode !in 200..299 && !isCloudflareChallenge) {
             error("Сайт L отклонил запрос (HTTP $statusCode)")
         }
         return body
@@ -375,79 +340,6 @@ private val CLIENT_ERROR_CODES = 400..499
 
 private const val REQUESTED_WITH_HEADER = "X-Requested-With"
 private const val REQUESTED_WITH_XHR = "XMLHttpRequest"
-
-/** Предел длины GET-URL: длиннее сервер может ответить 414, такой запрос идёт POST. */
-private const val MAX_ANONYMOUS_GET_URL_LENGTH = 8000
-
-private val WHITESPACE_REGEX = Regex("\\s+")
-private val MUTATION_REGEX = Regex("^\\s*mutation\\b")
-private const val HEX_DIGITS = "0123456789ABCDEF"
-
-/** Символы, которые `encodeURIComponent` оставляет как есть (кроме латиницы и цифр). */
-private const val URI_COMPONENT_SAFE = "-_.!~*'()"
-
-/** Символы, которые `URLSearchParams` оставляет как есть (кроме латиницы и цифр). */
-private const val FORM_URLENCODED_SAFE = "*-._"
-
-/** Разобранное тело GraphQL-запроса; [variables] — компактный JSON, как `JSON.stringify`. */
-private class GraphQlRequest(val operationName: String, val query: String, val variables: String)
-
-private fun parseGraphQlRequest(data: String): GraphQlRequest? {
-    val json = runCatching { LJson.parseToJsonElement(data) as? JsonObject }.getOrNull() ?: return null
-    val query = (json["query"] as? JsonPrimitive)?.contentOrNull ?: return null
-    return GraphQlRequest(
-        operationName = (json["operationName"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
-        query = query,
-        variables = (json["variables"] ?: JsonObject(emptyMap())).toString(),
-    )
-}
-
-/**
- * URL анонимного GET-запроса GraphQL байт в байт как у сайта
- * (`AnansiFetch.graphql_url_from_params`): параметры `operationName`, `query`,
- * `variables` в этом порядке; пробельные символы запроса схлопнуты в один
- * пробел, текст пропущен через `encodeURIComponent`, затем все параметры —
- * через `URLSearchParams`, поэтому текст запроса закодирован дважды. Ключ
- * кэша Cloudflare — полный URL: расхождение в одном символе означает промах.
- *
- * @return `null` для мутации, неразобранного тела или слишком длинного URL — такой запрос идёт POST.
- */
-internal fun anonymousGraphQlGetUrl(endpoint: String, data: String): String? {
-    val request = parseGraphQlRequest(data) ?: return null
-    if (MUTATION_REGEX.containsMatchIn(request.query)) return null
-    val query = WHITESPACE_REGEX.replace(request.query, " ")
-    val url = buildString {
-        append(endpoint)
-        append("?operationName=").append(formUrlEncode(request.operationName))
-        append("&query=").append(formUrlEncode(encodeUriComponent(query)))
-        append("&variables=").append(formUrlEncode(request.variables))
-    }
-    return url.takeIf { it.length <= MAX_ANONYMOUS_GET_URL_LENGTH }
-}
-
-/** Адрес POST: имя операции в URL, как в `fetch_as_post`. */
-private fun graphQlPostUrl(endpoint: String, data: String): String {
-    val operationName = parseGraphQlRequest(data)?.operationName.orEmpty()
-    return if (operationName.isEmpty()) endpoint else "$endpoint?operationName=${formUrlEncode(operationName)}"
-}
-
-/** JavaScript `encodeURIComponent`. */
-private fun encodeUriComponent(value: String): String = percentEncode(value, URI_COMPONENT_SAFE, spaceAsPlus = false)
-
-/** Сериализатор `application/x-www-form-urlencoded` из `URLSearchParams`. */
-private fun formUrlEncode(value: String): String = percentEncode(value, FORM_URLENCODED_SAFE, spaceAsPlus = true)
-
-private fun percentEncode(value: String, safe: String, spaceAsPlus: Boolean): String = buildString {
-    for (byte in value.encodeToByteArray()) {
-        val code = byte.toInt() and 0xFF
-        val char = code.toChar()
-        when {
-            code < 0x80 && (char in 'A'..'Z' || char in 'a'..'z' || char in '0'..'9' || char in safe) -> append(char)
-            spaceAsPlus && char == ' ' -> append('+')
-            else -> append('%').append(HEX_DIGITS[code shr 4]).append(HEX_DIGITS[code and 0xF])
-        }
-    }
-}
 
 /**
  * Страница проверки Cloudflare («Just a moment...», managed challenge), а не

@@ -3,15 +3,14 @@ package com.client.xvideos.l.net
 import com.client.xvideos.l.model.Album
 import com.client.xvideos.l.model.AlbumListFilter
 import com.client.xvideos.l.model.FacetCollectionInfo
-import com.client.xvideos.l.net.graphQl.getAlbumListGraphQL1
-import com.client.xvideos.l.net.graphQl.getAlbumListWithAggregations
 import com.client.xvideos.l.net.json.LJson
+import com.client.xvideos.l.repository.LusciousEndpoints
 import com.client.xvideos.l.repository.Repository
 import com.client.xvideos.l.repository.RepositoryUriConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -110,9 +109,8 @@ suspend fun getAlbumListAggregationsImpl(page: Int, filterIn: AlbumListFilter?, 
     try {
         Timber.d("getAlbumListAggregations $page")
 
-        val query = getAlbumListWithAggregations(page, filter)
-
-        val result = repository.openURI(query)
+        val data = albumAggregationsRequest(page, filter)
+        val result = repository.postSiteApi("${LusciousEndpoints.REST}album/list_with_aggregations", data)
         if (result.isFailure) {
             Timber.w("getAlbumListAggregations error ${result.exceptionOrNull()?.javaClass?.simpleName}")
             return Result.failure(result.exceptionOrNull() ?: IllegalStateException("Failed to load album aggregations"))
@@ -120,26 +118,15 @@ suspend fun getAlbumListAggregationsImpl(page: Int, filterIn: AlbumListFilter?, 
 
         val res = result.getOrThrow()
         val json = LJson.parseToJsonElement(res).jsonObject
-        val get = json["data"]?.jsonObject?.get("album")?.jsonObject?.get("list_with_aggregations")?.jsonObject
-        val aggregations = get?.get("aggregations")?.jsonArray
+        val aggregations = json["aggregations"] as? JsonArray
+            ?: error("Сайт L вернул ответ без счётчиков фильтров")
 
-        if (aggregations != null) {
-            for (el in aggregations) {
-                val obj = el as? JsonObject ?: continue
-                when (obj["field"]?.jsonObject?.get("short_name")?.jsonPrimitive?.contentOrNull) {
-                    "genre_ids" -> {
-                        filterGenreStateCount = decodeAggregationValues(obj)
-                        Timber.d("getAlbumListAggregations list size: ${filterGenreStateCount.size}")
-                    }
-                    "tagged" -> {
-                        filterTaggedStateCount = decodeAggregationValues(obj)
-                        Timber.d("getAlbumListAggregations list Tagged size: ${filterTaggedStateCount.size}")
-                    }
-                    "picture_count_rank" -> {
-                        filterPictureCountStateCount = decodeAggregationValues(obj)
-                        Timber.d("getAlbumListAggregations list filterPictureCountStateCount size: ${filterPictureCountStateCount.size}")
-                    }
-                }
+        for (element in aggregations) {
+            val obj = element as? JsonObject ?: continue
+            when (obj["field"]?.jsonObject?.get("short_name")?.jsonPrimitive?.contentOrNull) {
+                "genre_ids" -> filterGenreStateCount = decodeAggregationValues(obj)
+                "tagged" -> filterTaggedStateCount = decodeAggregationValues(obj)
+                "picture_count_rank" -> filterPictureCountStateCount = decodeAggregationValues(obj)
             }
         }
     } catch (e: CancellationException) {
@@ -196,9 +183,9 @@ suspend fun getAlbumListImpl(
     try {
         Timber.d("getAlbumList $page")
         val filter = filterIn ?: AlbumListFilter()
-        val query = getAlbumListGraphQL1(page, filter)
-
-        val result = repository.openURI(query, config = RepositoryUriConfig.CACHE_RAM )
+        val url = "${LusciousEndpoints.REST}album/list"
+        val data = albumListRequest(page, filter)
+        val result = repository.postSiteApi(url, data, RepositoryUriConfig.CACHE_RAM)
 
         if (result.isFailure) {
             Timber.w("getAlbumList error: ${result.exceptionOrNull()?.javaClass?.simpleName}")
@@ -207,8 +194,7 @@ suspend fun getAlbumListImpl(
         val parsed = parseAlbumListResponse(result.getOrThrow(), filter, page)
         if (parsed.isFailure) {
             Timber.w("getAlbumList parse error: ${parsed.exceptionOrNull()?.javaClass?.simpleName}")
-            repository.deleteCache(query, RepositoryUriConfig.CACHE_RAM)
-            repository.deleteCache(query, RepositoryUriConfig.CACHE_ROM)
+            repository.deleteSitePostCache(url, data, RepositoryUriConfig.CACHE_RAM)
             return Result.failure(parsed.exceptionOrNull() ?: IllegalStateException("getAlbumList parse error"))
         }
 
@@ -222,7 +208,7 @@ suspend fun getAlbumListImpl(
 }
 
 /**
- * Разбирает GraphQL ответ со списком альбомов.
+ * Разбирает ответ REST со списком альбомов.
  */
 private fun parseAlbumListResponse(
     response: String,
@@ -230,28 +216,11 @@ private fun parseAlbumListResponse(
     page: Int
 ): Result<AlbumListImplInfoAndList> = runCatching {
     val json = LJson.parseToJsonElement(response).jsonObject
-    val errors = json["errors"]?.takeIf { it !is JsonNull }?.jsonArray
-    if (!errors.isNullOrEmpty()) {
-        val errorMsg = errors.firstOrNull()?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
-            ?: "GraphQL error loading album list"
-        error(errorMsg)
-    }
+    val infoJson = json["info"] as? JsonObject
+        ?: error("Сайт L вернул список альбомов без данных о страницах")
 
-    val listJson = json["data"]
-        ?.jsonObject
-        ?.get("album")
-        ?.jsonObject
-        ?.get("list")
-        ?.jsonObject
-        ?: error("AlbumList response missing data.album.list")
-
-    val infoJson = listJson["info"]
-        ?.jsonObject
-        ?: error("AlbumList response missing data.album.list.info")
-
-    val itemsJson = listJson["items"]
-        ?.jsonArray
-        ?: error("AlbumList response missing data.album.list.items")
+    val itemsJson = json["items"] as? JsonArray
+        ?: error("Сайт L вернул ответ без списка альбомов")
 
     val info = LJson.decodeFromJsonElement<FacetCollectionInfo>(infoJson)
     val items = if (itemsJson.isEmpty()) {
@@ -269,6 +238,7 @@ private fun parseAlbumListResponse(
         if (list.size != itemsJson.size) {
             Timber.w("getAlbumList page $page: разобрано ${list.size} из ${itemsJson.size} альбомов")
         }
+        check(list.isNotEmpty()) { "Сайт L вернул список альбомов в неожиданном формате" }
         list
     }
 

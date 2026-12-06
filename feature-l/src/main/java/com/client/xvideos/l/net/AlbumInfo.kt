@@ -5,7 +5,6 @@ import com.client.xvideos.common.snackbar.SnackBar
 import com.client.xvideos.common.util.runCatchingCancellable
 import com.client.xvideos.l.model.AlbumDetails
 import com.client.xvideos.l.model.isLFavoriteLikeStatus
-import com.client.xvideos.l.net.graphQl.getAlbumInfo
 import com.client.xvideos.l.repository.Repository
 import com.client.xvideos.l.repository.LusciousEndpoints
 import com.client.xvideos.l.repository.RepositoryUriConfig
@@ -22,21 +21,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import timber.log.Timber
 
 internal data class LAlbumServerFavorite(val profileRevision: Int, val selected: Boolean)
+
+internal suspend fun fetchAlbumDetails(albumId: Int, repository: Repository): Result<AlbumDetails> =
+    repository.getSiteApi("${LusciousEndpoints.REST}album/get?id=$albumId").mapCatching { raw ->
+        LJson.decodeFromString<AlbumDetails>(raw).also { album ->
+            check(album.numericId == albumId.toLong() && albumId > 0) {
+                "Сайт L вернул ответ без данных альбома №$albumId"
+            }
+        }
+    }
 
 /**
  * Менеджер загрузки подробной информации об альбоме (метаданные + список изображений).
  *
  * Координирует:
- * - Загрузку метаданных альбома [AlbumDetails] через GraphQL [getAlbumInfo].
+ * - Загрузку метаданных альбома [AlbumDetails] через [fetchAlbumDetails].
  * - Восстановление и сохранение полного бандла из локального кэша ([restoreBundleIfFresh], [cacheBundleIfComplete]).
  * - Постраничную подгрузку картинок альбома через [AlbumPicsDetails].
  *
@@ -194,8 +196,7 @@ class AlbumInfo(
     }
 
     private suspend fun loadNetworkDetails(): Result<AlbumDetails> =
-        repository.openURI(getAlbumInfo(id), config = RepositoryUriConfig.DIRECT)
-            .mapCatching { parseAlbumDetails(it).getOrThrow() }
+        fetchAlbumDetails(id, repository)
 
     /**
      * Доносит сбой загрузки до пользователя текстом для экрана, а не сырым
@@ -268,26 +269,6 @@ class AlbumInfo(
         }.onFailure { e ->
             Timber.w(e, "Не удалось сохранить кэш альбома id:$id")
         }
-    }
-
-    /**
-     * Разбирает JSON-ответ GraphQL-запроса getAlbumInfo.
-     */
-    private fun parseAlbumDetails(response: String): Result<AlbumDetails> = runCatching {
-        val json = LJson.parseToJsonElement(response).jsonObject
-        val errors = json["errors"]?.takeIf { it !is JsonNull }?.jsonArray
-        if (!errors.isNullOrEmpty()) {
-            val errorMsg = errors.firstOrNull()?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
-                ?: "GraphQL error loading album $id"
-            error(errorMsg)
-        }
-        val get = json["data"]
-            ?.jsonObject
-            ?.get("album")
-            ?.jsonObject
-            ?.get("get")
-            ?: error("AlbumInfo response missing data.album.get")
-        LJson.decodeFromJsonElement<AlbumDetails>(get)
     }
 
     /**

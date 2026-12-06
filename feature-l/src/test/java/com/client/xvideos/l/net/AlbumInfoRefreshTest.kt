@@ -5,7 +5,6 @@ import com.client.xvideos.common.AppPath
 import com.client.xvideos.common.fileDB.folder.AppFileDatabase
 import com.client.xvideos.l.model.AlbumDetails
 import com.client.xvideos.l.model.PicsDetails
-import com.client.xvideos.l.net.graphQl.getAlbumInfo
 import com.client.xvideos.l.net.json.LJson
 import com.client.xvideos.l.repository.HTML_INSTEAD_OF_JSON_PREFIX
 import com.client.xvideos.l.repository.Repository
@@ -50,7 +49,7 @@ class AlbumInfoRefreshTest {
 
         private const val FRESH_PICS = 2
 
-        private fun albumJson(id: Int, title: String) = """{"data":{"album":{"get":{"id":"$id","title":"$title"}}}}"""
+        private fun albumJson(id: Int, title: String) = """{"id":"$id","title":"$title"}"""
 
         private val PAGE_JSON: String = run {
             val items = (1..FRESH_PICS).joinToString(",") { n ->
@@ -74,8 +73,8 @@ class AlbumInfoRefreshTest {
         /** Сколько раз запрошены метаданные. */
         val albumInfoRequests = MutableStateFlow(0)
 
-        override suspend fun openURI(data: String, config: RepositoryUriConfig): Result<String> {
-            check(data == getAlbumInfo(albumId))
+        override suspend fun getSiteApi(url: String): Result<String> {
+            check(url.endsWith("/album/get?id=$albumId"))
             albumInfoRequests.update { it + 1 }
             return albumInfo
         }
@@ -131,7 +130,7 @@ class AlbumInfoRefreshTest {
         val repository = AlbumRepository(albumId).apply {
             revision = 2
             albumInfo = Result.success(
-                """{"data":{"album":{"get":{"id":"$albumId","title":"Свежий альбом","like_status":"none"}}}}"""
+                """{"id":"$albumId","title":"Свежий альбом","like_status":"none"}"""
             )
         }
         repository.putCachedAlbum(albumId, "Альбом в кэше", likeStatus = "like")

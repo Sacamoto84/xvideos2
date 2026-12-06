@@ -46,7 +46,7 @@ class LWebProbeActivity : Activity() {
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    private val siteUri = Uri.parse(LusciousEndpoints.API_ANONYMOUS)
+    private val siteUri = Uri.parse(LusciousEndpoints.WEB)
     private val siteDomain = siteUri.host.orEmpty().removePrefix("www.")
     private val blocked = AtomicInteger()
 

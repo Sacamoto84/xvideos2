@@ -6,7 +6,7 @@ import com.client.xvideos.l.model.enum.ContentId
 import com.client.xvideos.l.model.enum.PictureCountRank
 import com.client.xvideos.l.net.LAlbumBundleCache
 import com.client.xvideos.l.net.AlbumListFilterGenreCountResponse
-import com.client.xvideos.l.net.graphQl.MediaCategoriesBootstrapResponse
+import com.client.xvideos.l.net.graphQl.MediaCategories
 import com.client.xvideos.l.net.json.LJson
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -214,13 +214,11 @@ class LSerializationCompatibilityTest {
     }
 
     @Test
-    fun `MediaCategoriesBootstrapResponse и FilterGenre разбираются через LJson`() {
+    fun `MediaCategories и FilterGenre разбираются через LJson`() {
         val json = """
             {
-                "data": {
-                    "media_categories": {
-                        "genres": [
-                            {
+                "genres": [
+                    {
                                 "id": "g1",
                                 "title": "Fantasy",
                                 "slug": "fantasy",
@@ -236,34 +234,31 @@ class LSerializationCompatibilityTest {
                                     "title": "Pictures",
                                     "url": "/pictures/"
                                 }
-                            }
-                        ],
-                        "filter_settings": {
-                            "user_id": 999,
-                            "has_custom_filters": true,
-                            "uses_default_warnings": false,
-                            "audience_ids": ["1", "2"],
-                            "genres_blocked_ids": [],
-                            "genres_subscribed_ids": ["g1"],
-                            "preferred_language_ids": ["en"],
-                            "default_dashboard_content_id": "0"
-                        },
-                        "languages": [
-                            {"id": "l1", "title": "English", "url": "/lang/en/"}
-                        ],
-                        "content_types": [
-                            {"id": "ct1", "title": "Manga", "url": "/manga/"}
-                        ],
-                        "audiences": [
-                            {"id": "aud1", "title": "Adults", "description": "18+", "url": "/aud/adults/"}
-                        ]
                     }
-                }
+                ],
+                "filter_settings": {
+                    "user_id": 999,
+                    "has_custom_filters": true,
+                    "uses_default_warnings": false,
+                    "audience_ids": ["1", "2"],
+                    "genres_blocked_ids": [],
+                    "genres_subscribed_ids": ["g1"],
+                    "preferred_language_ids": ["en"],
+                    "default_dashboard_content_id": "0"
+                },
+                "languages": [
+                    {"id": "l1", "title": "English", "url": "/lang/en/"}
+                ],
+                "content_types": [
+                    {"id": "ct1", "title": "Manga", "url": "/manga/"}
+                ],
+                "audiences": [
+                    {"id": "aud1", "title": "Adults", "description": "18+", "url": "/aud/adults/"}
+                ]
             }
         """.trimIndent()
 
-        val response = LJson.decodeFromString<MediaCategoriesBootstrapResponse>(json)
-        val categories = response.data.mediaCategories
+        val categories = LJson.decodeFromString<MediaCategories>(json)
 
         assertEquals(1, categories.genres.size)
         assertEquals("Fantasy", categories.genres[0].title)

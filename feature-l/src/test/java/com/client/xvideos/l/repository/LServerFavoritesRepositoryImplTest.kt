@@ -56,7 +56,6 @@ class LServerFavoritesRepositoryImplTest {
         }
 
         private const val ALBUM_ID = 4242
-        private val OPERATION = Regex("\"operationName\":\"([A-Za-z0-9_]+)\"")
 
         private fun bootstrapJson(userId: Long) = if (userId > 0) {
             """{"auth":{"state":"authenticated","user":{"id":"$userId"}}}"""
@@ -86,8 +85,8 @@ class LServerFavoritesRepositoryImplTest {
             return respond(url)
         }
 
-        override suspend fun openURI(data: String, config: RepositoryUriConfig): Result<String> {
-            operations += OPERATION.find(data)?.groupValues?.get(1).orEmpty()
+        override suspend fun postSiteMutation(url: String, data: String): Result<String> {
+            operations += url.removePrefix(LusciousEndpoints.REST)
             return respond(data)
         }
 
@@ -219,7 +218,7 @@ class LServerFavoritesRepositoryImplTest {
 
     @Test
     fun `errors null в ответе мутации — успех`() = runTest {
-        base.respond = { Result.success("""{"errors":null,"data":{"favorite":{"add_favorite":{"errors":null}}}}""") }
+        base.respond = { Result.success("""{"status":"ok","errors":null}""") }
 
         val result = favorites.addFavorite(anchorId = "5", anchorType = "picture", favoriteType = "like")
 
@@ -234,9 +233,9 @@ class LServerFavoritesRepositoryImplTest {
 
         base.respond = { Result.failure(IOException("нет сети")) }
         favorites.unlikeAlbum("7")
-        base.respond = { Result.success("""{"data":{"favorite":{"remove_favorite":{"errors":["нет"]}}}}""") }
+        base.respond = { Result.success("""{"status":"error","errors":["нет"]}""") }
         favorites.unlikeAlbum("8")
-        base.respond = { Result.success("""{"data":{"favorite":{"remove_favorite":{"errors":null}}}}""") }
+        base.respond = { Result.success("""{"status":"ok"}""") }
         favorites.unlikePicture("9")
         favorites.unlikeAlbum("10")
         runCurrent()

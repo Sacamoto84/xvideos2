@@ -4,7 +4,6 @@ import android.content.ContextWrapper
 import com.client.xvideos.common.AppPath
 import com.client.xvideos.common.fileDB.folder.AppFileDatabase
 import com.client.xvideos.l.CloudflareChallengeTest.Companion.SERVER_ERROR_PAGE
-import com.client.xvideos.l.anonymousGraphQlGetUrl
 import com.client.xvideos.l.model.UserProfile
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -24,11 +23,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.Collections
 
-/**
- * Анонимные запросы идут так же, как у сайта: GET на анонимный адрес без
- * cookies (Cloudflare кэширует такие ответы). Авторизованные — POST на
- * адрес участников, как раньше.
- */
+/** Разделение cookie гостя и авторизованной сессии при запросах REST. */
 class RepositoryAnonymousModeTest {
 
     companion object {
@@ -43,8 +38,9 @@ class RepositoryAnonymousModeTest {
             AppPath.init(context)
         }
 
-        private const val QUERY = """{"operationName":"Q","query":"query Q { a }","variables":{}}"""
-        private const val MUTATION = """{"operationName":"M","query":"mutation M { a }","variables":{}}"""
+        private const val GET_URL = "${LusciousEndpoints.REST}album/get?id=42"
+        private const val POST_URL = "${LusciousEndpoints.REST}album/list"
+        private const val QUERY = """{"page":1}"""
         private const val API_OK = """{"data":{"a":1}}"""
         private val CREDENTIALS = UserProfile(email = "user@example.com", password = "secret")
 
@@ -97,28 +93,28 @@ class RepositoryAnonymousModeTest {
     )
 
     @Test
-    fun `без логина запрос идёт GET на анонимный адрес в формате сайта`() = runBlocking {
+    fun `чтение по GET работает без cookie`() = runBlocking {
         val server = Server()
 
-        val result = repository(server).openURI(QUERY)
+        val result = repository(server).getSiteApi(GET_URL)
 
         assertEquals(API_OK, result.getOrNull())
         val request = server.requests.single()
         assertEquals(HttpMethod.Get, request.method)
-        assertEquals(anonymousGraphQlGetUrl(LusciousEndpoints.API_ANONYMOUS, QUERY), request.url.toString())
+        assertEquals(GET_URL, request.url.toString())
         assertEquals("XMLHttpRequest", request.requestedWith)
         assertNull(request.cookie)
     }
 
     @Test
-    fun `после успешного входа запрос идёт POST на адрес участников с cookie`() = runBlocking {
+    fun `после входа чтение по POST использует cookie сессии`() = runBlocking {
         val server = Server(loginCookie = "sessionid=s1; Domain=$SITE_DOMAIN; Path=/")
 
-        repository(server, CREDENTIALS).openURI(QUERY)
+        repository(server, CREDENTIALS).postSiteApi(POST_URL, QUERY)
 
         val request = server.requests.single()
         assertEquals(HttpMethod.Post, request.method)
-        assertEquals(LusciousEndpoints.API + "?operationName=Q", request.url.toString())
+        assertEquals(POST_URL, request.url.toString())
         assertEquals(QUERY, request.body)
         assertEquals("XMLHttpRequest", request.requestedWith)
         assertTrue("ожидалась cookie сессии, пришло ${request.cookie}", request.cookie.orEmpty().contains("sessionid=s1"))
@@ -132,24 +128,19 @@ class RepositoryAnonymousModeTest {
             loginCookie = "csrftoken=c1; Domain=$SITE_DOMAIN; Path=/",
         )
 
-        repository(server, CREDENTIALS).openURI(QUERY)
+        repository(server, CREDENTIALS).postSiteApi(POST_URL, QUERY)
 
         val request = server.requests.single()
-        assertEquals(HttpMethod.Get, request.method)
-        assertEquals(Url(LusciousEndpoints.API_ANONYMOUS).host, request.url.host)
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals(POST_URL, request.url.toString())
         assertNull(request.cookie)
     }
 
     @Test
-    fun `анонимная мутация идёт POST на анонимный адрес с operationName`() = runBlocking {
+    fun `без входа изменение избранного не отправляется`() = runBlocking {
         val server = Server()
-
-        repository(server).openURI(MUTATION)
-
-        val request = server.requests.single()
-        assertEquals(HttpMethod.Post, request.method)
-        assertEquals(LusciousEndpoints.API_ANONYMOUS + "?operationName=M", request.url.toString())
-        assertEquals(MUTATION, request.body)
-        assertNull(request.cookie)
+        val result = repository(server).postSiteMutation("${LusciousEndpoints.REST}favorite/add", "{}")
+        assertTrue(result.isFailure)
+        assertTrue(server.requests.isEmpty())
     }
 }

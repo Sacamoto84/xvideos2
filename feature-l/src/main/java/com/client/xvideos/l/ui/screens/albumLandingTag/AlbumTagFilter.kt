@@ -25,7 +25,7 @@ internal fun createAlbumTagFilter(section: Landing_page_albumSection, tag: Strin
     }
 
     val contentId = link.contentIdOrNull() ?: when (title) {
-        "Hentai Pictures" -> ContentId.Hentai
+        "Hentai Manga", "Hentai Pictures" -> ContentId.Hentai
         "Porn Pictures" -> ContentId.RealPeople
         else -> ContentId.All
     }

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import timber.log.Timber
 import java.io.IOException
@@ -62,8 +63,7 @@ data class LRepositoryProtectionUiState(
  *
  * Отвечает за:
  * - управление сессией пользователя и авторизацией в [KtorRequestHandler];
- * - отправку GraphQL-запросов: вошедшего — POST на [LusciousEndpoints.API], анонима —
- *   как у сайта, GET на [LusciousEndpoints.API_ANONYMOUS] без cookies;
+ * - вызовы REST API с текущей сессией;
  * - многоуровневое кэширование ответов (RAM LRU-кэш, постоянный ROM-кэш);
  * - обработку антибот-защиты (HTML challenge/Cloudflare) с экспоненциальным кулдауном;
  * - троттлинг сетевых запросов с минимальным интервалом;
@@ -85,9 +85,6 @@ open class Repository(
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val retryBackoffMs: Long = RETRY_BACKOFF_MS,
 ) {
-
-    /** Точка входа для GraphQL API L. */
-    val apiUrl = LusciousEndpoints.API
 
     @Volatile
     private var handler = createHandler()
@@ -241,7 +238,7 @@ open class Repository(
      * «Пропустить», а пользователь получает одно предупреждение. Снова вход
      * пробуют после смены логина или пароля либо, если отказ был временным,
      * когда наступит [loginRetryAtMs]. Раньше отказ входа возвращался ошибкой
-     * из каждого openURI и вход повторялся на каждом запросе — при сломанной
+     * из каждого запроса и вход повторялся на каждом запросе — при сломанной
      * авторизации на сервере L не открывался вовсе, хотя анонимные запросы
      * проходили.
      */
@@ -273,7 +270,7 @@ open class Repository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.e(e, "openURI() login error")
+            Timber.e(e, "L API login error")
             Result.failure(e)
         }
     }
@@ -333,7 +330,7 @@ open class Repository(
                 val cached = if (ageMs in 0L..ROM_CACHE_MAX_AGE_MS) {
                     validateJsonResponse(res.content)
                 } else {
-                    Timber.d("openURI() CACHE_ROM stale entry, ageMs:$ageMs")
+                    Timber.d("L API CACHE_ROM stale entry, ageMs:$ageMs")
                     Result.failure(IllegalStateException("stale"))
                 }
                 if (cached.isSuccess) {
@@ -349,7 +346,7 @@ open class Repository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.e(e, "openURI() CACHE_ROM error")
+            Timber.e(e, "L API CACHE_ROM error")
             Result.failure(e)
         }
     }
@@ -370,7 +367,7 @@ open class Repository(
                 if (cached.isSuccess) {
                     return cached
                 }
-                Timber.w("openURI() CACHE_RAM malformed cache: ${cached.exceptionOrNull()?.javaClass?.simpleName}")
+                Timber.w("L API CACHE_RAM malformed cache: ${cached.exceptionOrNull()?.javaClass?.simpleName}")
                 deleteRamCache(cacheKey)
             }
             val checkedResponse = load(cacheKey)
@@ -381,7 +378,7 @@ open class Repository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.e(e, "openURI() CACHE_RAM error")
+            Timber.e(e, "L API CACHE_RAM error")
             Result.failure(e)
         }
     }
@@ -396,34 +393,47 @@ open class Repository(
         RepositoryUriConfig.CACHE_RAM -> getFromCacheRam(cacheId, load)
     }
 
-    /**
-     * Выполняет GraphQL-запрос [data] к серверу L в соответствии с политикой кэширования [config].
-     *
-     * @param data Сериализованное тело GraphQL-запроса (JSON).
-     * @param config Политика кэширования (напрямую в сеть, RAM или ROM кэш).
-     * @return Успешная строка валидного JSON-ответа либо [Result.failure].
-     */
-    open suspend fun openURI(
-        data: String,
-        config: RepositoryUriConfig = RepositoryUriConfig.DIRECT
-    ): Result<String> {
-        Timber.d("openURI()")
-
-        val authResult = ensureAuthenticated()
-        if (authResult.isFailure) {
-            return Result.failure(authResult.exceptionOrNull() ?: IllegalStateException("Auth failed"))
-        }
-
-        return loadJson(data, config) { requestHash ->
-            requestGraphQlValidated(data, requestHash)
-        }
-    }
-
-    /** REST-запрос сайта с текущей сессией. Ответ может содержать профиль и не кэшируется. */
+    /** GET сайта с текущей сессией. Ответ может содержать данные профиля. */
     internal open suspend fun getSiteApi(url: String): Result<String> {
         require(url.startsWith(LusciousEndpoints.REST))
         ensureAuthenticated().getOrElse { return Result.failure(it) }
         return requestJsonValidated(url.toMD5()) { handler.getSiteApi(url) }
+    }
+
+    /** POST чтения данных сайта. Ключ кэша учитывает адрес и параметры запроса. */
+    internal open suspend fun postSiteApi(
+        url: String,
+        data: String,
+        config: RepositoryUriConfig = RepositoryUriConfig.DIRECT,
+    ): Result<String> {
+        require(url.startsWith(LusciousEndpoints.REST))
+        ensureAuthenticated().getOrElse { return Result.failure(it) }
+        return loadJson("$url:$data", config) { requestHash ->
+            requestJsonValidated(requestHash) { handler.postSiteApi(url, data) }
+        }
+    }
+
+    internal suspend fun deleteSitePostCache(url: String, data: String, config: RepositoryUriConfig) {
+        deleteCache("$url:$data", config)
+    }
+
+    /** Изменение данных аккаунта отправляется один раз с текущей авторизованной сессией. */
+    internal open suspend fun postSiteMutation(url: String, data: String): Result<String> {
+        require(url.startsWith(LusciousEndpoints.REST))
+        val revision = profileRevision()
+        ensureAuthenticated().getOrElse { return Result.failure(it) }
+        val session = handler
+        if (!session.loggedIn) {
+            return Result.failure(
+                sessionLoginNetworkFailure(revision) ?: IllegalStateException("Войдите в L, чтобы изменить избранное")
+            )
+        }
+        return requestJsonValidated(url.toMD5(), retry = false) {
+            check(session === handler && revision == profileRevision()) {
+                "Профиль L изменился во время запроса"
+            }
+            session.postSiteApi(url, data)
+        }
     }
 
     internal open suspend fun getAlbumPicturesPage(
@@ -435,7 +445,7 @@ open class Repository(
         val url = "${LusciousEndpoints.REST}picture/list_in_album"
         val data = albumPicturesRequest(albumId, page)
         return loadJson("$url:$data", config) { requestHash ->
-            requestJsonValidated(requestHash, requireSuccess = true) { handler.postSiteApi(url, data) }
+            requestJsonValidated(requestHash) { handler.postSiteApi(url, data) }
                 .mapCatching { raw ->
                     val json = LJson.parseToJsonElement(raw) as? JsonObject
                     check(json?.get("info") is JsonObject && json["items"] is JsonArray) {
@@ -446,23 +456,17 @@ open class Repository(
         }
     }
 
-    private suspend fun requestGraphQlValidated(data: String, requestHash: String): Result<String> =
-        requestJsonValidated(requestHash) {
-            val requestHandler = handler
-            if (requestHandler.loggedIn) requestHandler.postJson(apiUrl, data)
-            else requestHandler.graphQlAnonymous(LusciousEndpoints.API_ANONYMOUS, data)
-        }
-
     private suspend fun requestJsonValidated(
         requestHash: String,
-        requireSuccess: Boolean = false,
+        retry: Boolean = true,
         send: suspend () -> LHttpResponse,
     ): Result<String> {
         var lastFailure: Result<String>? = null
 
-        for (attempt in 0 until HTML_CHALLENGE_RETRY_ATTEMPTS) {
+        val maxAttempts = if (retry) HTML_CHALLENGE_RETRY_ATTEMPTS else 1
+        for (attempt in 0 until maxAttempts) {
             val response = try {
-                fetchJsonThrottled(requireSuccess, send)
+                fetchJsonThrottled(retry, send)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -487,7 +491,7 @@ open class Repository(
                 requestHash = requestHash,
                 message = error?.message ?: HTML_INSTEAD_OF_JSON_PREFIX
             )
-            Timber.w("openURI() HTML challenge response, retry after ${delayMs}ms")
+            Timber.w("L API HTML challenge response, retry after ${delayMs}ms")
         }
 
         return lastFailure ?: Result.failure(IllegalStateException(HTML_INSTEAD_OF_JSON_PREFIX))
@@ -502,18 +506,21 @@ open class Repository(
      *
      * @throws LServerErrorException сервер ответил 5xx, и это не проверка Cloudflare.
      */
-    private suspend fun fetchJsonThrottled(requireSuccess: Boolean, send: suspend () -> LHttpResponse): String {
+    private suspend fun fetchJsonThrottled(
+        retry: Boolean,
+        send: suspend () -> LHttpResponse,
+    ): String {
         var attempt = 0
         while (true) {
             val response = try {
                 requestMutex.withLock { sendThrottled(send) }
             } catch (e: IOException) {
-                if (attempt >= MAX_RETRIES || !e.isWorthRetrying()) throw e
-                Timber.w("openURI() network failure, retry #${attempt + 1}: ${e.javaClass.simpleName}")
+                if (!retry || attempt >= MAX_RETRIES || !e.isWorthRetrying()) throw e
+                Timber.w("L API network failure, retry #${attempt + 1}: ${e.javaClass.simpleName}")
                 null
             }
-            if (response != null && (response.statusCode !in RETRY_STATUS_CODES || attempt >= MAX_RETRIES)) {
-                return response.bodyOrServerError(requireSuccess)
+            if (response != null && (!retry || response.statusCode !in RETRY_STATUS_CODES || attempt >= MAX_RETRIES)) {
+                return response.bodyOrServerError()
             }
             attempt++
             delay(retryBackoffMs * attempt)
@@ -588,39 +595,37 @@ open class Repository(
     }
 
     /**
-     * Проверяет полученный текст ответа на корректность формата JSON и отсутствие корневых ошибок GraphQL.
+     * Проверяет полученный текст ответа на корректность формата JSON и отсутствие корневых ошибок API.
      */
     private fun validateJsonResponse(response: String): Result<String> {
         val normalized = response.trim()
-        if (!normalized.startsWith("{")) {
+        if (!normalized.startsWith("{") && !normalized.startsWith("[")) {
             val message = if (normalized.startsWith("<!DOCTYPE", ignoreCase = true) || normalized.startsWith("<html", ignoreCase = true)) {
                 "$HTML_INSTEAD_OF_JSON_PREFIX: ${normalized.previewForLog()}"
             } else {
                 "Server returned non-JSON response: ${normalized.previewForLog()}"
             }
             // Превью ответа в журнал не идёт: в разметке и данных сервера есть адреса.
-            Timber.w("openURI() ${message.substringBefore(':')} (${normalized.length} chars)")
+            Timber.w("L API ${message.substringBefore(':')} (${normalized.length} chars)")
             return Result.failure(IllegalStateException(message))
         }
 
         return runCatching {
             val json = LJson.parseToJsonElement(normalized)
-            if (json !is JsonObject) {
-                error("Response is not a JSON object: ${normalized.previewForLog()}")
-            }
-            if (json.containsKey("errors")) {
-                error("GraphQL errors: ${normalized.previewForLog()}")
+            val errors = (json as? JsonObject)?.get("errors")
+            if (errors != null && errors != JsonNull && (errors !is JsonArray || errors.isNotEmpty())) {
+                error("Сайт L вернул ошибку в ответе")
             }
             normalized
         }.onFailure {
-            Timber.w("openURI() malformed JSON response: ${normalized.length} chars (${it.message?.substringBefore(':')})")
+            Timber.w("L API malformed JSON response: ${normalized.length} chars (${it.message?.substringBefore(':')})")
         }
     }
 
     /**
      * Удаляет закэшированный ответ для переданного тела запроса [data] в соответствии с [config].
      */
-    suspend fun deleteCache(data: String, config: RepositoryUriConfig) {
+    private suspend fun deleteCache(data: String, config: RepositoryUriConfig) {
         if (config == RepositoryUriConfig.DIRECT) return
         when (config) {
             RepositoryUriConfig.CACHE_RAM -> deleteRamCache(data.toMD5())
@@ -718,7 +723,7 @@ open class Repository(
 }
 
 /**
- * Политика кэширования для выполнения запросов через [Repository.openURI].
+ * Политика кэширования для выполнения запросов через REST API.
  */
 enum class RepositoryUriConfig {
     /** Прямой сетевой запрос без кэширования. */

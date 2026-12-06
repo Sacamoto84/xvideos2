@@ -71,7 +71,9 @@ class LScreensErrorReportingTest {
 
     /** Сервер L лежит: любой запрос — 500. Считает запросы списка альбомов. */
     private class DownRepository : Repository(AppFileDatabase()) {
-        override suspend fun openURI(data: String, config: RepositoryUriConfig): Result<String> =
+        override suspend fun getSiteApi(url: String): Result<String> = Result.failure(LServerErrorException(500))
+
+        override suspend fun postSiteApi(url: String, data: String, config: RepositoryUriConfig): Result<String> =
             Result.failure(LServerErrorException(500))
     }
 
@@ -80,7 +82,7 @@ class LScreensErrorReportingTest {
         @Volatile
         var up = false
 
-        override suspend fun openURI(data: String, config: RepositoryUriConfig): Result<String> =
+        override suspend fun postSiteApi(url: String, data: String, config: RepositoryUriConfig): Result<String> =
             if (up) Result.success(body) else Result.failure(LServerErrorException(500))
     }
 
@@ -173,7 +175,7 @@ class LScreensErrorReportingTest {
 
     @Test
     fun `топ загружается повтором после отказа`() = runBlocking {
-        val repository = RecoveringRepository("""{"data":{"album":{"list_top_hits":[{"title":"Top 1"}]}}}""")
+        val repository = RecoveringRepository("""[{"title":"Top 1"}]""")
         val top = AlbumTopHitsImpl(repository = repository, scope = scope)
         awaitUntil { top.loadError.value == SERVER_DOWN }
 
@@ -204,7 +206,7 @@ class LScreensErrorReportingTest {
     @Test
     fun `страница тега загружается повтором после отказа`() = runBlocking {
         val repository = RecoveringRepository(
-            """{"data":{"landing_page_album":{"tag":{"title":"Tag X","sections":[{"title":"S1","items":[]}]}}}}"""
+            """{"info":{"total_items":1},"items":[{"id":"1","title":"Album 1"}]}"""
         )
         val sm = ScreenLAlbumLandingTagSM(
             tag = "x",
@@ -216,7 +218,7 @@ class LScreensErrorReportingTest {
         repository.up = true
         sm.retry()
 
-        awaitUntil { sm.albumTopHits.value?.title == "Tag X" }
+        awaitUntil { sm.albumTopHits.value?.sections?.size == 3 }
         assertEquals(null, sm.loadError.value)
     }
 
