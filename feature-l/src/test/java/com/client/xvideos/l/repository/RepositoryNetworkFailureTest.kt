@@ -138,6 +138,41 @@ class RepositoryNetworkFailureTest {
         retryBackoffMs = backoffMs,
     )
 
+    @Test
+    fun `страница альбома запрашивается через REST и сохраняется в кэш только после успеха`() = runBlocking {
+        val validPage = """{"info":{"total_pages":2},"items":[]}"""
+        val server = FakeServer().apply {
+            api = {
+                when (apiCalls.size) {
+                    1 -> respond("{}", HttpStatusCode.BadRequest, JSON)
+                    2 -> respond("{}", HttpStatusCode.OK, JSON)
+                    else -> respond(validPage, HttpStatusCode.OK, JSON)
+                }
+            }
+        }
+        val repository = repository(server)
+        val config = RepositoryUriConfig.CACHE_RAM
+
+        assertEquals(
+            "Сайт L отклонил запрос (HTTP 400)",
+            repository.getAlbumPicturesPage(621815, 1, config).exceptionOrNull().toLUserMessage(),
+        )
+        assertTrue(repository.getAlbumPicturesPage(621815, 1, config).isFailure)
+        repeat(2) { assertEquals(validPage, repository.getAlbumPicturesPage(621815, 1, config).getOrThrow()) }
+        assertEquals(validPage, repository.getAlbumPicturesPage(621815, 2, config).getOrThrow())
+
+        assertEquals(4, server.apiCalls.size)
+        for (request in server.apiCalls) {
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("/api/v1/picture/list_in_album", request.url.encodedPath)
+            assertNull(request.headers[HttpHeaders.Cookie])
+        }
+        assertEquals(
+            """{"display":"position","filters":[{"name":"album_id","value":"621815"}],"page":2,"items_per_page":50}""",
+            (server.apiCalls.last().body as TextContent).text,
+        )
+    }
+
     // --- Вход ---
 
     @Test

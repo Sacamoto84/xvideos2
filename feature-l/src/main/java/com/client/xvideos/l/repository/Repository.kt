@@ -10,6 +10,7 @@ import com.client.xvideos.l.LHttpResponse
 import com.client.xvideos.l.LServerErrorException
 import com.client.xvideos.l.LWrongCredentialsException
 import com.client.xvideos.l.model.UserProfile
+import com.client.xvideos.l.net.albumPicturesRequest
 import com.client.xvideos.l.net.json.LJson
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -20,6 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import timber.log.Timber
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -318,7 +321,10 @@ open class Repository(
      */
     private fun romCacheKey(data: String): String = "$activeRomCacheScope:$data".toMD5()
 
-    private suspend fun getFromCacheRom(data: String): Result<String> {
+    private suspend fun getFromCacheRom(
+        data: String,
+        load: suspend (String) -> Result<String>,
+    ): Result<String> {
         return try {
             val cacheKey = romCacheKey(data)
             val res = cacheUrlStringRomDao.get(cacheKey)
@@ -335,7 +341,7 @@ open class Repository(
                 }
                 cacheUrlStringRomDao.delete(cacheKey)
             }
-            val checkedResponse = requestJsonValidated(data, cacheKey)
+            val checkedResponse = load(cacheKey)
             if (checkedResponse.isFailure) return checkedResponse
 
             cacheUrlStringRomDao.put(cacheKey, checkedResponse.getOrThrow())
@@ -351,7 +357,10 @@ open class Repository(
     /**
      * Запрашивает данные с использованием оперативного RAM-кэша в памяти.
      */
-    private suspend fun getFromCacheRam(data: String): Result<String> {
+    private suspend fun getFromCacheRam(
+        data: String,
+        load: suspend (String) -> Result<String>,
+    ): Result<String> {
         return try {
             val cacheKey = data.toMD5()
             val lookup = lookupRamCache(cacheKey)
@@ -364,7 +373,7 @@ open class Repository(
                 Timber.w("openURI() CACHE_RAM malformed cache: ${cached.exceptionOrNull()?.javaClass?.simpleName}")
                 deleteRamCache(cacheKey)
             }
-            val checkedResponse = requestJsonValidated(data, cacheKey)
+            val checkedResponse = load(cacheKey)
             if (checkedResponse.isFailure) return checkedResponse
 
             putRamCache(cacheKey, checkedResponse.getOrThrow(), lookup.generation)
@@ -375,6 +384,16 @@ open class Repository(
             Timber.e(e, "openURI() CACHE_RAM error")
             Result.failure(e)
         }
+    }
+
+    private suspend fun loadJson(
+        cacheId: String,
+        config: RepositoryUriConfig,
+        load: suspend (String) -> Result<String>,
+    ): Result<String> = when (config) {
+        RepositoryUriConfig.DIRECT -> load(cacheId.toMD5())
+        RepositoryUriConfig.CACHE_ROM -> getFromCacheRom(cacheId, load)
+        RepositoryUriConfig.CACHE_RAM -> getFromCacheRam(cacheId, load)
     }
 
     /**
@@ -395,10 +414,8 @@ open class Repository(
             return Result.failure(authResult.exceptionOrNull() ?: IllegalStateException("Auth failed"))
         }
 
-        return when (config) {
-            RepositoryUriConfig.DIRECT -> requestJsonValidated(data)
-            RepositoryUriConfig.CACHE_ROM -> getFromCacheRom(data)
-            RepositoryUriConfig.CACHE_RAM -> getFromCacheRam(data)
+        return loadJson(data, config) { requestHash ->
+            requestGraphQlValidated(data, requestHash)
         }
     }
 
@@ -406,19 +423,46 @@ open class Repository(
     internal open suspend fun getSiteApi(url: String): Result<String> {
         require(url.startsWith(LusciousEndpoints.REST))
         ensureAuthenticated().getOrElse { return Result.failure(it) }
-        return requestJsonValidated(url) { handler.getSiteApi(url) }
+        return requestJsonValidated(url.toMD5()) { handler.getSiteApi(url) }
     }
 
+    internal open suspend fun getAlbumPicturesPage(
+        albumId: Int,
+        page: Int,
+        config: RepositoryUriConfig,
+    ): Result<String> {
+        ensureAuthenticated().getOrElse { return Result.failure(it) }
+        val url = "${LusciousEndpoints.REST}picture/list_in_album"
+        val data = albumPicturesRequest(albumId, page)
+        return loadJson("$url:$data", config) { requestHash ->
+            requestJsonValidated(requestHash, requireSuccess = true) { handler.postSiteApi(url, data) }
+                .mapCatching { raw ->
+                    val json = LJson.parseToJsonElement(raw) as? JsonObject
+                    check(json?.get("info") is JsonObject && json["items"] is JsonArray) {
+                        "Сайт L вернул страницу без списка картинок или данных о страницах"
+                    }
+                    raw
+                }
+        }
+    }
+
+    private suspend fun requestGraphQlValidated(data: String, requestHash: String): Result<String> =
+        requestJsonValidated(requestHash) {
+            val requestHandler = handler
+            if (requestHandler.loggedIn) requestHandler.postJson(apiUrl, data)
+            else requestHandler.graphQlAnonymous(LusciousEndpoints.API_ANONYMOUS, data)
+        }
+
     private suspend fun requestJsonValidated(
-        data: String,
-        requestHash: String = data.toMD5(),
-        send: suspend () -> LHttpResponse = { sendGraphQl(data) },
+        requestHash: String,
+        requireSuccess: Boolean = false,
+        send: suspend () -> LHttpResponse,
     ): Result<String> {
         var lastFailure: Result<String>? = null
 
         for (attempt in 0 until HTML_CHALLENGE_RETRY_ATTEMPTS) {
             val response = try {
-                fetchJsonThrottled(send)
+                fetchJsonThrottled(requireSuccess, send)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -458,7 +502,7 @@ open class Repository(
      *
      * @throws LServerErrorException сервер ответил 5xx, и это не проверка Cloudflare.
      */
-    private suspend fun fetchJsonThrottled(send: suspend () -> LHttpResponse): String {
+    private suspend fun fetchJsonThrottled(requireSuccess: Boolean, send: suspend () -> LHttpResponse): String {
         var attempt = 0
         while (true) {
             val response = try {
@@ -469,7 +513,7 @@ open class Repository(
                 null
             }
             if (response != null && (response.statusCode !in RETRY_STATUS_CODES || attempt >= MAX_RETRIES)) {
-                return response.bodyOrServerError()
+                return response.bodyOrServerError(requireSuccess)
             }
             attempt++
             delay(retryBackoffMs * attempt)
@@ -489,12 +533,6 @@ open class Repository(
         } finally {
             lastNetworkRequestAtMs = System.currentTimeMillis()
         }
-    }
-
-    private suspend fun sendGraphQl(data: String): LHttpResponse = if (handler.loggedIn) {
-        handler.postJson(apiUrl, data)
-    } else {
-        handler.graphQlAnonymous(LusciousEndpoints.API_ANONYMOUS, data)
     }
 
     /**
@@ -567,7 +605,7 @@ open class Repository(
 
         return runCatching {
             val json = LJson.parseToJsonElement(normalized)
-            if (json !is kotlinx.serialization.json.JsonObject) {
+            if (json !is JsonObject) {
                 error("Response is not a JSON object: ${normalized.previewForLog()}")
             }
             if (json.containsKey("errors")) {

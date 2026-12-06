@@ -3,7 +3,6 @@ package com.client.xvideos.l.net
 import android.content.ContextWrapper
 import com.client.xvideos.common.AppPath
 import com.client.xvideos.common.fileDB.folder.AppFileDatabase
-import com.client.xvideos.l.net.graphQl.GraphQlRequest
 import com.client.xvideos.l.repository.HTML_INSTEAD_OF_JSON_PREFIX
 import com.client.xvideos.l.repository.Repository
 import com.client.xvideos.l.repository.RepositoryUriConfig
@@ -49,10 +48,10 @@ class AlbumPicsDetailsRetryTest {
 
         private fun pageJson(page: Int, totalPages: Int): String {
             val items = (1..PICS_PER_PAGE).joinToString(",") { n ->
-                """{"id":"${page * 100 + n}","url_to_original":"https://example.com/$page-$n.jpg"}"""
+                """{"id":"${page * 100 + n}","album":{"id":"$ALBUM_ID"},"url_to_original":"https://example.com/$page-$n.jpg"}"""
             }
             val info = """{"total_pages":$totalPages,"total_items":${totalPages * PICS_PER_PAGE},"items_per_page":$PICS_PER_PAGE}"""
-            return """{"data":{"picture":{"list_in_album":{"info":$info,"items":[$items]}}}}"""
+            return """{"info":$info,"items":[$items]}"""
         }
     }
 
@@ -64,8 +63,8 @@ class AlbumPicsDetailsRetryTest {
         /** Ответ на запрос страницы; `attempt` — который по счёту запрос этой страницы. */
         var respond: suspend (page: Int, attempt: Int) -> Result<String> = { page, _ -> ok(page) }
 
-        override suspend fun openURI(data: String, config: RepositoryUriConfig): Result<String> {
-            val page = (1..totalPages).first { GraphQlRequest.pictureListInsideAlbum(ALBUM_ID, it) == data }
+        override suspend fun getAlbumPicturesPage(albumId: Int, page: Int, config: RepositoryUriConfig): Result<String> {
+            check(albumId == ALBUM_ID && page in 1..totalPages)
             requests += page
             return respond(page, requests.count { it == page })
         }
@@ -89,6 +88,7 @@ class AlbumPicsDetailsRetryTest {
 
         details.contentUrls()
         assertEquals(listOf(1), details.failedPages.map { it.page })
+        assertEquals("Нет связи с сервером L: нет сети", details.failedPages.single().message)
         assertNull("после сбоя первой страницы кэшировать нечего", details.bundleSnapshotOrNull())
 
         details.retryFailedPages()

@@ -5,7 +5,6 @@ import com.client.xvideos.l.model.AlbumDetails
 import com.client.xvideos.l.model.PicsDetails
 import com.client.xvideos.l.net.graphQl.FavoriteAdd
 import com.client.xvideos.l.net.graphQl.FavoriteRemove
-import com.client.xvideos.l.net.graphQl.GraphQlRequest
 import com.client.xvideos.l.net.json.LJson
 import com.client.xvideos.l.net.normalizePictureUrls
 import dagger.Binds
@@ -244,18 +243,17 @@ class LusciousServerFavoritesRepositoryImpl @Inject constructor(
         var page = 1
         var totalPages = 1
         while (page <= totalPages && page <= PICTURE_LOOKUP_MAX_PAGES) {
-            val query = GraphQlRequest.pictureListInsideAlbum(albumInt, page)
-            val raw = repository.openURI(query, config = RepositoryUriConfig.CACHE_RAM)
+            val raw = repository.getAlbumPicturesPage(albumInt, page, RepositoryUriConfig.CACHE_RAM)
                 .getOrElse { return Result.failure(it) }
 
-            val json = runCatching { LJson.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+            val pictureList = runCatching { LJson.parseToJsonElement(raw) as? JsonObject }.getOrNull()
                 ?: return Result.failure(IllegalStateException("Malformed album JSON"))
-            val pictureList = json.objectAt("data", "picture", "list_in_album")
+            val items = pictureList["items"] as? JsonArray
                 ?: return Result.failure(IllegalStateException("Missing picture list"))
 
             totalPages = pictureList.objectAt("info")?.get("total_pages").contentOrNull()?.toIntOrNull() ?: totalPages
 
-            for (element in pictureList["items"] as? JsonArray ?: JsonArray(emptyList())) {
+            for (element in items) {
                 val picObj = element as? JsonObject ?: continue
                 val picId = picObj["id"].contentOrNull()?.trim()
                 if (picId.isNullOrBlank()) continue

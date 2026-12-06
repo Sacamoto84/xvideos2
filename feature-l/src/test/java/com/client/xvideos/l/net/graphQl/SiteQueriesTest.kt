@@ -17,9 +17,6 @@ import org.junit.Test
  * параметров в `l_site_raw_queries.tsv` сняты отладочной пробой
  * `LWebProbeActivity` с настоящего сайта (релиз фронтенда от 22.09.2026):
  * если сайт поменяет запросы, их снимают заново и обновляют файл.
- *
- * Строка `pictures_614544_p1` обновлена 30.10.2026 под релиз фронтенда 949:
- * текст запроса взят из его `main.js`, переменные прежние, их принимает сервер.
  */
 class SiteQueriesTest {
 
@@ -69,11 +66,6 @@ class SiteQueriesTest {
     @Test
     fun `альбом — как на сайте`() {
         assertEquals(siteRawQuery("albumGet_614544"), appRawQuery(getAlbumInfo(614544)))
-    }
-
-    @Test
-    fun `картинки альбома — как на сайте`() {
-        assertEquals(siteRawQuery("pictures_614544_p1"), appRawQuery(getPicturesJson(614544, 1)))
     }
 
     @Test

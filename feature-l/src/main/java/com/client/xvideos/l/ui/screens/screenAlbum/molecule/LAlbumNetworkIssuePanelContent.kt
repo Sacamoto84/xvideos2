@@ -59,8 +59,8 @@ internal fun LAlbumNetworkIssuePanelContent(
     val htmlChallenge = remember(protectionState.active, failedPages) {
         protectionState.active || failedPages.any { it.htmlChallenge }
     }
-    val failedPagesText = remember(failedPages) {
-        failedPages.joinToString(", ") { it.page.toString() }.ifBlank { "нет" }
+    val pagesByMessage = remember(failedPages) {
+        failedPages.groupBy({ it.message }, { it.page })
     }
     val warningColor = if (htmlChallenge) Color(0xFFFFC857) else Theme.L.grey2
 
@@ -84,14 +84,10 @@ internal fun LAlbumNetworkIssuePanelContent(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = if (htmlChallenge) {
-                    if (retryAfterSeconds > 0) {
-                        "Сервер временно отдаёт защитную страницу, повтор через $retryAfterSeconds сек."
-                    } else {
-                        "Сервер временно отдаёт защитную страницу."
-                    }
+                text = if (failedPages.isEmpty()) {
+                    "Сайт L ответил страницей защиты вместо данных."
                 } else {
-                    "Часть страниц альбома не загрузилась."
+                    "Не удалось загрузить страницы альбома."
                 },
                 color = Theme.L.textColor,
                 style = Theme.L.Type.rowTitle,
@@ -99,12 +95,22 @@ internal fun LAlbumNetworkIssuePanelContent(
             )
         }
 
-        Text(
-            text = "Если старая страница была в кэше, она уже показана. Недогруженные страницы: $failedPagesText",
-            color = Theme.L.grey2,
-            style = Theme.L.Type.rowSubtitle,
-            modifier = Modifier.padding(top = 6.dp)
-        )
+        pagesByMessage.forEach { (message, pages) ->
+            Text(
+                text = "Стр. ${pages.joinToString(", ")} · $message",
+                color = Theme.L.grey2,
+                style = Theme.L.Type.rowSubtitle,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+        if (retryAfterSeconds > 0) {
+            Text(
+                text = "Повтор через $retryAfterSeconds сек.",
+                color = Theme.L.grey2,
+                style = Theme.L.Type.rowSubtitle,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
 
         Button(
             onClick = onRetryFailedPages,
@@ -129,8 +135,8 @@ internal fun LAlbumNetworkIssuePanelContent(
 private fun LAlbumNetworkIssuePanelContentPreview() {
     LAlbumNetworkIssuePanelContent(
         failedPages = listOf(
-            LAlbumPageLoadIssue(1, "Error", false),
-            LAlbumPageLoadIssue(2, "Error", false)
+            LAlbumPageLoadIssue(1, "Сайт L отклонил запрос (HTTP 400)", false),
+            LAlbumPageLoadIssue(2, "Сервер L недоступен (HTTP 503)", false)
         ),
         protectionState = LRepositoryProtectionUiState(active = false),
         isRetryingFailedPages = false,

@@ -57,7 +57,7 @@ class AlbumInfoRefreshTest {
                 """{"id":"$n","url_to_original":"https://example.com/fresh-$n.jpg"}"""
             }
             val info = """{"total_pages":1,"total_items":$FRESH_PICS,"items_per_page":30}"""
-            """{"data":{"picture":{"list_in_album":{"info":$info,"items":[$items]}}}}"""
+            """{"info":$info,"items":[$items]}"""
         }
     }
 
@@ -75,10 +75,13 @@ class AlbumInfoRefreshTest {
         val albumInfoRequests = MutableStateFlow(0)
 
         override suspend fun openURI(data: String, config: RepositoryUriConfig): Result<String> {
-            if (data != getAlbumInfo(albumId)) return Result.success(PAGE_JSON)
+            check(data == getAlbumInfo(albumId))
             albumInfoRequests.update { it + 1 }
             return albumInfo
         }
+
+        override suspend fun getAlbumPicturesPage(albumId: Int, page: Int, config: RepositoryUriConfig): Result<String> =
+            Result.success(PAGE_JSON)
     }
 
     private suspend fun Repository.putCachedAlbum(albumId: Int, title: String, likeStatus: String? = null) {

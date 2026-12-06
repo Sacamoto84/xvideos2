@@ -5,8 +5,8 @@ import com.client.xvideos.common.AppPath
 import com.client.xvideos.common.fileDB.folder.AppFileDatabase
 import com.client.xvideos.l.LServerErrorException
 import com.client.xvideos.l.model.UserProfile
+import com.client.xvideos.l.net.albumPicturesRequest
 import com.client.xvideos.l.net.graphQl.FilterSettings
-import com.client.xvideos.l.net.graphQl.GraphQlRequest
 import com.client.xvideos.l.net.graphQl.MediaCategories
 import com.client.xvideos.l.net.graphQl.mediaCategoriesFlow
 import io.ktor.client.engine.mock.MockEngine
@@ -65,7 +65,7 @@ class LServerFavoritesRepositoryImplTest {
         }
 
         private fun albumPageJson(totalPages: Int, items: String) =
-            """{"data":{"picture":{"list_in_album":{"info":{"total_pages":$totalPages},"items":[$items]}}}}"""
+            """{"info":{"total_pages":$totalPages},"items":[$items]}"""
 
         private fun picture(id: Int, fileName: String, extra: String = "") =
             """{"id":"$id","url_to_original":"https://example.com/$fileName"$extra}"""
@@ -91,10 +91,15 @@ class LServerFavoritesRepositoryImplTest {
             return respond(data)
         }
 
+        override suspend fun getAlbumPicturesPage(albumId: Int, page: Int, config: RepositoryUriConfig): Result<String> {
+            operations += "picture/list_in_album"
+            return respond(albumPicturesRequest(albumId, page))
+        }
+
         /** Отвечает страницами альбома: номер страницы → тело ответа. */
         fun respondWithAlbumPages(totalPages: Int, page: (Int) -> String) {
             respond = { data ->
-                val number = (1..totalPages).first { GraphQlRequest.pictureListInsideAlbum(ALBUM_ID, it) == data }
+                val number = (1..totalPages).first { albumPicturesRequest(ALBUM_ID, it) == data }
                 Result.success(page(number))
             }
         }
@@ -141,7 +146,7 @@ class LServerFavoritesRepositoryImplTest {
 
     @Test
     fun `ответ без списка картинок — отказ, а не исключение`() = runTest {
-        base.respond = { Result.success("""{"data":{"picture":null}}""") }
+        base.respond = { Result.success("""{"info":{}}""") }
 
         val result = favorites.resolvePictureId(ALBUM_ID.toString(), "photo_target1.jpg")
 

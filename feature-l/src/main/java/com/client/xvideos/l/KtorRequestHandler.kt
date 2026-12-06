@@ -175,6 +175,16 @@ class KtorRequestHandler(
         return sessionClient.get(url).toLResponse()
     }
 
+    internal suspend fun postSiteApi(url: String, data: String): LHttpResponse {
+        val sessionClient = if (loggedIn) client else anonymousClient
+        return sessionClient.post(url) {
+            header(REQUESTED_WITH_HEADER, REQUESTED_WITH_XHR)
+            header(HttpHeaders.Accept, ContentType.Application.Json.toString())
+            contentType(ContentType.Application.Json)
+            setBody(TextContent(data, ContentType.Application.Json))
+        }.toLResponse()
+    }
+
     private suspend fun HttpResponse.toLResponse(): LHttpResponse {
         val body = bodyAsText()
         return LHttpResponse(status.value, body, isCloudflareChallenge(headers[CF_MITIGATED_HEADER], body))
@@ -349,8 +359,11 @@ class LHttpResponse(
      *
      * @throws LServerErrorException сервер ответил 5xx, и это не проверка Cloudflare (та бывает и с кодом 503).
      */
-    fun bodyOrServerError(): String {
+    fun bodyOrServerError(requireSuccess: Boolean = false): String {
         if (statusCode in SERVER_ERROR_CODES && !isCloudflareChallenge) throw LServerErrorException(statusCode)
+        if (requireSuccess && statusCode !in 200..299 && !isCloudflareChallenge) {
+            error("Сайт L отклонил запрос (HTTP $statusCode)")
+        }
         return body
     }
 }

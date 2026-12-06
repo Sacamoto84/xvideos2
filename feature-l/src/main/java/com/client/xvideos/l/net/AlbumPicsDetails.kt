@@ -13,7 +13,6 @@ import com.client.xvideos.l.model.PicsDetails
 import com.client.xvideos.l.model.isAnimatedMedia
 import com.client.xvideos.l.model.isLVideoFileUrl
 import com.client.xvideos.l.model.lBestThumbnailImageUrl
-import com.client.xvideos.l.net.graphQl.GraphQlRequest
 import com.client.xvideos.l.net.json.LJson
 import com.client.xvideos.l.repository.HTML_INSTEAD_OF_JSON_PREFIX
 import com.client.xvideos.l.repository.LRepositoryProtectionUiState
@@ -28,12 +27,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import timber.log.Timber
@@ -187,11 +184,8 @@ class AlbumPicsDetails(
         page: Int,
         config: RepositoryUriConfig
     ): Result<PageLoadResult> {
-        val request = GraphQlRequest.pictureListInsideAlbum(id, page)
-        val pageResponse = repository.openURI(
-            request,
-            config = config
-        ).mapCatching { parsePage(page, it) }
+        val pageResponse = repository.getAlbumPicturesPage(id, page, config)
+            .mapCatching { parsePage(page, it) }
 
         if (pageResponse.isSuccess) {
             val pageResult = pageResponse.getOrThrow()
@@ -214,32 +208,26 @@ class AlbumPicsDetails(
         val list = mutableListOf<PicsDetails>()
 
         val json = LJson.parseToJsonElement(response).jsonObject
-        val get = json["data"]
-            ?.asJsonObjectOrNull()
-            ?.get("picture")
-            ?.asJsonObjectOrNull()
-            ?.get("list_in_album")
-            ?.asJsonObjectOrNull()
-            ?: error("AlbumPicsDetails response missing data.picture.list_in_album")
-
-        get["errors"]
-            ?.takeIf { it !is JsonNull }
-            ?.let { error("AlbumPicsDetails response errors: ${it.toString().take(300)}") }
-
-        val info = get["info"]?.asJsonObjectOrNull()
+        val info = json["info"] as? JsonObject
         val totalPagesFromInfo = info.readInt("total_pages")
         val totalItems = info.readInt("total_items")
         val itemsPerPage = info.readInt("items_per_page")
         val pages = calculateAlbumPages(totalPagesFromInfo, totalItems, itemsPerPage)
 
-        val itemsArray = get["items"]?.takeIf { it is JsonArray }?.jsonArray
-            ?: error("AlbumPicsDetails response missing data.picture.list_in_album.items")
+        val itemsArray = json["items"] as? JsonArray
+            ?: error("Сайт L вернул страницу без списка картинок")
 
         var skippedNoMediaCount = 0
         var parseErrorCount = 0
         itemsArray.forEachIndexed { index, element ->
             runCatching {
-                LJson.decodeFromJsonElement<PicsDetails>(element)
+                // RPC может вложить объект альбома. У PicsDetails это поле строковое.
+                val picture = if (element is JsonObject && element["album"] is JsonObject) {
+                    JsonObject(element - "album")
+                } else {
+                    element
+                }
+                LJson.decodeFromJsonElement<PicsDetails>(picture)
             }.onSuccess { pic ->
                 if (pic.hasAnyMediaUrl()) {
                     list.add(pic)
@@ -473,10 +461,6 @@ class AlbumPicsDetails(
         return !url_to_original.isNullOrBlank() ||
                 !url_to_video.isNullOrBlank() ||
                 thumbnails?.any { !it.url.isNullOrBlank() } == true
-    }
-
-    private fun JsonElement.asJsonObjectOrNull(): JsonObject? {
-        return this as? JsonObject
     }
 
     private fun JsonObject?.readInt(name: String): Int? {
