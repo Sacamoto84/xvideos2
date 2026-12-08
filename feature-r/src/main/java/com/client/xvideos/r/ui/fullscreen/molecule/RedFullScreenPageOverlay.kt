@@ -34,10 +34,9 @@ import com.client.xvideos.common.AppPath
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.SlowMotionVideo
+import com.client.xvideos.common.videoplayer.filters.VideoFiltersInterpolationRow
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -121,10 +120,10 @@ fun RedFullScreenPageOverlay(
         }} else null,
         interpolationControl = if (!isExport && supportedInterpolation && fpsOptions.isNotEmpty()) {{
             Column {
-                TextButton(onClick = { interpolationMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.SlowMotionVideo, contentDescription = null)
-                    Text(if (interpolationEnabled) "Интерполяция · ${interpolationLimit} fps" else "Интерполяция выключена")
-                }
+                VideoFiltersInterpolationRow(
+                    value = if (interpolationEnabled) "$interpolationLimit fps" else "Выкл.",
+                    onClick = { interpolationMenu = true },
+                )
                 DropdownMenu(expanded = interpolationMenu, onDismissRequest = { interpolationMenu = false }) {
                     (listOf(0) + fpsOptions).forEach { fps ->
                         DropdownMenuItem(

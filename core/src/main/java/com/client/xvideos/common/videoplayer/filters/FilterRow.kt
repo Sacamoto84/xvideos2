@@ -30,7 +30,7 @@ internal fun FilterRow(
     onAdjust: (Int) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(28.dp),
+        modifier = Modifier.fillMaxWidth().height(FilterRowHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CompactFilterIconButton(

@@ -3,6 +3,7 @@ package com.client.xvideos.common.videoplayer.filters
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
@@ -28,6 +29,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val EnhancementActiveOrange = Color(0xFFFF9800)
+internal val FilterRowHeight = 28.dp
+private val CasChoiceHeight = 24.dp
+
+private fun VideoEnhancementMode.parameterHeight(showCas: Boolean) =
+    FilterRowHeight * (
+        (if (usesSharpness) 1 else 0) +
+            (if (VideoEnhancementParameter.forMode(this) != null) 1 else 0)
+        ) + if (showCas && this == VideoEnhancementMode.Standard) CasChoiceHeight else 0.dp
 
 private fun VideoFilterParameter.icon(): ImageVector = when (this) {
     VideoFilterParameter.Brightness -> Icons.Filled.Brightness6
@@ -56,10 +65,14 @@ internal fun VideoFiltersParametersList(
     onAdjustParameter: (VideoFilterParameter, Int) -> Unit,
     onToggleEnhancementParameter: (VideoEnhancementParameter) -> Unit,
     onAdjustEnhancementParameter: (VideoEnhancementParameter, Int) -> Unit,
+    interpolationContent: @Composable () -> Unit = {},
 ) {
     Column {
+        FilterSectionHeader("Цвет", showDivider = false)
         VideoFilterParameter.entries.forEach { parameter ->
             if (parameter == VideoFilterParameter.Sharpness) {
+                interpolationContent()
+                FilterSectionHeader("Улучшение")
                 val hasMode = state.enhancementMode != VideoEnhancementMode.Standard
                 val isActive = hasMode && !state.enhancementBypassed
                 Row(
@@ -107,7 +120,7 @@ internal fun VideoFiltersParametersList(
             ) {
                 TextButton(
                     onClick = onToggleCas,
-                    modifier = Modifier.fillMaxWidth().height(24.dp),
+                    modifier = Modifier.fillMaxWidth().height(CasChoiceHeight),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                 ) {
                     Text(
@@ -130,5 +143,7 @@ internal fun VideoFiltersParametersList(
                 )
             }
         }
+        val maxParameterHeight = VideoEnhancementMode.entries.maxOf { it.parameterHeight(showCas) }
+        Spacer(Modifier.height(maxParameterHeight - state.enhancementMode.parameterHeight(showCas)))
     }
 }

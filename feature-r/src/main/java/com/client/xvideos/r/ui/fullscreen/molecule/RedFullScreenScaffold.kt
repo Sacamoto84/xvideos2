@@ -44,7 +44,7 @@ fun RedFullScreenScaffold(
                     Modifier
                         .padding(bottom = 1.dp)
                         .clip(RoundedCornerShape(0))
-                        .height(32.dp)
+                        .height(24.dp)
                         .fillMaxWidth()
                         .background(Theme.tabLevel0),
                     contentAlignment = Alignment.BottomCenter
