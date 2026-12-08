@@ -19,13 +19,13 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.adaptive.adaptiveContentWidth
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.r.model.UserInfo
 import com.client.xvideos.r.network.api.AccountMembership
 import com.client.xvideos.r.network.toRUserMessage
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.account.atom.AccountSavedMessage
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.account.molecule.AccountMembershipMenu
 import com.client.xvideos.r.ui.ui.lazyrow123.listLoadError
-import com.client.xvideos.r.ui.ui.lazyrow123.molecule.RListLoadError
 import kotlinx.coroutines.flow.flowOf
 
 @Composable
@@ -35,7 +35,7 @@ internal fun AccountFollowingList(creators: LazyPagingItems<UserInfo>, onOpenPro
     if (creators.itemCount == 0) {
         when {
             loadState.refresh is LoadState.Loading || loadState.append is LoadState.Loading -> CircularProgressIndicator()
-            failure != null -> RListLoadError(message = failure.toRUserMessage(), onRetry = creators::retry)
+            failure != null -> ListLoadError(message = failure.toRUserMessage(), onRetry = creators::retry)
             else -> AccountSavedMessage("У вас пока нет подписок на авторов R")
         }
         return
@@ -57,7 +57,7 @@ internal fun AccountFollowingList(creators: LazyPagingItems<UserInfo>, onOpenPro
             }
         }
         when {
-            failure != null -> item { RListLoadError(message = failure.toRUserMessage(), onRetry = creators::retry) }
+            failure != null -> item { ListLoadError(message = failure.toRUserMessage(), onRetry = creators::retry) }
             loadState.append is LoadState.Loading -> item {
                 Box(Modifier.fillParentMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()

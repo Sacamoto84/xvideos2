@@ -86,6 +86,8 @@ class ScreenLServerLikesSM @Inject constructor(
     /** Загружает следующую страницу серверных лайков для бесконечного скролла. */
     fun loadNextPage() = list.loadNextPage()
 
+    fun retryNextPage() = list.retryNextPage()
+
     /** Пользователь ушёл от конца списка — см. [LServerPagedList.onListEndLeft]. */
     fun onListEndLeft() = list.onListEndLeft()
 

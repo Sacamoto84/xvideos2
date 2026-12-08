@@ -163,6 +163,17 @@ fun ScreenLAlbumBody(
                 )
             }
         ) {
+            val failure = loadError
+            if (parsed?.id.isNullOrBlank() && failure != null) {
+                ScreenLAlbumLoadError(
+                    loadError = failure,
+                    onRetry = album::retry,
+                    onBack = { navigator.pop() },
+                    modifier = Modifier.fillMaxSize().padding(top = topInset),
+                )
+                return@PullToRefreshBox
+            }
+
             L_LazyRowPictureDetails(
                 host = host,
                 expandMenu = ExpandMenuType.ALBUM,
@@ -190,12 +201,6 @@ fun ScreenLAlbumBody(
                                 onTagClick = onTagClick,
                                 onRequestDelete = onRequestDelete
                             )
-                        } else if (loadError != null) {
-                            ScreenLAlbumErrorHeader(
-                                loadError = loadError.orEmpty(),
-                                onRetry = { album.retry() },
-                                onBack = { navigator.pop() }
-                            )
                         }
                     }
                 }
@@ -221,7 +226,7 @@ fun ScreenLAlbumBody(
 @Preview
 @Composable
 private fun ScreenLAlbumBodyPreview() {
-    ScreenLAlbumErrorHeader(
+    ScreenLAlbumLoadError(
         loadError = "Preview Mode",
         onRetry = {},
         onBack = {}

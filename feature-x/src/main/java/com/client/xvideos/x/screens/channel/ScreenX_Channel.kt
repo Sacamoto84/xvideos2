@@ -27,6 +27,7 @@ import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.hilt.getScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.ui.scroll.LazyGridPosition
 import com.client.xvideos.common.util.getTopInsetDp
 import com.client.xvideos.x.model.ChannelCollaborator
@@ -43,7 +44,6 @@ import com.client.xvideos.x.screens.channel.model.ChannelScreenPhase
 import com.client.xvideos.x.screens.channel.model.channelScreenPhase
 import com.client.xvideos.x.screens.channel.model.rememberChannelHeaderCollapseState
 import com.client.xvideos.x.screens.channel.molecule.ChannelCollapsingLayout
-import com.client.xvideos.x.screens.channel.molecule.ChannelErrorView
 import com.client.xvideos.x.screens.channel.molecule.ChannelHeader
 import com.client.xvideos.x.screens.channel.molecule.ChannelPagerBottomBar
 import com.client.xvideos.x.screens.channel.molecule.ChannelStickyBar
@@ -193,7 +193,7 @@ fun ScreenX_ChannelContent(
             return
         }
         ChannelScreenPhase.ERROR -> {
-            ChannelErrorView(message = uiState.error.orEmpty(), onRetry = onRetryInitial, modifier = modifier)
+            ListLoadError(message = uiState.error.orEmpty(), onRetry = onRetryInitial, modifier = modifier.fillMaxSize())
             return
         }
         ChannelScreenPhase.CONTENT -> Unit

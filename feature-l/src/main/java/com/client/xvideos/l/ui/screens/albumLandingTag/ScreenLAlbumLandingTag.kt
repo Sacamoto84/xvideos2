@@ -27,12 +27,13 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.adaptive.currentWidthClass
 import com.client.xvideos.common.ui.adaptive.rowVisibleItems
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.l.model.Landing_page_albumSection
+import com.client.xvideos.l.repository.withoutLNetworkDetails
 import com.client.xvideos.l.ui.screens.albumLandingTag.molecule.LandingTagSectionItem
 import com.client.xvideos.l.ui.screens.albumLandingTag.molecule.LandingTagTopBar
 import com.client.xvideos.l.ui.screens.screenAlbum.ScreenLAlbum
 import com.client.xvideos.l.ui.screens.screenAlbumList.L_ScreenAlbumList
-import com.client.xvideos.l.ui.screens.screenAlbumList.molecule.AlbumListPageError
 
 class ScreenLAlbumLandingTag(val tag: String) : Screen {
 
@@ -111,7 +112,12 @@ fun ScreenLAlbumLandingTagContent(
                 .background(Theme.background)
         ) {
             if (sections.isEmpty() && loadError != null) {
-                AlbumListPageError(message = loadError, onRetry = onRetry)
+                ListLoadError(
+                    message = "Не удалось загрузить список альбомов",
+                    onRetry = onRetry,
+                    modifier = Modifier.fillMaxSize(),
+                    details = loadError.withoutLNetworkDetails(),
+                )
                 return@Box
             }
             LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {

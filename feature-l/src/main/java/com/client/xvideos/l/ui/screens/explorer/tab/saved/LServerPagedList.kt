@@ -130,11 +130,16 @@ internal class LServerPagedList<T>(
     }
 
     /** Подгрузка следующей страницы; вызывается экраном у конца списка. */
-    fun loadNextPage() {
+    fun loadNextPage() = loadNextPage(retryAfterFailure = false)
+
+    fun retryNextPage() = loadNextPage(retryAfterFailure = true)
+
+    private fun loadNextPage(retryAfterFailure: Boolean) {
         val busy = _isLoading.value || _isRefreshing.value
-        val failed = _errorMessage.value != null || _nextPageFailed.value || _requiresLogin.value
-        if (busy || failed || !hasMore) return
+        val canLoadPage = _errorMessage.value == null && !_requiresLogin.value && hasMore
+        if (busy || !canLoadPage || _nextPageFailed.value != retryAfterFailure) return
         launchLoad(refreshing = false) {
+            _nextPageFailed.value = false
             // Страница из одних повторов на экране ничего не меняет, поэтому за ней
             // сразу запрашивается следующая. Предел — чтобы один заход не перебирал
             // выдачу без конца, если сервер отвечает одним и тем же.

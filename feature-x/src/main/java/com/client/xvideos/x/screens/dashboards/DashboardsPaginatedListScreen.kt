@@ -1,23 +1,15 @@
 package com.client.xvideos.x.screens.dashboards
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,13 +20,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.client.xvideos.common.theme.Theme
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.ui.atom.TopLoadingBar
 import com.client.xvideos.common.ui.lazy.viewportFractionCacheWindow
-import com.client.xvideos.common.util.getTopInsetDp
 import com.client.xvideos.x.model.XCategory
 import com.client.xvideos.x.feature.country.CountryState
 import com.client.xvideos.x.model.ItemsX
@@ -109,18 +100,14 @@ fun DashboardsPaginatedListScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (videoItems.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (hasError) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Не удалось загрузить страницу", color = Color.Gray)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(onClick = onRetry) {
-                            Text("Повторить")
-                        }
-                    }
-                } else {
-                    CircularProgressIndicator(modifier = Modifier.size(40.dp))
-                }
+            if (hasError) {
+                ListLoadError(
+                    message = "Не удалось загрузить видео",
+                    onRetry = onRetry,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center).size(40.dp))
             }
         } else {
             DashboardsPaginatedListContent(
@@ -134,36 +121,16 @@ fun DashboardsPaginatedListScreen(
                 gridState = gridState,
                 localVideoOf = localVideoOf,
             )
-            val topCutout = getTopInsetDp()
             if (hasError) {
-                Box(
+                Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = topCutout + 8.dp, start = 8.dp, end = 8.dp, bottom = 8.dp)
-                        .align(Alignment.TopCenter)
+                        .align(Alignment.Center)
+                        .padding(horizontal = 16.dp)
+                        .widthIn(max = 360.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    color = Theme.Surface.level0,
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0xD9212121), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Не удалось обновить страницу",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = onRetry,
-                            modifier = Modifier.height(32.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-                        ) {
-                            Text("Повторить", fontSize = 12.sp)
-                        }
-                    }
+                    ListLoadError(message = "Не удалось обновить страницу", onRetry = onRetry)
                 }
             }
         }

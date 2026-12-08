@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.client.xvideos.common.ui.atom.ListLoadError
+import com.client.xvideos.l.repository.withoutLNetworkDetails
 import com.client.xvideos.l.ui.screens.screenAlbumList.StatusAlbumList
 
 /**
@@ -42,7 +44,12 @@ fun AlbumListPageWithStatus(
                 StatusAlbumList.DOWNLOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                StatusAlbumList.ERROR -> AlbumListPageError(message = errorMessage.orEmpty(), onRetry = onRetry)
+                StatusAlbumList.ERROR -> ListLoadError(
+                    message = "Не удалось загрузить список альбомов",
+                    onRetry = onRetry,
+                    modifier = Modifier.fillMaxSize(),
+                    details = errorMessage?.withoutLNetworkDetails(),
+                )
                 StatusAlbumList.BUSY, StatusAlbumList.DOWNLOADED, null -> Unit
             }
         }

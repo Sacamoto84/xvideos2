@@ -28,9 +28,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.adaptive.adaptiveGridColumns
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.ui.atom.TopLoadingBar
 import com.client.xvideos.x.model.ItemsX
-import com.client.xvideos.x.screens.tags.atom.TagsStateMessage
 import com.client.xvideos.x.screens.tags.model.TagCellActions
 import com.client.xvideos.x.screens.tags.model.tagListIndexAfterColumnsChange
 import kotlinx.coroutines.CancellationException
@@ -114,8 +114,8 @@ fun TagsPaginatedListScreen(
         if (loaded == null) {
             TagsStatusLayout(header = header) {
                 if (failed) {
-                    TagsStateMessage(
-                        message = "Страница не загрузилась",
+                    ListLoadError(
+                        message = "Не удалось загрузить видео по тегу",
                         onRetry = onRetry
                     )
                 } else {
@@ -124,7 +124,7 @@ fun TagsPaginatedListScreen(
             }
         } else if (loaded.isEmpty()) {
             TagsStatusLayout(header = header) {
-                TagsStateMessage(
+                ListLoadError(
                     message = "Видео не найдены",
                     onRetry = onRetry
                 )

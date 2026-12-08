@@ -10,12 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.xlive.model.XLiveSavedRoom
 import com.client.xvideos.xlive.ui.XLiveColors
 import com.client.xvideos.xlive.ui.following.XLiveFollowingActions
 import com.client.xvideos.xlive.ui.following.XLiveFollowingState
 import com.client.xvideos.xlive.ui.following.atom.XLiveSignInPrompt
-import com.client.xvideos.xlive.ui.room.atom.XLiveMessage
 import com.client.xvideos.xlive.ui.saved.XLiveSavedActions
 import com.client.xvideos.xlive.ui.saved.XLiveSavedState
 import com.client.xvideos.xlive.ui.saved.molecule.XLiveSavedGrid
@@ -43,9 +43,11 @@ fun XLiveFollowingContent(
         state.isLoading -> Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = XLiveColors.Accent)
         }
-        state.error != null -> Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            XLiveMessage(text = state.error, onRetry = actions.onRetry)
-        }
+        state.error != null -> ListLoadError(
+            message = state.error,
+            onRetry = actions.onRetry,
+            modifier = modifier.fillMaxSize(),
+        )
         else -> Column(modifier = modifier.fillMaxSize()) {
             XLiveAccountBar(online = state.online, total = state.list.rooms.size, onSignOut = actions.onSignOut)
             XLiveSavedGrid(

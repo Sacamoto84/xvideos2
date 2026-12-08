@@ -2,6 +2,7 @@ package com.client.xvideos.r.ui.explorer.tab.search
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -17,6 +18,7 @@ import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.hilt.getScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.r.model.search.SearchItemCreatorsResponse
 import com.client.xvideos.r.ui.explorer.tab.search.molecule.SearchCreatorsList
 import com.client.xvideos.r.ui.explorer.tab.search.molecule.SearchTopBar
@@ -35,6 +37,7 @@ object SearchTab : Screen {
 
         val searchText by vm.searchText.collectAsStateWithLifecycle()
         val isLoading by vm.isLoading.collectAsStateWithLifecycle()
+        val loadError by vm.loadError.collectAsStateWithLifecycle()
 
         val onSearchTextChange: (String) -> Unit = remember(vm) { { vm.updateSearchText(it) } }
         val onCreatorClick: (String) -> Unit = remember(navigator) {
@@ -46,7 +49,9 @@ object SearchTab : Screen {
             isLoading = isLoading,
             onSearchTextChange = onSearchTextChange,
             creatorsList = vm.creatorsList,
-            onCreatorClick = onCreatorClick
+            onCreatorClick = onCreatorClick,
+            loadError = loadError,
+            onRetry = vm::retrySearch,
         )
     }
 }
@@ -60,6 +65,8 @@ fun SearchTabContent(
     onCreatorClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    loadError: String? = null,
+    onRetry: () -> Unit = {},
 ) {
     BackHandler(enabled = searchText.isNotEmpty()) {
         onSearchTextChange("")
@@ -76,14 +83,23 @@ fun SearchTabContent(
             )
         }
     ) { paddingValues ->
-        SearchCreatorsList(
-            creatorsList = creatorsList,
-            searchText = searchText,
-            isLoading = isLoading,
-            onCreatorClick = onCreatorClick,
-            listState = listState,
-            modifier = Modifier.padding(paddingValues)
-        )
+        if (loadError != null) {
+            ListLoadError(
+                message = "Не удалось загрузить результаты поиска",
+                onRetry = onRetry,
+                modifier = Modifier.fillMaxSize().padding(paddingValues),
+                details = loadError,
+            )
+        } else {
+            SearchCreatorsList(
+                creatorsList = creatorsList,
+                searchText = searchText,
+                isLoading = isLoading,
+                onCreatorClick = onCreatorClick,
+                listState = listState,
+                modifier = Modifier.padding(paddingValues)
+            )
+        }
     }
 }
 

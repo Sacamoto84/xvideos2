@@ -32,8 +32,10 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.adaptive.currentWidthClass
 import com.client.xvideos.common.ui.adaptive.rowVisibleItems
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.l.model.Landing_page_albumSection
 import com.client.xvideos.l.model.Landing_page_albumType
+import com.client.xvideos.l.repository.withoutLNetworkDetails
 import com.client.xvideos.l.ui.screens.explorer.tab.albumSearch.molecule.AlbumSearchInputField
 import com.client.xvideos.l.ui.screens.explorer.tab.albumSearch.molecule.AlbumSearchSectionBlock
 import com.client.xvideos.l.ui.screens.screenAlbum.ScreenLAlbum
@@ -56,6 +58,7 @@ object L_ScreenAlbumSearch : Screen {
         BackHandler(enabled = searchText.isNotEmpty(), onBack = onClearSearch)
         val result by vm.result.collectAsStateWithLifecycle()
         val isLoading by vm.isLoading.collectAsStateWithLifecycle()
+        val loadError by vm.loadError.collectAsStateWithLifecycle()
         val itemsPerRow = rowVisibleItems(currentWidthClass())
 
         val onSearchTextChange: (String) -> Unit = remember(vm) { { vm.updateSearchText(it) } }
@@ -83,7 +86,9 @@ object L_ScreenAlbumSearch : Screen {
             onSearchTextChange = onSearchTextChange,
             onSearch = onSearch,
             onAlbumClick = onAlbumClick,
-            onSeeAllClick = onSeeAllClick
+            onSeeAllClick = onSeeAllClick,
+            loadError = loadError,
+            onRetry = vm::retrySearch,
         )
     }
 }
@@ -100,6 +105,8 @@ fun L_ScreenAlbumSearchContent(
     onAlbumClick: (Long) -> Unit,
     onSeeAllClick: (Landing_page_albumSection) -> Unit,
     modifier: Modifier = Modifier,
+    loadError: String? = null,
+    onRetry: () -> Unit = {},
 ) {
     val sections = result?.sections
     val title = result?.title
@@ -177,6 +184,14 @@ fun L_ScreenAlbumSearchContent(
             item(key = "bottom_spacer", contentType = "spacer") {
                 Spacer(Modifier.height(64.dp))
             }
+        }
+        if (loadError != null && !isLoading) {
+            ListLoadError(
+                message = "Не удалось загрузить результаты поиска",
+                onRetry = onRetry,
+                modifier = Modifier.align(Alignment.Center),
+                details = loadError.withoutLNetworkDetails(),
+            )
         }
     }
 }

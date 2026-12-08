@@ -8,6 +8,7 @@ data class NichesCacheState(
     val count: Int,
     val progress: Float,
     val lastModifiedHour: Long,
+    val hasLoadError: Boolean = false,
 )
 
 @Immutable

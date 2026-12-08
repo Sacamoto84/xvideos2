@@ -32,6 +32,7 @@ import cafe.adriel.voyager.hilt.getScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.client.xvideos.common.theme.Theme
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.r.common.saved.SavedRed
 import com.client.xvideos.r.model.Niche
 import com.client.xvideos.r.model.Order
@@ -147,7 +148,8 @@ object R_ScreenNichesTab : Screen {
         val cacheState = com.client.xvideos.r.ui.explorer.tab.niches.model.NichesCacheState(
             count = countNichesInCache,
             progress = vm.savedRed.nichesCache.progress,
-            lastModifiedHour = vm.savedRed.nichesCache.lastModifiedHour
+            lastModifiedHour = vm.savedRed.nichesCache.lastModifiedHour,
+            hasLoadError = vm.savedRed.nichesCache.hasLoadError,
         )
 
         R_ScreenNichesTabContent(
@@ -178,11 +180,19 @@ fun R_ScreenNichesTabContent(
     modifier: Modifier = Modifier,
 ) {
     if (cacheState.count == 0) {
-        Refresh(
-            onRefreshNichesCacheClick = actions.onRefreshNichesCacheClick,
-            nichesCacheProgress = cacheState.progress,
-            modifier = modifier,
-        )
+        if (cacheState.hasLoadError) {
+            ListLoadError(
+                message = "Не удалось загрузить каталог групп",
+                onRetry = actions.onRefreshNichesCacheClick,
+                modifier = modifier.fillMaxSize(),
+            )
+        } else {
+            Refresh(
+                onRefreshNichesCacheClick = actions.onRefreshNichesCacheClick,
+                nichesCacheProgress = cacheState.progress,
+                modifier = modifier,
+            )
+        }
         return
     }
 

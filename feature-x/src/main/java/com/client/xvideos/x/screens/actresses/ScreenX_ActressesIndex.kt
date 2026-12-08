@@ -18,6 +18,7 @@ import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.hilt.getScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.util.getTopInsetDp
 import com.client.xvideos.x.model.ActressesIndexDropdownType
 import com.client.xvideos.x.model.ActressesIndexFilterOption
@@ -30,7 +31,6 @@ import com.client.xvideos.x.screens.actresses.molecule.ActressesIndexGrid
 import com.client.xvideos.x.screens.actresses.molecule.ActressesIndexTopBar
 import com.client.xvideos.x.screens.channel.ScreenX_Channel
 import com.client.xvideos.x.screens.channel.atom.ChannelLoadingView
-import com.client.xvideos.x.screens.channel.molecule.ChannelErrorView
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -120,7 +120,7 @@ fun ScreenX_ActressesIndexContent(
             return
         }
         ActressesIndexScreenPhase.ERROR -> {
-            ChannelErrorView(message = uiState.error.orEmpty(), onRetry = onRetry, modifier = modifier)
+            ListLoadError(message = uiState.error.orEmpty(), onRetry = onRetry, modifier = modifier.fillMaxSize())
             return
         }
         ActressesIndexScreenPhase.CONTENT -> Unit

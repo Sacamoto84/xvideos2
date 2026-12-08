@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateListOf
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.hilt.ScreenModelKey
-import com.client.xvideos.common.snackbar.SnackBar
 import com.client.xvideos.common.util.replaceWith
 import com.client.xvideos.common.util.runCatchingCancellable
 import com.client.xvideos.r.model.search.SearchItemCreatorsResponse
@@ -21,7 +20,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -29,13 +30,11 @@ import javax.inject.Inject
 @Stable
 class ScreenRedExplorerSearchSM internal constructor(
     private val searchCreators: suspend (query: String) -> Result<List<SearchItemCreatorsResponse>>,
-    private val notifyFailure: (String) -> Unit,
 ) : ScreenModel {
 
     @Inject
     constructor(redApi: RedApi) : this(
         searchCreators = { query -> redApi.search.searchCreatorsShort(query).map { it.items } },
-        notifyFailure = SnackBar::error,
     )
 
     private val _searchText = MutableStateFlow<String>("")
@@ -44,16 +43,30 @@ class ScreenRedExplorerSearchSM internal constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _loadError = MutableStateFlow<String?>(null)
+    val loadError = _loadError.asStateFlow()
+
+    private val retryCount = MutableStateFlow(0)
     val creatorsList = mutableStateListOf<SearchItemCreatorsResponse>()
 
     fun updateSearchText(query: String) {
+        if (query == _searchText.value) return
+        _loadError.value = null
         _searchText.value = query
+    }
+
+    fun retrySearch() {
+        if (_loadError.value == null) return
+        _loadError.value = null
+        _isLoading.value = true
+        retryCount.update { it + 1 }
     }
 
     init {
         screenModelScope.launch {
             @OptIn(FlowPreview::class)
             _searchText
+                .combine(retryCount) { query, _ -> query }
                 .debounce(300)
                 .collectLatest { rawText ->
                     val text = rawText.trim()
@@ -72,7 +85,7 @@ class ScreenRedExplorerSearchSM internal constructor(
                                 // Иначе под новым текстом остаются авторы
                                 // прежнего запроса, а о сбое знает только лог.
                                 creatorsList.clear()
-                                notifyFailure("Поиск авторов не удался: ${error.toRUserMessage()}")
+                                if (rawText == _searchText.value) _loadError.value = error.toRUserMessage()
                             }
                     } finally {
                         _isLoading.value = false

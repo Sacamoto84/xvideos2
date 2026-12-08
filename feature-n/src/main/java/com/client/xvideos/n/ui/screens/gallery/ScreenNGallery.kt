@@ -2,7 +2,6 @@ package com.client.xvideos.n.ui.screens.gallery
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,8 +9,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,8 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.ScreenKey
@@ -33,6 +28,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.client.xvideos.common.share.useCaseShareText
 import com.client.xvideos.common.theme.Theme
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.util.getTopInsetDp
 import com.client.xvideos.n.model.NPage
 import com.client.xvideos.n.model.NPicture
@@ -212,21 +208,11 @@ fun ScreenNGalleryContent(
                         color = Color(0xFFED2553)
                     )
                 }
-                is NGalleryUiState.Error -> {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = uiState.message,
-                            color = Color.White,
-                            fontSize = 14.sp
-                        )
-                        TextButton(onClick = onRetry) { Text("Повторить") }
-                    }
-                }
+                is NGalleryUiState.Error -> ListLoadError(
+                    message = "Не удалось загрузить галерею",
+                    onRetry = onRetry,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 is NGalleryUiState.CloudflareRequired -> {
                     NCloudflareBanner(
                         onVerifyClick = { dismissedChallengeUrl = null },

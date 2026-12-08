@@ -9,7 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.client.xvideos.common.theme.Theme
-import com.client.xvideos.r.ui.ui.lazyrow123.molecule.RListLoadError
+import com.client.xvideos.common.ui.atom.ListLoadError
 
 @Composable
 internal fun MetadataLoadingContent(errorMessage: String?, onRetry: () -> Unit) {
@@ -20,7 +20,7 @@ internal fun MetadataLoadingContent(errorMessage: String?, onRetry: () -> Unit) 
         if (errorMessage == null) {
             CircularProgressIndicator()
         } else {
-            RListLoadError(message = errorMessage, onRetry = onRetry)
+            ListLoadError(message = errorMessage, onRetry = onRetry)
         }
     }
 }

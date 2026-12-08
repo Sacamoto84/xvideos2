@@ -20,7 +20,9 @@ class LErrorMessagesTest {
 
     @Test
     fun `сетевой сбой подписан как отсутствие связи`() {
-        assertEquals("Нет связи с сервером L: Connection reset", IOException("Connection reset").toLUserMessage())
+        val message = IOException("Connection reset").toLUserMessage()
+        assertEquals("Нет связи с сервером L: Connection reset", message)
+        assertEquals("Нет связи с сервером L", message.withoutLNetworkDetails())
     }
 
     @Test

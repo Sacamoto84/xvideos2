@@ -79,6 +79,8 @@ class ScreenLSubscribedAlbumsSM @Inject constructor(
     /** Загружает следующую страницу альбомов для бесконечной ленты. */
     fun loadNextPage() = list.loadNextPage()
 
+    fun retryNextPage() = list.retryNextPage()
+
     /** Пользователь ушёл от конца списка — см. [LServerPagedList.onListEndLeft]. */
     fun onListEndLeft() = list.onListEndLeft()
 

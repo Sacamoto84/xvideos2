@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +20,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.client.xvideos.common.ui.atom.ListLoadError
+import com.client.xvideos.l.repository.withoutLNetworkDetails
 
 @Composable
 fun ServerLikesEmptyOrErrorState(
@@ -31,37 +32,12 @@ fun ServerLikesEmptyOrErrorState(
     modifier: Modifier = Modifier
 ) {
     if (errorMessage != null) {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(top = topInset, start = 24.dp, end = 24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.ErrorOutline,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(64.dp)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Не удалось загрузить лайки",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = errorMessage,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            OutlinedButton(onClick = onRetry) {
-                Text("Повторить")
-            }
-        }
+        ListLoadError(
+            message = "Не удалось загрузить лайки",
+            onRetry = onRetry,
+            modifier = modifier.fillMaxSize().padding(top = topInset),
+            details = errorMessage.withoutLNetworkDetails(),
+        )
     } else {
         Column(
             modifier = modifier

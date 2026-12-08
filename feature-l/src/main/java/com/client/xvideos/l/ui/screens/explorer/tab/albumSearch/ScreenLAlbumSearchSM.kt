@@ -5,7 +5,6 @@ import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.hilt.ScreenModelKey
 import com.client.xvideos.common.ui.scroll.LazyListPosition
-import com.client.xvideos.common.snackbar.SnackBar
 import com.client.xvideos.l.model.AlbumListFilter
 import com.client.xvideos.l.model.Landing_page_albumSection
 import com.client.xvideos.l.model.Landing_page_albumType
@@ -42,6 +41,9 @@ class ScreenLAlbumSearchSM @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _loadError = MutableStateFlow<String?>(null)
+    val loadError = _loadError.asStateFlow()
+
     private var searchJob: Job? = null
 
     /**
@@ -60,21 +62,25 @@ class ScreenLAlbumSearchSM @Inject constructor(
         _searchText.value = ""
     }
 
-    fun search() {
-        val query = _searchText.value.trim()
+    fun search() = search(_searchText.value.trim())
+
+    fun retrySearch() {
+        if (_loadError.value != null) search(searchedQuery)
+    }
+
+    private fun search(query: String) {
         if (query.isBlank()) return
+        _loadError.value = null
         searchedQuery = query
         searchJob?.cancel()
         searchJob = screenModelScope.launch {
             _isLoading.value = true
             try {
-                _result.value = withContext(Dispatchers.IO) {
-                    luscious.getLandingPageAlbumSearch(query).getOrElse {
-                        Timber.e("ScreenLAlbumSearchSM search: ${it.javaClass.simpleName}")
-                        // Без сообщения отказ сети выглядел как «ничего не найдено».
-                        SnackBar.error(it.toLUserMessage())
-                        null
-                    }
+                val response = withContext(Dispatchers.IO) { luscious.getLandingPageAlbumSearch(query) }
+                _result.value = response.getOrElse {
+                    Timber.e("ScreenLAlbumSearchSM search: ${it.javaClass.simpleName}")
+                    _loadError.value = it.toLUserMessage()
+                    null
                 }
             } finally {
                 if (searchJob === coroutineContext[Job]) {

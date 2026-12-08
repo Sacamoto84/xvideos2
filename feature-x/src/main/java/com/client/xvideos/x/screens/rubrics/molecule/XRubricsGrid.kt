@@ -18,11 +18,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.adaptive.adaptiveGridColumns
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.x.model.XCategory
 import com.client.xvideos.x.model.XRubric
 import com.client.xvideos.x.screens.rubrics.XRubricsState
 import com.client.xvideos.x.screens.rubrics.atom.XRubricTile
-import com.client.xvideos.x.screens.tags.atom.TagsStateMessage
 import kotlinx.collections.immutable.persistentListOf
 
 /**
@@ -43,9 +43,11 @@ fun XRubricsGrid(
             CircularProgressIndicator()
         }
 
-        XRubricsState.Failed -> Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            TagsStateMessage(message = "Категории не загрузились", onRetry = onRetry)
-        }
+        XRubricsState.Failed -> ListLoadError(
+            message = "Не удалось загрузить категории",
+            onRetry = onRetry,
+            modifier = modifier.fillMaxSize(),
+        )
 
         is XRubricsState.Ready -> LazyVerticalGrid(
             columns = GridCells.Fixed(adaptiveGridColumns()),

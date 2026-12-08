@@ -28,10 +28,10 @@ import androidx.paging.CombinedLoadStates
 import androidx.paging.LoadState
 import androidx.paging.LoadStates
 import com.client.xvideos.common.theme.Theme
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.ui.atom.TopLoadingBar
 import com.client.xvideos.r.model.GifsInfo
 import com.client.xvideos.r.network.toRUserMessage
-import com.client.xvideos.r.ui.ui.lazyrow123.molecule.RListLoadError
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -52,6 +52,8 @@ internal fun LazyRow123ContentStateless(
     val isAnyLoading = loadState.refresh is LoadState.Loading ||
             loadState.append is LoadState.Loading ||
             loadState.prepend is LoadState.Loading
+
+    val loadError = listLoadError(loadState)
 
     Box(modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -87,15 +89,21 @@ internal fun LazyRow123ContentStateless(
                 }
             }
 
-            val loadError = listLoadError(loadState)
-            if (loadError != null) {
+            if (itemCount > 0 && loadError != null) {
                 item(key = "load_error", span = { GridItemSpan(maxLineSpan) }) {
-                    RListLoadError(message = loadError.toRUserMessage(), onRetry = onRetry)
+                    ListLoadError(message = loadError.toRUserMessage(), onRetry = onRetry)
                 }
             }
         }
 
-        if (showLoadingWhenEmpty && loadState.refresh is LoadState.Loading && itemCount == 0) {
+        if (itemCount == 0 && loadError != null) {
+            ListLoadError(
+                message = "Не удалось загрузить видео",
+                onRetry = onRetry,
+                modifier = Modifier.matchParentSize().padding(contentPadding),
+                details = loadError.toRUserMessage(),
+            )
+        } else if (showLoadingWhenEmpty && loadState.refresh is LoadState.Loading && itemCount == 0) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }

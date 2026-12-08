@@ -26,13 +26,13 @@ import com.client.xvideos.common.collectionDB.ui.COLLECTION_GRID_VERTICAL_PADDIN
 import com.client.xvideos.common.collectionDB.ui.CollectionGridCard
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.adaptive.adaptiveGridColumns
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.r.auth.RAccountStatus
 import com.client.xvideos.r.network.api.AccountCollection
 import com.client.xvideos.r.network.toRUserMessage
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.account.atom.AccountSavedMessage
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.redCollectionsGridStyle
 import com.client.xvideos.r.ui.ui.lazyrow123.listLoadError
-import com.client.xvideos.r.ui.ui.lazyrow123.molecule.RListLoadError
 import kotlinx.coroutines.flow.flowOf
 
 @Composable
@@ -46,7 +46,7 @@ internal fun AccountCollectionsGrid(
     if (collections.itemCount == 0) {
         when {
             loadState.refresh is LoadState.Loading || loadState.append is LoadState.Loading -> CircularProgressIndicator()
-            failure != null -> RListLoadError(message = failure.toRUserMessage(), onRetry = collections::retry)
+            failure != null -> ListLoadError(message = failure.toRUserMessage(), onRetry = collections::retry)
             else -> AccountSavedMessage("У вас пока нет коллекций R")
         }
         return
@@ -71,7 +71,7 @@ internal fun AccountCollectionsGrid(
         }
         when {
             failure != null -> item(span = { GridItemSpan(maxLineSpan) }) {
-                RListLoadError(message = failure.toRUserMessage(), onRetry = collections::retry)
+                ListLoadError(message = failure.toRUserMessage(), onRetry = collections::retry)
             }
             loadState.append is LoadState.Loading -> item(span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {

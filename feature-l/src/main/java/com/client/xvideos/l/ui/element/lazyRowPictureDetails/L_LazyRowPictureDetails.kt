@@ -59,6 +59,7 @@ fun L_LazyRowPictureDetails(
     isCollection: Boolean = false,
     showScrollButtons: Boolean = true,
     fastScrollSessionKey: Any? = null,
+    itemAfter: (@Composable () -> Unit)? = null,
 ) {
     val expandMenuViewModel: ExpandMenuViewModel = hiltViewModel()
     val navigator = LocalNavigator.currentOrThrow
@@ -173,6 +174,12 @@ fun L_LazyRowPictureDetails(
                         ExpandMenu(expandMenu, item, host.idAlbum, expandMenuViewModel, isCollection = isCollection, host = host)
                     }
                 )
+            }
+
+            if (itemAfter != null) {
+                item(key = "footer_after", span = StaggeredGridItemSpan.FullLine, contentType = "footer_after") {
+                    itemAfter()
+                }
             }
         }
 

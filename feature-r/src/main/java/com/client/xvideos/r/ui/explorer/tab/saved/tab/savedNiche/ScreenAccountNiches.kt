@@ -26,13 +26,13 @@ import cafe.adriel.voyager.hilt.getScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.client.xvideos.common.theme.Theme
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.ui.atom.SavedTabHeader
 import com.client.xvideos.common.util.getTopInsetDp
 import com.client.xvideos.r.network.api.AccountNicheList
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.account.molecule.AccountSignInPrompt
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.savedNiche.molecule.AccountNichesList
 import com.client.xvideos.r.ui.niche.R_ScreenNiche
-import com.client.xvideos.r.ui.ui.lazyrow123.molecule.RListLoadError
 
 internal object ScreenAccountNiches : Screen {
     override val key: ScreenKey = "RedAccountNiches"
@@ -98,7 +98,7 @@ internal fun ScreenAccountNichesContent(
             when (val content = state.content) {
                 AccountNichesContent.Loading -> CircularProgressIndicator()
                 AccountNichesContent.SignedOut -> AccountSignInPrompt()
-                is AccountNichesContent.Failed -> RListLoadError(message = content.message, onRetry = onRefresh)
+                is AccountNichesContent.Failed -> ListLoadError(message = content.message, onRetry = onRefresh)
                 is AccountNichesContent.Loaded -> AccountNichesList(
                     niches = content.niches,
                     list = state.list,

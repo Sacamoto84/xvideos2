@@ -27,13 +27,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.adaptive.adaptiveGridColumns
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.xlive.model.XLiveRoomItem
 import com.client.xvideos.xlive.ui.XLiveColors
 import com.client.xvideos.xlive.ui.feed.XLiveFeedActions
 import com.client.xvideos.xlive.ui.feed.XLiveFeedState
-import com.client.xvideos.xlive.ui.feed.atom.XLiveLoadMoreError
 import com.client.xvideos.xlive.ui.feed.atom.XLivePlaceholder
-import com.client.xvideos.xlive.ui.room.atom.XLiveMessage
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -80,14 +79,11 @@ fun XLiveRoomsGrid(
             feed.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = XLiveColors.Accent)
             }
-            feed.error != null -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                XLiveMessage(text = feed.error, onRetry = actions.onRetry)
-            }
+            feed.error != null -> ListLoadError(
+                message = feed.error,
+                onRetry = actions.onRetry,
+                modifier = Modifier.fillMaxSize(),
+            )
             else -> LazyVerticalGrid(
                 horizontalArrangement = Arrangement.spacedBy(Theme.Content.itemSpacing),
                 verticalArrangement = Arrangement.spacedBy(Theme.Content.itemSpacing),
@@ -115,7 +111,7 @@ fun XLiveRoomsGrid(
                     }
                     if (feed.loadMoreError != null) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            XLiveLoadMoreError(message = feed.loadMoreError, onRetry = actions.onRetryLoadMore)
+                            ListLoadError(message = feed.loadMoreError, onRetry = actions.onRetryLoadMore)
                         }
                     }
                 }

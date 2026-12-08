@@ -29,6 +29,7 @@ import androidx.paging.LoadState
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import cafe.adriel.voyager.navigator.Navigator
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.videoplayer.feed.rememberFeedPlayerState
 import com.client.xvideos.r.common.downloader.DownloadRed
 import com.client.xvideos.r.model.GifsInfo
@@ -36,7 +37,6 @@ import com.client.xvideos.r.network.toRUserMessage
 import com.client.xvideos.r.ui.fullscreen.ExportedRedVideo
 import com.client.xvideos.r.ui.fullscreen.model.RedFullScreenPlayerState
 import com.client.xvideos.r.ui.fullscreen.peekUrl
-import com.client.xvideos.r.ui.ui.lazyrow123.molecule.RListLoadError
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.Flow
 import kotlin.math.max
@@ -182,7 +182,7 @@ internal fun RedFullScreenFeed(
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (showAppendError) {
-                        RListLoadError(message = append.error.toRUserMessage(), onRetry = listGifs::retry)
+                        ListLoadError(message = append.error.toRUserMessage(), onRetry = listGifs::retry)
                     } else {
                         CircularProgressIndicator(color = Color.White)
                     }

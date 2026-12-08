@@ -22,12 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.theme.Theme
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.xlive.model.XLiveTag
 import com.client.xvideos.xlive.model.XLiveTagRoom
 import com.client.xvideos.xlive.ui.XLiveColors
-import com.client.xvideos.xlive.ui.feed.atom.XLiveLoadMoreError
 import com.client.xvideos.xlive.ui.feed.atom.XLivePlaceholder
-import com.client.xvideos.xlive.ui.room.atom.XLiveMessage
 import com.client.xvideos.xlive.ui.tags.XLiveTagsActions
 import com.client.xvideos.xlive.ui.tags.XLiveTagsState
 import kotlinx.collections.immutable.persistentListOf
@@ -66,14 +65,11 @@ fun XLiveTagsList(
         state.isLoading -> Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = XLiveColors.Accent)
         }
-        state.error != null -> Box(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            XLiveMessage(text = state.error, onRetry = actions.onRetry)
-        }
+        state.error != null -> ListLoadError(
+            message = state.error,
+            onRetry = actions.onRetry,
+            modifier = modifier.fillMaxSize(),
+        )
         else -> LazyColumn(
             verticalArrangement = Arrangement.spacedBy(Theme.Content.itemSpacing),
             state = listState,
@@ -103,7 +99,7 @@ fun XLiveTagsList(
                 }
                 if (state.loadMoreError != null) {
                     item {
-                        XLiveLoadMoreError(message = state.loadMoreError, onRetry = actions.onRetryLoadMore)
+                        ListLoadError(message = state.loadMoreError, onRetry = actions.onRetryLoadMore)
                     }
                 }
             }

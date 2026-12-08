@@ -99,9 +99,10 @@ object L_ScreenSubscribedAlbumsTab : Screen {
         )
 
         // Пагинация: автоматическая подгрузка следующей страницы при приближении к концу списка
-        val shouldLoadMore by remember(state) {
+        val shouldLoadMore by remember(state, albums.size) {
             derivedStateOf {
-                val totalItems = state.layoutInfo.totalItemsCount
+                // Один элемент перед карточками занимает верхний отступ.
+                val totalItems = albums.size + 1
                 val lastVisibleItem = state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
                 totalItems > 1 && lastVisibleItem >= totalItems - 4
             }
@@ -182,7 +183,8 @@ object L_ScreenSubscribedAlbumsTab : Screen {
             onAlbumClick = onAlbumClick,
             onAlbumLongClick = onAlbumLongClick,
             onRetry = onRetry,
-            onRefresh = handleRefresh
+            onRefresh = handleRefresh,
+            onRetryLoadMore = if (nextPageFailed && !isLoading && !isRefreshing) vm::retryNextPage else null,
         )
     }
 }
@@ -199,7 +201,8 @@ fun SubscribedAlbumsTabContent(
     onAlbumLongClick: (AlbumDetails) -> Unit,
     onRetry: () -> Unit,
     onRefresh: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetryLoadMore: (() -> Unit)? = null,
 ) {
     val hazeState = remember { HazeState() }
     PullToRefreshBox(
@@ -238,6 +241,7 @@ fun SubscribedAlbumsTabContent(
                     onAlbumClick = onAlbumClick,
                     onAlbumLongClick = onAlbumLongClick,
                     modifier = Modifier.hazeSource(hazeState),
+                    onRetryLoadMore = onRetryLoadMore,
                 )
 
                 LazyGridFastScroll(

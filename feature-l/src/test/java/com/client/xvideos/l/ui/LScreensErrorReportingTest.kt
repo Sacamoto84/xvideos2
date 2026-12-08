@@ -88,11 +88,18 @@ class LScreensErrorReportingTest {
 
     /** Первая страница есть, следующая падает с 500. */
     private class SecondPageDownFavorites : LusciousServerFavoritesRepository {
+        @Volatile
+        var secondPageAvailable = false
+
         override suspend fun getSessionUserId(): Result<String> = Result.success("1")
         override suspend fun getSubscribedAlbumsRaw(userId: String?, page: Int): Result<String> = Result.success("{}")
         override suspend fun getServerLikedPicturesRaw(userId: String?, page: Int): Result<String> = Result.success("{}")
         override suspend fun getSubscribedAlbums(page: Int): Result<List<AlbumDetails>> =
-            if (page == 1) Result.success(listOf(AlbumDetails(id = "a1"))) else Result.failure(LServerErrorException(500))
+            when {
+                page == 1 -> Result.success(listOf(AlbumDetails(id = "a1")))
+                page == 2 && secondPageAvailable -> Result.success(listOf(AlbumDetails(id = "a2")))
+                else -> Result.failure(LServerErrorException(500))
+            }
         override suspend fun getServerLikedPictures(page: Int): Result<List<PicsDetails>> =
             if (page == 1) Result.success(listOf(PicsDetails(id = "p1"))) else Result.failure(LServerErrorException(500))
         override suspend fun addFavorite(anchorId: String, anchorType: String, favoriteType: String) = Result.success(Unit)
@@ -187,13 +194,21 @@ class LScreensErrorReportingTest {
     }
 
     @Test
-    fun `поиск сообщает об отказе`() = runBlocking {
-        val sm = ScreenLAlbumSearchSM(luscious())
+    fun `после отказа повтор поиска использует последний отправленный запрос`() = runBlocking {
+        val repository = RecoveringRepository(
+            """{"info":{"total_items":1},"items":[{"id":"1","title":"Album 1"}]}"""
+        )
+        val sm = ScreenLAlbumSearchSM(Luscious(scope, repository))
         sm.updateSearchText("abc")
-
         sm.search()
+        awaitUntil { sm.loadError.value == SERVER_DOWN }
 
-        awaitUntil { SERVER_DOWN in snackbarErrors }
+        sm.updateSearchText("xyz")
+        repository.up = true
+        sm.retrySearch()
+
+        awaitUntil { sm.result.value?.title == "abc" }
+        assertEquals(null, sm.loadError.value)
     }
 
     @Test
@@ -227,7 +242,7 @@ class LScreensErrorReportingTest {
         val sm = ScreenLAlbumSearchSM(luscious())
         sm.updateSearchText("abc")
         sm.search()
-        awaitUntil { SERVER_DOWN in snackbarErrors }
+        awaitUntil { sm.loadError.value == SERVER_DOWN }
 
         // Поле уже правят под следующий запрос, а на экране — результаты прежнего.
         sm.updateSearchText("xyz")
@@ -247,12 +262,20 @@ class LScreensErrorReportingTest {
     }
 
     @Test
-    fun `дозагрузка подписок сообщает об отказе`() = runBlocking {
-        val sm = ScreenLSubscribedAlbumsSM(SecondPageDownFavorites())
+    fun `повтор дозагрузки подписок запрашивает ту же страницу и сохраняет первую`() = runBlocking {
+        val repository = SecondPageDownFavorites()
+        val sm = ScreenLSubscribedAlbumsSM(repository)
         awaitUntil { sm.albums.value.isNotEmpty() && !sm.isLoading.value }
 
         sm.loadNextPage()
+        awaitUntil { sm.nextPageFailed.value && !sm.isLoading.value }
+        assertEquals(listOf("a1"), sm.albums.value.map { it.id })
 
-        awaitUntil { SERVER_DOWN in snackbarErrors }
+        repository.secondPageAvailable = true
+        sm.retryNextPage()
+
+        awaitUntil { sm.albums.value.size == 2 }
+        assertEquals(listOf("a1", "a2"), sm.albums.value.map { it.id })
+        assertEquals(false, sm.nextPageFailed.value)
     }
 }

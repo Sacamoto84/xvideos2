@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.adaptive.adaptiveGridColumns
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.l.model.AlbumDetails
 import com.client.xvideos.l.ui.screens.explorer.tab.saved.subscribedAlbums.atom.SubscribedAlbumGridItem
 
@@ -32,7 +33,8 @@ fun SubscribedAlbumsGrid(
     isLoading: Boolean,
     onAlbumClick: (Long?) -> Unit,
     onAlbumLongClick: (AlbumDetails) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetryLoadMore: (() -> Unit)? = null,
 ) {
     LazyVerticalGrid(
         contentPadding = PaddingValues(horizontal = 2.dp),
@@ -54,6 +56,11 @@ fun SubscribedAlbumsGrid(
             )
         }
 
+        if (onRetryLoadMore != null) {
+            item(key = "load_error", span = { GridItemSpan(maxLineSpan) }) {
+                ListLoadError(message = "Не удалось загрузить ещё", onRetry = onRetryLoadMore)
+            }
+        }
         if (isLoading && albums.isNotEmpty()) {
             item(key = "loading_indicator", contentType = "loading_indicator", span = { GridItemSpan(maxLineSpan) }) {
                 Box(

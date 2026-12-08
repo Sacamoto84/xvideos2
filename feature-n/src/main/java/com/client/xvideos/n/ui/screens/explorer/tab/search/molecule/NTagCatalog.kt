@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.ui.excludedFromAutofill
 import com.client.xvideos.n.model.NTag
 import com.client.xvideos.n.model.NTagCondition
@@ -109,10 +110,10 @@ internal fun NTagCatalog(
             when {
                 result == null -> CircularProgressIndicator()
                 challenge != null -> NCloudflareBanner(onVerifyClick = { dismissedChallenge = null })
-                matchedPage == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Не удалось загрузить теги", color = Color.LightGray)
-                    TextButton(onClick = { retry++ }) { Text("Повторить") }
-                }
+                matchedPage == null -> ListLoadError(
+                    message = "Не удалось загрузить теги",
+                    onRetry = { retry++ },
+                )
                 tags.isEmpty() -> Text("Теги не найдены", color = Color.LightGray)
                 else -> key(type, term, page, sort) {
                     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {

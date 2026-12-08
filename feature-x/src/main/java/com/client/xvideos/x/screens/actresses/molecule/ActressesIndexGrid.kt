@@ -2,9 +2,7 @@ package com.client.xvideos.x.screens.actresses.molecule
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,8 +14,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,10 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.adaptive.adaptiveGridColumns
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.ui.atom.TopLoadingBar
 import com.client.xvideos.x.model.ActressesIndexItem
 import com.client.xvideos.x.model.ActressesIndexUiState
-import com.client.xvideos.x.screens.actresses.atom.LoadMoreErrorFooter
 
 @Composable
 fun ActressesIndexGrid(
@@ -44,6 +40,12 @@ fun ActressesIndexGrid(
     modifier: Modifier = Modifier,
     onRetryLoadMore: () -> Unit = {},
 ) {
+    val error = uiState.error
+    if (!uiState.isLoadingInitial && error != null) {
+        ListLoadError(message = error, onRetry = onRetry, modifier = modifier.fillMaxSize())
+        return
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
             horizontalArrangement = Arrangement.spacedBy(Theme.Content.itemSpacing),
@@ -62,29 +64,6 @@ fun ActressesIndexGrid(
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(color = Color(0xFFDE2600))
-                    }
-                }
-            } else if (uiState.error != null) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = uiState.error,
-                            color = Color(0xFFCCCCCC),
-                            fontSize = 15.sp,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = onRetry,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDE2600))
-                        ) {
-                            Text("Повторить", color = Color.White)
-                        }
                     }
                 }
             } else if (uiState.isEmpty) {
@@ -132,7 +111,7 @@ fun ActressesIndexGrid(
 
                 if (uiState.loadMoreError != null) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        LoadMoreErrorFooter(message = uiState.loadMoreError, onRetry = onRetryLoadMore)
+                        ListLoadError(message = uiState.loadMoreError, onRetry = onRetryLoadMore)
                     }
                 }
 

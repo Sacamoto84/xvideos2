@@ -30,6 +30,7 @@ import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.hilt.getScreenModel
 import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.common.theme.Theme
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.util.getTopInsetDp
 import com.client.xvideos.l.model.PicsDetails
 import com.client.xvideos.l.ui.element.expandMenu.ExpandMenuType
@@ -86,10 +87,11 @@ object L_ScreenServerLikesTab : Screen {
         // Пагинация: автоматическая подгрузка следующей страницы при прокрутке к концу.
         // Состояние сетки создаёт сама сетка; пока её нет на экране — грузить нечего.
         val gridState = vm.host.position.state
-        val shouldLoadMore by remember(gridState) {
+        val shouldLoadMore by remember(gridState, pictures.size) {
             derivedStateOf {
                 val layoutInfo = gridState?.layoutInfo ?: return@derivedStateOf false
-                val totalItems = layoutInfo.totalItemsCount
+                // Один элемент перед карточками занимает верхний отступ.
+                val totalItems = pictures.size + 1
                 val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
                 totalItems > 1 && lastVisibleItem >= totalItems - 4
             }
@@ -126,7 +128,8 @@ object L_ScreenServerLikesTab : Screen {
             topInset = topInset,
             pullToRefreshState = pullToRefreshState,
             onRefresh = handleRefresh,
-            onRetry = onRetry
+            onRetry = onRetry,
+            onRetryLoadMore = if (nextPageFailed && !isLoading && !isRefreshing) vm::retryNextPage else null,
         )
     }
 }
@@ -143,7 +146,8 @@ fun ServerLikesTabContent(
     pullToRefreshState: PullToRefreshState,
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetryLoadMore: (() -> Unit)? = null,
 ) {
     val itemBefore: @Composable () -> Unit = remember(topInset) {
         {
@@ -183,7 +187,10 @@ fun ServerLikesTabContent(
                     host = host,
                     expandMenu = ExpandMenuType.SERVER_LIKES,
                     tag = "l_server_likes",
-                    itemBefore = itemBefore
+                    itemBefore = itemBefore,
+                    itemAfter = if (onRetryLoadMore == null) null else {
+                        { ListLoadError(message = "Не удалось загрузить ещё", onRetry = onRetryLoadMore) }
+                    },
                 )
             }
 

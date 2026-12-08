@@ -1,14 +1,11 @@
 package com.client.xvideos.n.ui.molecule
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -23,6 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.theme.Theme
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.common.ui.atom.TopLoadingBar
 import com.client.xvideos.common.ui.scroll.AlbumListPager
 import com.client.xvideos.n.model.NGalleryPageResult
@@ -61,14 +59,10 @@ fun NGalleryPager(
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         when (val state = pages[index]) {
                             null, NGalleryListUiState.Loading -> CircularProgressIndicator()
-                            is NGalleryListUiState.Error -> Column(
-                                modifier = Modifier.padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(state.message, color = Color.White)
-                                TextButton(onClick = { pages.retry(index) }) { Text("Повторить") }
-                            }
+                            is NGalleryListUiState.Error -> ListLoadError(
+                                message = "Не удалось загрузить список галерей",
+                                onRetry = { pages.retry(index) },
+                            )
                             is NGalleryListUiState.CloudflareRequired ->
                                 NCloudflareBanner(onVerifyClick = { dismissedChallenge = null })
                             is NGalleryListUiState.Success -> if (state.items.isEmpty()) {

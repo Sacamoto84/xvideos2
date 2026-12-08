@@ -75,6 +75,9 @@ class R_Saved_NichesCaches(
     /** Флаг выполнения сетевой синхронизации кэша прямо сейчас. */
     var isDownloading by mutableStateOf(false)
 
+    var hasLoadError by mutableStateOf(false)
+        private set
+
     /** Прогресс скачивания страниц каталога от 0.0f до 1.0f. */
     var progress by mutableFloatStateOf(0f)
 
@@ -104,6 +107,7 @@ class R_Saved_NichesCaches(
     fun refresh(showSnackBar: Boolean = true) {
         if (isDownloading) return
         isDownloading = true
+        hasLoadError = false
         progress = 0f
 
         scope.launch(ioDispatcher) {
@@ -149,7 +153,8 @@ class R_Saved_NichesCaches(
             } catch (e: Exception) {
                 Timber.e("R niches cache refresh error: ${e.javaClass.simpleName}")
                 withContext(Dispatchers.Main) {
-                    if (showSnackBar) {
+                    hasLoadError = true
+                    if (showSnackBar && list.isNotEmpty()) {
                         // Текст причины, а не e.toString(): тот начинается с
                         // имени класса исключения.
                         SnackBar.error("Ошибка обновления: ${e.message ?: "неизвестная ошибка"}")

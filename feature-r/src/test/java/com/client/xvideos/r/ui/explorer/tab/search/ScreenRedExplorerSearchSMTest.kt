@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -24,7 +25,6 @@ import java.io.IOException
 class ScreenRedExplorerSearchSMTest {
 
     private val dispatcher = StandardTestDispatcher()
-    private val notices = mutableListOf<String>()
     private var respond: (query: String) -> Result<List<SearchItemCreatorsResponse>> = { query ->
         Result.success(listOf(SearchItemCreatorsResponse(name = "author of $query")))
     }
@@ -41,11 +41,10 @@ class ScreenRedExplorerSearchSMTest {
 
     private fun screenModel() = ScreenRedExplorerSearchSM(
         searchCreators = { query -> respond(query) },
-        notifyFailure = { notices += it },
     )
 
     @Test
-    fun `сбой поиска убирает авторов прежнего запроса и сообщает об ошибке`() = runTest(dispatcher) {
+    fun `сбой поиска убирает старых авторов и позволяет повторить запрос`() = runTest(dispatcher) {
         val sm = screenModel()
         sm.updateSearchText("abc")
         advanceUntilIdle()
@@ -56,7 +55,15 @@ class ScreenRedExplorerSearchSMTest {
         advanceUntilIdle()
 
         assertTrue("под новым запросом остались авторы прежнего", sm.creatorsList.isEmpty())
-        assertEquals(listOf("Поиск авторов не удался: Нет связи с сервером R"), notices)
+        assertEquals("Нет связи с сервером R", sm.loadError.value)
+        assertFalse(sm.isLoading.value)
+
+        respond = { query -> Result.success(listOf(SearchItemCreatorsResponse(name = "author of $query"))) }
+        sm.retrySearch()
+        advanceUntilIdle()
+
+        assertEquals(listOf("author of xyz"), sm.creatorsList.map { it.name })
+        assertNull(sm.loadError.value)
         assertFalse(sm.isLoading.value)
     }
 
@@ -71,6 +78,6 @@ class ScreenRedExplorerSearchSMTest {
         advanceUntilIdle()
 
         assertTrue(sm.creatorsList.isEmpty())
-        assertTrue(notices.isEmpty())
+        assertNull(sm.loadError.value)
     }
 }

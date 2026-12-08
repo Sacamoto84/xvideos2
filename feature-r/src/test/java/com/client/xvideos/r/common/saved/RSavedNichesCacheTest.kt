@@ -104,13 +104,24 @@ class RSavedNichesCacheTest {
     }
 
     @Test
-    fun `без файла кэша каталог загружается`() = runTest(dispatcher) {
+    fun `без файла кэша сбой виден и каталог загружается повторной попыткой`() = runTest(dispatcher) {
+        val success = respond
+        respond = { Result.failure(IOException("обрыв")) }
         val cache = cache()
 
         cache.refreshIfStale()
         advanceUntilIdle()
 
         assertEquals(listOf(1), pageRequests)
+        assertEquals(true, cache.hasLoadError)
+        assertEquals(emptyList<Niche>(), cache.list)
+
+        respond = success
+        cache.refresh(showSnackBar = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 1), pageRequests)
+        assertEquals(false, cache.hasLoadError)
         assertEquals(listOf("fresh1"), cache.list.map { it.name })
     }
 

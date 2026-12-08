@@ -21,11 +21,12 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.adaptive.currentWidthClass
 import com.client.xvideos.common.ui.adaptive.rowVisibleItems
+import com.client.xvideos.common.ui.atom.ListLoadError
 import com.client.xvideos.l.model.AlbumListTopHits
+import com.client.xvideos.l.repository.withoutLNetworkDetails
 import com.client.xvideos.l.ui.screens.explorer.tab.albumTopHits.molecule.TopHitsSectionItem
 import com.client.xvideos.l.ui.screens.screenAlbum.ScreenLAlbum
 import com.client.xvideos.l.ui.screens.screenAlbumList.L_ScreenAlbumList
-import com.client.xvideos.l.ui.screens.screenAlbumList.molecule.AlbumListPageError
 
 object L_ScreenAlbumTopHits : Screen {
 
@@ -86,7 +87,12 @@ fun L_ScreenAlbumTopHitsContent(
             .background(Theme.background)
     ) {
         if (items.isEmpty() && loadError != null) {
-            AlbumListPageError(message = loadError, onRetry = onRetry)
+            ListLoadError(
+                message = "Не удалось загрузить список альбомов",
+                onRetry = onRetry,
+                modifier = Modifier.fillMaxSize(),
+                details = loadError.withoutLNetworkDetails(),
+            )
             return@Box
         }
         LazyColumn(state = state) {

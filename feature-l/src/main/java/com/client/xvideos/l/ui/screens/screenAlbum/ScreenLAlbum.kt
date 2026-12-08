@@ -33,7 +33,7 @@ import com.client.xvideos.l.ui.screens.screenAlbum.dialog.AlbumDialogDeleteAlbum
 import com.client.xvideos.l.ui.screens.screenAlbum.model.LAlbumActions
 import com.client.xvideos.l.ui.screens.screenAlbum.model.LAlbumHeaderState
 import com.client.xvideos.l.ui.screens.screenAlbum.molecule.ScreenLAlbumBody
-import com.client.xvideos.l.ui.screens.screenAlbum.molecule.ScreenLAlbumErrorHeader
+import com.client.xvideos.l.ui.screens.screenAlbum.molecule.ScreenLAlbumLoadError
 
 class ScreenLAlbum(val idAlbum: Long) : Screen {
 
@@ -153,7 +153,7 @@ fun ScreenLAlbumContent(
 @Preview
 @Composable
 private fun ScreenLAlbumPreview() {
-    ScreenLAlbumErrorHeader(
+    ScreenLAlbumLoadError(
         loadError = "Example Album Preview",
         onRetry = {},
         onBack = {}
