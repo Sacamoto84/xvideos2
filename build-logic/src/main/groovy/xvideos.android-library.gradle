@@ -20,6 +20,15 @@ plugins.withId('com.android.library') {
             testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
         }
 
+        flavorDimensions += 'platform'
+        productFlavors {
+            modern { dimension = 'platform' }
+            legacy {
+                dimension = 'platform'
+                minSdk = 23
+            }
+        }
+
         compileOptions {
             coreLibraryDesugaringEnabled = true
             sourceCompatibility = JavaVersion.VERSION_17

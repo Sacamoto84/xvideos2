@@ -39,11 +39,10 @@ import androidx.compose.material.icons.filled.Check
 import com.client.xvideos.common.videoplayer.filters.VideoFiltersInterpolationRow
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.client.xvideos.common.settings.Settings
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
+import com.client.xvideos.common.videoplayer.util.isPlaybackInterpolationSupported
 import com.client.xvideos.r.common.export.RedOfflineExports
 
 @OptIn(UnstableApi::class)
@@ -92,7 +91,7 @@ fun RedFullScreenPageOverlay(
         }
     }
     val context = LocalContext.current
-    val supportedInterpolation = remember(context) { SmoothMotion.isSupported(context) }
+    val supportedInterpolation = remember(context) { isPlaybackInterpolationSupported(context) }
     val interpolationEnabled by Settings.video_frame_interpolation.field.collectAsStateWithLifecycle()
     val savedFps by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
     val fpsOptions = supportedInterpolationFps()

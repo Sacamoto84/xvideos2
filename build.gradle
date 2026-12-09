@@ -18,7 +18,30 @@ plugins {
 }
 
 subprojects {
+    // Keep the entire legacy Compose graph on the generation that still supports API 23,
+    // including dependencies brought in by libraries compiled against a newer BOM.
+    configurations.matching { it.name.startsWith('legacy') }.configureEach {
+        resolutionStrategy.eachDependency {
+            def group = requested.group
+            def name = requested.name
+            if (group == 'androidx.compose.material3' && name.startsWith('material3')) {
+                // Last Material 3 release with both the Expressive menus and API 23.
+                useVersion '1.5.0-alpha25'
+            } else if (group == 'androidx.emoji2') {
+                useVersion '1.6.0'
+            } else if (group in ['androidx.compose.animation', 'androidx.compose.foundation',
+                                 'androidx.compose.material', 'androidx.compose.runtime',
+                                 'androidx.compose.ui'] &&
+                       !name.startsWith('material-icons') && name != 'runtime-saved-instance-state') {
+                useVersion '1.12.1'
+            }
+        }
+    }
+
     plugins.withId('com.android.base') {
+        tasks.matching { it.name.startsWith('compileLegacy') && it.name.endsWith('Kotlin') }.configureEach {
+            compilerOptions.optIn.add('androidx.compose.foundation.layout.ExperimentalLayoutApi')
+        }
         afterEvaluate {
             if (tasks.findByName('unitTestClasses') == null) {
                 tasks.register('unitTestClasses') {

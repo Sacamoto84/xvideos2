@@ -7,9 +7,12 @@ import io.github.ivorisnoob.smoothmotion.core.ComputeMotionEngine
 import io.github.ivorisnoob.smoothmotion.core.GlFrame
 import io.github.ivorisnoob.smoothmotion.core.MotionGl
 
+internal fun createSmoothMotionExportFrames(width: Int, height: Int): ExportFrameBuffers =
+    SmoothMotionExportFrames(width, height)
+
 /** The decoder's texture stays on the GPU throughout estimation and encoding. */
 @OptIn(UnstableApi::class)
-internal class SmoothMotionExportFrames(override val width: Int, override val height: Int) : ExportFrameBuffers {
+private class SmoothMotionExportFrames(override val width: Int, override val height: Int) : ExportFrameBuffers {
     private val motion = ComputeMotionEngine()
     private val previous: GlTextureInfo
     override val output: GlTextureInfo

@@ -1,9 +1,12 @@
 package com.client.xvideos
 
 import android.app.Application
+import android.app.ActivityManager
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import com.client.xvideos.common.duress.DuressWipeIsolation
 import com.client.xvideos.common.util.defaultSharedPreferences
 import androidx.compose.runtime.ExperimentalComposeRuntimeApi
@@ -71,7 +74,7 @@ class App : Application(), SingletonImageLoader.Factory {
         super.onCreate()
 
         // Процесс перезапуска после кода уничтожения не инициализирует сервисы и Hilt
-        if (getProcessName().endsWith(":restart")) {
+        if (currentProcessName()?.endsWith(":restart") == true) {
             return
         }
 
@@ -134,6 +137,12 @@ class App : Application(), SingletonImageLoader.Factory {
         // байты, но не знает, куда их класть и как скачать несохранённый item.
         P2pReceiveManager.importerFactory = ::sectionBundleImporter
         P2pSendPreparers.l = LSendPreparer
+    }
+
+    private fun currentProcessName(): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return getProcessName()
+        return getSystemService(ActivityManager::class.java)?.runningAppProcesses
+            ?.firstOrNull { it.pid == Process.myPid() }?.processName
     }
 
 

@@ -2,6 +2,7 @@ package com.client.xvideos.xlive.record
 
 import android.media.MediaCodec
 import android.media.MediaExtractor
+import android.os.Build
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import kotlinx.coroutines.Dispatchers
@@ -130,7 +131,12 @@ object MediaMuxerJoin : XLiveMuxer {
         muxer: MediaMuxer,
         base: Long,
     ): Long {
-        var buffer = ByteBuffer.allocateDirect(SAMPLE_BUFFER_BYTES)
+        val initialBufferBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            SAMPLE_BUFFER_BYTES
+        } else {
+            MAX_SAMPLE_BUFFER_BYTES.toInt()
+        }
+        var buffer = ByteBuffer.allocateDirect(initialBufferBytes)
         val info = MediaCodec.BufferInfo()
         var lastUs = 0L
         val done = BooleanArray(extractors.size)
@@ -140,9 +146,11 @@ object MediaMuxerJoin : XLiveMuxer {
                 .filter { !done[it] && extractors[it].sampleTime >= 0 }
                 .minByOrNull { extractors[it].sampleTime } ?: break
             val extractor = extractors[index]
-            val needed = extractor.sampleSize
-            if (needed > buffer.capacity() && needed <= MAX_SAMPLE_BUFFER_BYTES) {
-                buffer = ByteBuffer.allocateDirect(needed.toInt())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val needed = extractor.sampleSize
+                if (needed > buffer.capacity() && needed <= MAX_SAMPLE_BUFFER_BYTES) {
+                    buffer = ByteBuffer.allocateDirect(needed.toInt())
+                }
             }
             val size = extractor.readSampleData(buffer, 0)
             if (size < 0) {

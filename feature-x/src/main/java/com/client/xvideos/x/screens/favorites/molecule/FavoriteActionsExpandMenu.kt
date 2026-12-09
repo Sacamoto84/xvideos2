@@ -10,7 +10,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
+import com.client.xvideos.common.expandmenu.AnchoredDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
@@ -85,7 +85,7 @@ fun FavoriteActionsExpandMenu(
             )
         }
 
-        ExposedDropdownMenu(
+        AnchoredDropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissMenu,
             modifier = Modifier.width(IntrinsicSize.Min),

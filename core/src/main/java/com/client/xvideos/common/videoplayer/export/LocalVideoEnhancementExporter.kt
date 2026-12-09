@@ -1,5 +1,6 @@
 package com.client.xvideos.common.videoplayer.export
 
+import com.client.xvideos.common.videoplayer.util.intOrDefault
 import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -173,7 +174,7 @@ internal object LocalVideoEnhancementExporter {
                 .map(extractor::getTrackFormat)
                 .firstOrNull { it.getString(MediaFormat.KEY_MIME).orEmpty().startsWith("video/") }
             val durationUs = format?.getLong(MediaFormat.KEY_DURATION) ?: 0L
-            val frameRate = format?.getInteger(MediaFormat.KEY_FRAME_RATE, DEFAULT_FRAME_RATE)
+            val frameRate = format?.intOrDefault(MediaFormat.KEY_FRAME_RATE, DEFAULT_FRAME_RATE)
                 ?.takeIf { it in 1..120 } ?: DEFAULT_FRAME_RATE
             VideoTiming(durationUs, 1_000_000L / frameRate)
         } finally {

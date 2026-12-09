@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.ui.unit.IntSize
 import androidx.annotation.Keep
 import coil3.Image
@@ -57,7 +58,7 @@ internal object LImageEnhancement {
                     cached?.softwareCopy?.recycle()
                     InputAnalysis(input, generation).also { lastInput = it }
                 }
-                val pixels = if (input.config == Bitmap.Config.HARDWARE) {
+                val pixels = if (input.isHardwareBitmap()) {
                     inputAnalysis.softwareCopy ?: checkNotNull(input.copy(Bitmap.Config.ARGB_8888, false)).also {
                         if (it.allocationByteCount <= softwareCopyLimit) inputAnalysis.softwareCopy = it
                     }
@@ -188,6 +189,9 @@ internal object LImageEnhancement {
         }
     }
 }
+
+internal fun Bitmap.isHardwareBitmap(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && config == Bitmap.Config.HARDWARE
 
 @Keep
 internal object LImageEnhancementNative {

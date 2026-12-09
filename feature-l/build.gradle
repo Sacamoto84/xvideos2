@@ -29,7 +29,8 @@ android {
 dependencies {
 
     api project(':core')
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
+    modernImplementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
+    legacyImplementation 'com.microsoft.onnxruntime:onnxruntime-android:1.20.0'
 
     coreLibraryDesugaring libs.desugar.jdk.libs
 

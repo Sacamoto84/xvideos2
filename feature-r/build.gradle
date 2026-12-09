@@ -25,7 +25,8 @@ android {
 dependencies {
 
     api project(':core')
-    implementation libs.androidx.webkit
+    modernImplementation libs.androidx.webkit
+    legacyImplementation 'androidx.webkit:webkit:1.15.0'
     implementation libs.androidx.media3.transformer
 
     coreLibraryDesugaring libs.desugar.jdk.libs

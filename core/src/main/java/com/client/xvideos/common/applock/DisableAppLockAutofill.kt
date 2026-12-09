@@ -1,5 +1,6 @@
 package com.client.xvideos.common.applock
 
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.view.autofill.AutofillManager
@@ -11,6 +12,7 @@ import androidx.compose.ui.platform.LocalView
 
 @Composable
 fun DisableAppLockAutofill() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val context = LocalContext.current
     val view = LocalView.current
     val autofillManager = remember(context) { context.getSystemService(AutofillManager::class.java) }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.system.Os
 import android.util.LruCache
 import androidx.annotation.Keep
 import androidx.compose.ui.unit.IntSize
@@ -24,8 +25,6 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import kotlin.math.sqrt
 
@@ -138,7 +137,7 @@ internal object LWaifu2x {
         } else {
             input
         }
-        if (bounded.config != Bitmap.Config.HARDWARE) return bounded
+        if (!bounded.isHardwareBitmap()) return bounded
         try {
             return bounded.copy(Bitmap.Config.ARGB_8888, false)
                 ?: throw IOException("Не удалось прочитать пиксели картинки")
@@ -228,10 +227,7 @@ internal object LWaifu2x {
                 if (!result.compress(Bitmap.CompressFormat.PNG, 100, it)) throw IOException("Не удалось сохранить результат")
             }
             currentCoroutineContext().ensureActive()
-            Files.move(
-                temporary.toPath(), destination.toPath(),
-                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
-            )
+            Os.rename(temporary.path, destination.path)
         } finally {
             temporary.delete()
         }

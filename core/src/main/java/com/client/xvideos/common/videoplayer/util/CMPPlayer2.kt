@@ -34,8 +34,6 @@ import com.client.xvideos.common.util.KeepScreenOn
 import com.client.xvideos.common.videoplayer.rememberExoPlayerWithLifecycle
 import com.client.xvideos.common.videoplayer.stats.ObserveExoPlayerFrameStats
 import com.client.xvideos.common.settings.Settings
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -58,7 +56,7 @@ fun CMPPlayer2(
     val supportsFilters = videoFilterMode != VideoFilterMode.Disabled && config.drmConfig == null
     val filter = if (supportsFilters) rememberVideoFilterEffect() else null
     val activeFilter = filter.takeIf { videoFilterMode == VideoFilterMode.Active }
-    val motionHolder = remember { arrayOfNulls<SmoothMotion>(1) }
+    val motionHolder = remember { arrayOfNulls<PlaybackInterpolation>(1) }
     val baseEffects = remember(activeFilter, config.autoRotate) {
         val rotation = rotationToApply(config.autoRotate, effectsApplied = false)?.let { degrees ->
             ScaleAndRotateTransformation.Builder().setRotationDegrees(degrees).build()
@@ -83,10 +81,10 @@ fun CMPPlayer2(
         clips = config.clips,
         onPlayerCreated = { player ->
             player.volume = if (isAppLockActive) 0f else config.volume
-            if (supportsFilters && SmoothMotion.isSupported(context)) {
-                val motion = SmoothMotion.install(player, context, SmoothMotionConfig(enabled = false, redrawPausedFrameOnSurfaceChange = false))
+            if (supportsFilters && isPlaybackInterpolationSupported(context)) {
+                val motion = installPlaybackInterpolation(player, context)
                 motionHolder[0] = motion
-                if (motion.isSupported) player.setVideoEffects(listOf(motion.effect) + baseEffects)
+                if (motion?.isSupported == true) player.setVideoEffects(listOf(motion.effect) + baseEffects)
             } else if (supportsFilters) {
                 player.setVideoEffects(baseEffects)
             }

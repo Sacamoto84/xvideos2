@@ -13,9 +13,13 @@ import androidx.core.view.WindowInsetsControllerCompat
 
 /** Содержимое заходит под вырез, у панели навигации нет системной подложки. */
 internal fun Window.applyAppWindowStyle() {
-    isNavigationBarContrastEnforced = false
-    attributes = attributes?.apply {
-        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        isNavigationBarContrastEnforced = false
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        attributes = attributes?.apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
     }
 }
 
@@ -39,6 +43,7 @@ internal fun Window.setStatusBarVisible(visible: Boolean) {
 /** Есть ли вырез сверху — до первой композиции, чтобы бар не мигал при запуске. */
 @Suppress("DEPRECATION")
 internal fun Activity.hasTopCutout(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
     val cutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         display?.cutout
     } else {

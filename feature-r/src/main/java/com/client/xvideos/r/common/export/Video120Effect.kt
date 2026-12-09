@@ -70,7 +70,7 @@ private class Video120Program(
     override fun queueInputFrame(provider: GlObjectsProvider, texture: GlTextureInfo, timeUs: Long) {
         processSafely(timeUs) {
             val frames = buffers ?: when (model) {
-                RedExportModel.SMOOTH_MOTION -> SmoothMotionExportFrames(texture.width, texture.height)
+                RedExportModel.SMOOTH_MOTION -> createSmoothMotionExportFrames(texture.width, texture.height)
                 RedExportModel.OPEN_SVPFLOW -> OpenSvpFlowExportFrames(context, texture.width, texture.height, openSvpFlowOptions)
                 else -> error("Этот профиль доступен только для готовых копий")
             }.also { buffers = it }

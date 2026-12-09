@@ -59,7 +59,7 @@ internal suspend fun benchmarkInterpolationEngine(
         val startup = System.nanoTime()
         val frames = when (mode) {
             InterpolationBenchmarkMode.OPEN_SVPFLOW_EXPORT -> OpenSvpFlowExportFrames(context, width, height, options)
-            InterpolationBenchmarkMode.SMOOTH_MOTION -> SmoothMotionExportFrames(width, height)
+            InterpolationBenchmarkMode.SMOOTH_MOTION -> createSmoothMotionExportFrames(width, height)
         }.also { ownedFrames = it }
         frames.read(texture)
         frames.swap()

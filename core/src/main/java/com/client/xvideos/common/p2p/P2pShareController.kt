@@ -61,7 +61,7 @@ class P2pShareController(
     private var bundle: P2pExportBundle? = null
 
     /** Payload'ы, поставленные в очередь и ещё не подтверждённые доставкой. */
-    private val pendingPayloads = ConcurrentHashMap.newKeySet<Long>()
+    private val pendingPayloads: MutableSet<Long> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
     @Volatile
     private var allEnqueued = false
 

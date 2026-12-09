@@ -22,9 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -149,12 +147,11 @@ internal fun CompactPictureSlider(
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
         Text(valueText, style = MaterialTheme.typography.bodySmall)
     }
-    val state = remember(range) { SliderState(value = value, trackRange = range) }
-    state.value = value
     val interactionSource = remember { MutableInteractionSource() }
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
-        Slider(
-            state = state,
+        PictureSlider(
+            value = value,
+            range = range,
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
             interactionSource = interactionSource,

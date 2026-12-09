@@ -21,6 +21,7 @@ import com.client.xvideos.common.ui.atom.DownloadIndicator
 import com.client.xvideos.r.ui.video.CanvasTimeDurationLine1
 
 /** @param currentTime время ролика поставщиком: см. [CanvasTimeDurationLine1]. */
+@android.annotation.SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 fun RedFullScreenScaffold(
     currentTime: () -> Float,

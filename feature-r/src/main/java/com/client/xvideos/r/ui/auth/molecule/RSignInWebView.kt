@@ -7,6 +7,7 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.os.Build
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
@@ -70,7 +71,12 @@ fun RSignInWebView(onSignedIn: () -> Unit, modifier: Modifier = Modifier) {
     val supported = remember { isRWebViewSupported() }
     if (!supported) {
         Box(modifier, contentAlignment = Alignment.Center) {
-            Text("Для входа обновите Android System WebView.", Modifier.padding(16.dp))
+            val message = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.M) {
+                "Вход в аккаунт R недоступен на Android 6."
+            } else {
+                "Для входа обновите Android System WebView."
+            }
+            Text(message, Modifier.padding(16.dp))
         }
         return
     }
