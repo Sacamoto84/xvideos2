@@ -16,9 +16,9 @@ class OpenSvpFlowOptionsTest {
     }
 
     @Test
-    fun `новые копии создают только SmoothMotion и OpenSVPFlow`() {
+    fun `новый экспорт сохраняет текущие эффекты плеера`() {
         assertEquals(
-            listOf(RedExportModel.SMOOTH_MOTION, RedExportModel.OPEN_SVPFLOW),
+            listOf(RedExportModel.REALTIME),
             RedExportModel.entries.filter { it.canGenerate },
         )
     }

@@ -39,8 +39,8 @@ import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.common.ui.scroll.PagerPosition
 import com.client.xvideos.common.ui.statusbar.HideStatusBarEffect
 import com.client.xvideos.common.util.getTopInsetDp
-import com.client.xvideos.l.ui.screens.screenFullScreen.molecule.FullscreenEnhancementControls
-import com.client.xvideos.l.ui.screens.screenFullScreen.molecule.rememberFullscreenEnhancement
+import com.client.xvideos.common.imageenhancement.rememberFullscreenEnhancement
+import com.client.xvideos.common.imageenhancement.ui.molecule.FullscreenEnhancementControls
 import com.client.xvideos.n.ui.atom.NFullscreenEnhancementOverlay
 import com.client.xvideos.n.ui.atom.NFullscreenImagePage
 import com.client.xvideos.n.ui.atom.isEnhanceableNImage

@@ -1,3 +1,2 @@
-# Правила, которые :core навязывает потребителям. Пока пусто: всё, что нужно
-# R8, лежит в app/proguard-rules.pro. Файл заведён заранее, чтобы правила
-# базового слоя было куда положить, не трогая :app.
+# ONNX Runtime constructs tensor metadata and results through JNI.
+-keep class ai.onnxruntime.** { *; }

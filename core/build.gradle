@@ -14,8 +14,16 @@ android {
     // Пакеты внутри остались прежними (com.client.xvideos.common, .ui) —
     // namespace задаёт только, где сгенерируются R и BuildConfig модуля.
     namespace = 'com.client.xvideos.core'
+    ndkVersion = '30.0.15729638'
     defaultConfig {
         consumerProguardFiles "consumer-rules.pro"
+        externalNativeBuild.cmake {
+            arguments "-DWAIFU2X_DEPS_DIR=${layout.buildDirectory.dir('waifu2x-deps').get().asFile.absolutePath.replace('\\', '/')}"
+        }
+    }
+    externalNativeBuild.cmake {
+        path = file('src/main/cpp/imageenhancement/CMakeLists.txt')
+        version = '3.22.1'
     }
 
 }
@@ -108,6 +116,7 @@ dependencies {
     api(libs.coil.compose)
     api(libs.coil.network.okhttp)
     api(libs.coil.gif)
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
 
     api(libs.ktor.client.core)
     api(libs.ktor.client.okhttp)
@@ -142,4 +151,6 @@ dependencies {
 
     testImplementation libs.junit
     testImplementation libs.kotlinx.coroutines.test
+    androidTestImplementation libs.androidx.test.runner
+    androidTestImplementation libs.androidx.test.junit
 }

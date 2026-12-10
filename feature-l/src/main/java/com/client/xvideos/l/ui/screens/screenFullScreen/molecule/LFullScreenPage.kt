@@ -23,6 +23,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.client.xvideos.common.imageenhancement.FullscreenEnhancement
+import com.client.xvideos.common.imageenhancement.ui.molecule.EnhanceableFullscreenPicture
 import com.client.xvideos.common.videoplayer.ui.isZoomActive
 import com.client.xvideos.l.model.PicsDetails
 import com.client.xvideos.l.model.lAnimationVideoUrl

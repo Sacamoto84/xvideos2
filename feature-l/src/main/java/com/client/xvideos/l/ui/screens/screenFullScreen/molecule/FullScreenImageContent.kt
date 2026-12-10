@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.client.xvideos.common.imageenhancement.rememberFullscreenEnhancement
+import com.client.xvideos.common.imageenhancement.ui.molecule.FullscreenEnhancementControls
 import com.client.xvideos.common.noRippleClickable
 import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.common.videoplayer.filters.VideoFiltersControl

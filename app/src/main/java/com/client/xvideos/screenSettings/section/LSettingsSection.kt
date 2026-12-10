@@ -23,8 +23,8 @@ import com.client.xvideos.screenSettings.components.IntSliderSetting
 import com.client.xvideos.common.settings.ThumbnailsSize
 import com.client.xvideos.screenSettings.components.ThumbnailSizeSelector
 import com.client.xvideos.common.snackbar.SnackBar
-import com.client.xvideos.l.model.Waifu2xNoiseLevel
-import com.client.xvideos.l.ui.element.Waifu2xSettingsDialog
+import com.client.xvideos.common.imageenhancement.Waifu2xNoiseLevel
+import com.client.xvideos.common.imageenhancement.ui.molecule.Waifu2xSettingsDialog
 import com.client.xvideos.screenSettings.molecule.LProfileRow
 
 @Composable
