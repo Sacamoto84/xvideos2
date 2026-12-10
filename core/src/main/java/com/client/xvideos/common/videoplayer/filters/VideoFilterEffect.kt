@@ -15,11 +15,16 @@ import com.client.xvideos.common.videoplayer.export.HeavyGlslPipeline
 import kotlin.math.pow
 
 @OptIn(UnstableApi::class)
-fun createVideoFilterEffect(context: Context, allowCas: Boolean = false): Effect {
+fun createVideoFilterEffect(
+    context: Context,
+    allowCas: Boolean = false,
+    enabled: (() -> Boolean)? = null,
+): Effect {
     val preferences = VideoFilterPreferences.get(context)
     return VideoFilterEffect(
-        key = preferences,
+        key = enabled ?: preferences,
         allowCas = allowCas,
+        enabled = enabled ?: { true },
         preferCas = { preferences.preferCas },
         enhancementMode = { preferences.appliedEnhancementMode },
         enhancementSettings = { preferences.appliedEnhancementSettings },
@@ -35,13 +40,14 @@ internal fun createVideoFilterEffectForTest(key: Any, values: () -> VideoFilterV
 private class VideoFilterEffect(
     private val key: Any,
     private val allowCas: Boolean = false,
+    private val enabled: () -> Boolean = { true },
     private val preferCas: () -> Boolean = { false },
     private val enhancementMode: () -> VideoEnhancementMode = { VideoEnhancementMode.Standard },
     private val enhancementSettings: () -> VideoEnhancementSettings = { VideoEnhancementSettings.Default },
     private val values: () -> VideoFilterValues,
 ) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): BaseGlShaderProgram = try {
-        FilterShader(useHdr, { allowCas && !useHdr && preferCas() }, enhancementMode, enhancementSettings, values)
+        FilterShader(useHdr, { allowCas && !useHdr && preferCas() }, enabled, enhancementMode, enhancementSettings, values)
     } catch (error: GlUtil.GlException) {
         throw VideoFrameProcessingException(error)
     }
@@ -56,6 +62,7 @@ private class VideoFilterEffect(
 private class FilterShader(
     private val useHdr: Boolean,
     private val useCas: () -> Boolean,
+    private val enabled: () -> Boolean,
     private val enhancementMode: () -> VideoEnhancementMode,
     private val enhancementSettings: () -> VideoEnhancementSettings,
     private val values: () -> VideoFilterValues,
@@ -87,7 +94,7 @@ private class FilterShader(
     override fun flush() {
         super.flush()
         enhancementPipeline.releaseFbos()
-        val mode = if (useHdr) VideoEnhancementMode.Standard else enhancementMode()
+        val mode = if (useHdr || !enabled()) VideoEnhancementMode.Standard else enhancementMode()
         enhancementPipeline.onModeChanged(mode)
         if (mode != VideoEnhancementMode.HeavyGlsl) {
             heavyGlslPipeline?.release()
@@ -98,7 +105,8 @@ private class FilterShader(
     }
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
-        val settings = values()
+        val active = enabled()
+        val settings = if (active) values() else VideoFilterValues.Neutral
         color[0] = settings.brightness / 250f
         color[1] = (1f + settings.contrast / 125f)
         color[2] = (1f + settings.saturation / 100f)
@@ -106,7 +114,7 @@ private class FilterShader(
         detail[0] = 2f.pow(-settings.gamma / 100f)
         detail[1] = settings.sharpness / 5f
 
-        val mode = if (useHdr) VideoEnhancementMode.Standard else enhancementMode()
+        val mode = if (useHdr || !active) VideoEnhancementMode.Standard else enhancementMode()
         enhancementPipeline.onModeChanged(mode)
         if (mode != VideoEnhancementMode.HeavyGlsl && heavyGlslPipeline != null) {
             heavyGlslPipeline?.release()

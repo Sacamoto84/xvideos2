@@ -21,6 +21,8 @@ import androidx.media3.common.Effect
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.ui.compose.ContentFrame
+import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import com.client.xvideos.common.videoplayer.filters.VideoFilterMode
 import com.client.xvideos.common.videoplayer.filters.rememberVideoFilterEffect
 import com.client.xvideos.common.videoplayer.model.PlayerPlaybackCallbacks
@@ -51,14 +53,13 @@ fun CMPPlayer2(
     val minBufferMs = bufferWindow.minMs
     val maxBufferMs = bufferWindow.maxMs
     val supportsFilters = videoFilterMode != VideoFilterMode.Disabled && config.drmConfig == null
-    val filter = if (supportsFilters) rememberVideoFilterEffect() else null
-    val activeFilter = filter.takeIf { videoFilterMode == VideoFilterMode.Active }
+    val filter = if (supportsFilters) rememberVideoFilterEffect(videoFilterMode == VideoFilterMode.Active) else null
     val motionHolder = remember { arrayOfNulls<SmoothMotion>(1) }
-    val baseEffects = remember(activeFilter, config.autoRotate) {
+    val baseEffects = remember(filter, config.autoRotate) {
         val rotation = rotationToApply(config.autoRotate, effectsApplied = false)?.let { degrees ->
             ScaleAndRotateTransformation.Builder().setRotationDegrees(degrees).build()
         }
-        listOfNotNull(rotation, activeFilter)
+        listOfNotNull(rotation, filter)
     }
 
     val exoPlayer = rememberExoPlayerWithLifecycle(
@@ -78,18 +79,23 @@ fun CMPPlayer2(
         clips = config.clips,
         onPlayerCreated = { player ->
             player.volume = if (isAppLockActive) 0f else config.volume
-            if (supportsFilters && SmoothMotion.isSupported(context)) {
-                val motion = SmoothMotion.install(player, context, SmoothMotionConfig(enabled = false, redrawPausedFrameOnSurfaceChange = false))
+            if (supportsFilters) {
+                val motion = if (SmoothMotion.isSupported(context)) {
+                    SmoothMotion.install(
+                        player, context,
+                        SmoothMotionConfig(enabled = false, redrawPausedFrameOnSurfaceChange = false),
+                    )
+                } else {
+                    null
+                }
                 motionHolder[0] = motion
-                if (motion.isSupported) player.setVideoEffects(listOf(motion.effect) + baseEffects)
-            } else if (supportsFilters) {
-                player.setVideoEffects(baseEffects)
+                player.setVideoEffects(listOfNotNull(motion?.takeIf { it.isSupported }?.effect) + baseEffects)
             }
         },
         onPlayerRelease = { motionHolder[0]?.release(); motionHolder[0] = null },
     )
     val motion = motionHolder[0]
-    val fullscreenEffects = remember(baseEffects, motion) {
+    val videoEffects = remember(baseEffects, motion) {
         listOfNotNull(motion?.takeIf { it.isSupported }?.effect) + baseEffects
     }
     val interpolationEnabled by Settings.video_frame_interpolation.field.collectAsState()
@@ -114,13 +120,13 @@ fun CMPPlayer2(
         currentCallbacks.value.bufferCallback(isBuffering)
     }
 
-    // Плеерам с фильтрами конвейер настроен до prepare, чтобы переключать их на ходу.
+    // Смена полноэкранного режима переключает фильтр внутри шейдера, сохраняя цепочку кадров.
     // Остальные плееры запрашивают эффекты только при повороте кадра.
     var rotationEffectsApplied by remember(exoPlayer) { mutableStateOf(false) }
-    var lastAppliedEffects by remember(exoPlayer) { mutableStateOf(if (supportsFilters) fullscreenEffects else null) }
-    LaunchedEffect(exoPlayer, config.autoRotate, supportsFilters, fullscreenEffects) {
+    var lastAppliedEffects by remember(exoPlayer) { mutableStateOf(if (supportsFilters) videoEffects else null) }
+    LaunchedEffect(exoPlayer, config.autoRotate, supportsFilters, videoEffects) {
         val (applied, rotated) = applyCmpVideoEffects(
-            exoPlayer, supportsFilters, fullscreenEffects, lastAppliedEffects, config.autoRotate, rotationEffectsApplied,
+            exoPlayer, supportsFilters, videoEffects, lastAppliedEffects, config.autoRotate, rotationEffectsApplied,
         )
         lastAppliedEffects = applied
         rotationEffectsApplied = rotated
@@ -135,6 +141,8 @@ fun CMPPlayer2(
         ContentFrame(
             player = exoPlayer,
             modifier = Modifier.fillMaxSize(),
+            // При изменении размеров TextureView сохраняет последний кадр GL-плеера на паузе.
+            surfaceType = if (supportsFilters) SURFACE_TYPE_TEXTURE_VIEW else SURFACE_TYPE_SURFACE_VIEW,
             contentScale = when (config.size) {
                 ScreenResize.FIT -> ContentScale.Fit
                 ScreenResize.FILL -> ContentScale.Crop
@@ -150,21 +158,14 @@ fun CMPPlayer2(
             val listener = createPlayerListener(
                 isSliding = { currentIsSliding },
                 totalTime = { currentCallbacks.value.totalTime(it) },
-                currentTime = {},
                 loadingState = { isBuffering = it },
                 didEndVideo = { currentCallbacks.value.didEndVideo() },
-                onError = { currentCallbacks.value.error(it) },
                 poster = { currentCallbacks.value.poster(it) },
             )
 
             exoPlayer.addListener(listener)
 
-            onDispose {
-                // Сначала снимаем слушатель, чтобы stop()/clearMediaItems() не слали поздних событий.
-                exoPlayer.removeListener(listener)
-                exoPlayer.stop()
-                exoPlayer.clearMediaItems()
-            }
+            onDispose { exoPlayer.removeListener(listener) }
         }
     }
 }
@@ -173,16 +174,16 @@ fun CMPPlayer2(
 private fun applyCmpVideoEffects(
     exoPlayer: androidx.media3.exoplayer.ExoPlayer,
     supportsFilters: Boolean,
-    fullscreenEffects: List<Effect>,
+    videoEffects: List<Effect>,
     lastAppliedEffects: List<Effect>?,
     autoRotate: Boolean,
     rotationEffectsApplied: Boolean,
 ): Pair<List<Effect>?, Boolean> {
     if (supportsFilters) {
-        if (lastAppliedEffects != fullscreenEffects) {
-            exoPlayer.setVideoEffects(fullscreenEffects)
+        if (lastAppliedEffects != videoEffects) {
+            exoPlayer.setVideoEffects(videoEffects)
         }
-        return fullscreenEffects to rotationEffectsApplied
+        return videoEffects to rotationEffectsApplied
     }
     val degrees = rotationToApply(autoRotate, rotationEffectsApplied)
         ?: return lastAppliedEffects to rotationEffectsApplied
