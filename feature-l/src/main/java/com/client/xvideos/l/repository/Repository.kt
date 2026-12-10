@@ -512,14 +512,15 @@ open class Repository(
     ): String {
         var attempt = 0
         while (true) {
+            val canRetry = retry && attempt < MAX_RETRIES
             val response = try {
                 requestMutex.withLock { sendThrottled(send) }
             } catch (e: IOException) {
-                if (!retry || attempt >= MAX_RETRIES || !e.isWorthRetrying()) throw e
+                if (!canRetry || !e.isWorthRetrying()) throw e
                 Timber.w("L API network failure, retry #${attempt + 1}: ${e.javaClass.simpleName}")
                 null
             }
-            if (response != null && (!retry || response.statusCode !in RETRY_STATUS_CODES || attempt >= MAX_RETRIES)) {
+            if (response != null && (!canRetry || response.statusCode !in RETRY_STATUS_CODES)) {
                 return response.bodyOrServerError()
             }
             attempt++
@@ -612,8 +613,12 @@ open class Repository(
 
         return runCatching {
             val json = LJson.parseToJsonElement(normalized)
-            val errors = (json as? JsonObject)?.get("errors")
-            if (errors != null && errors != JsonNull && (errors !is JsonArray || errors.isNotEmpty())) {
+            val hasErrors = when (val errors = (json as? JsonObject)?.get("errors")) {
+                null, JsonNull -> false
+                is JsonArray -> errors.isNotEmpty()
+                else -> true
+            }
+            if (hasErrors) {
                 error("Сайт L вернул ошибку в ответе")
             }
             normalized

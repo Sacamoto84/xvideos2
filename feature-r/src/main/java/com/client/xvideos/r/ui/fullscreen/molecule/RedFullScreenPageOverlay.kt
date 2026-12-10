@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Check
 import com.client.xvideos.common.videoplayer.filters.VideoFiltersInterpolationRow
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.client.xvideos.common.settings.Settings

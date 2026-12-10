@@ -9,9 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerScope
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,7 +97,7 @@ internal fun FullScreenImageContent(
             )
         }
 
-        val pageContent: @Composable androidx.compose.foundation.pager.PagerScope.(Int) -> Unit = { page ->
+        val pageContent: @Composable PagerScope.(Int) -> Unit = { page ->
             LFullScreenPage(
                 pageItem = state.filteredPic.getOrNull(page) ?: state.item,
                 page = page,
@@ -117,26 +116,7 @@ internal fun FullScreenImageContent(
             )
         }
         val pageKey: (Int) -> Any = { page -> "${state.filteredPic.getOrNull(page)?.url_to_original}#$page" }
-        if (state.verticalPager) {
-            VerticalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                pageSpacing = 0.dp,
-                beyondViewportPageCount = 1,
-                key = pageKey,
-                pageContent = pageContent
-            )
-        } else {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                pageSpacing = 0.dp,
-                beyondViewportPageCount = 1,
-                reverseLayout = false,
-                key = pageKey,
-                pageContent = pageContent
-            )
-        }
+        LFullScreenPager(pagerState, vertical = state.verticalPager, key = pageKey, pageContent = pageContent)
 
         FullScreenPositionLabel(
             position = state.currentIndex,

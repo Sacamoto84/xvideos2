@@ -67,36 +67,8 @@ internal class ImageEnhancement @javax.inject.Inject constructor() {
                     input
                 }
                 try {
-                    val side = if (settings.mode.portrait) portraitPreviewSide else previewSide
                     val options = settings.options
-                    val analysis = when (settings.mode) {
-                        PictureEnhancementMode.Clahe -> AnalysisSettings(settings.mode, clip = options.clip)
-                        PictureEnhancementMode.GuidedTone ->
-                            AnalysisSettings(settings.mode, shadows = options.shadows, highlights = options.highlights)
-                        else -> AnalysisSettings(settings.mode)
-                    }
-                    val preparedParameters = inputAnalysis.parameters
-                    val parameters = if (preparedParameters?.settings == analysis) {
-                        preparedParameters.values
-                    } else {
-                        val values = when (settings.mode) {
-                            PictureEnhancementMode.Off -> error("Image enhancement is disabled")
-                            PictureEnhancementMode.Clahe ->
-                                ImageEnhancementNative.clahe(preview(pixels, IntSize(side, side)), options.clip / 100f)
-                            PictureEnhancementMode.GuidedTone ->
-                                prepareGuidedTone(pixels, options.shadows, options.highlights)
-                            PictureEnhancementMode.ZeroDce -> {
-                                val size = boundedSize(
-                                    pixels, (maxOf(pixels.width, pixels.height) / 12).coerceIn(1, 256),
-                                )
-                                floatArrayOf(size.width.toFloat(), size.height.toFloat()) +
-                                    predict(context, settings.mode, pixels, size)
-                            }
-                            else -> predict(context, settings.mode, pixels, IntSize(side, side))
-                        }
-                        inputAnalysis.parameters = PreparedParameters(analysis, values)
-                        values
-                    }
+                    val parameters = prepareParameters(context, pixels, inputAnalysis, settings.mode, options)
                     currentCoroutineContext().ensureActive()
                     apply(pixels, settings.mode, options, parameters)
                 } finally {
@@ -104,6 +76,38 @@ internal class ImageEnhancement @javax.inject.Inject constructor() {
                 }
             }
         }
+
+    private fun prepareParameters(
+        context: Context,
+        pixels: Bitmap,
+        inputAnalysis: InputAnalysis,
+        mode: PictureEnhancementMode,
+        options: PictureEnhancementOptions,
+    ): FloatArray {
+        val analysis = when (mode) {
+            PictureEnhancementMode.Clahe -> AnalysisSettings(mode, clip = options.clip)
+            PictureEnhancementMode.GuidedTone ->
+                AnalysisSettings(mode, shadows = options.shadows, highlights = options.highlights)
+            else -> AnalysisSettings(mode)
+        }
+        val previous = inputAnalysis.parameters
+        if (previous?.settings == analysis) return previous.values
+
+        val side = if (mode.portrait) portraitPreviewSide else previewSide
+        val values = when (mode) {
+            PictureEnhancementMode.Off -> error("Image enhancement is disabled")
+            PictureEnhancementMode.Clahe ->
+                ImageEnhancementNative.clahe(preview(pixels, IntSize(side, side)), options.clip / 100f)
+            PictureEnhancementMode.GuidedTone -> prepareGuidedTone(pixels, options.shadows, options.highlights)
+            PictureEnhancementMode.ZeroDce -> {
+                val size = boundedSize(pixels, (maxOf(pixels.width, pixels.height) / 12).coerceIn(1, 256))
+                floatArrayOf(size.width.toFloat(), size.height.toFloat()) + predict(context, mode, pixels, size)
+            }
+            else -> predict(context, mode, pixels, IntSize(side, side))
+        }
+        inputAnalysis.parameters = PreparedParameters(analysis, values)
+        return values
+    }
 
     private fun boundedSize(input: Bitmap, longestSide: Int): IntSize {
         val longest = maxOf(input.width, input.height)

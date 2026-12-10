@@ -165,53 +165,61 @@ internal class Waifu2x @javax.inject.Inject constructor() {
         if (cached == 0L) {
             if (useGpu) vulkanModel = handle else cpuModel = handle
         }
+        val output = Bitmap.createBitmap(input.width * scale, input.height * scale, Bitmap.Config.ARGB_8888)
         try {
-            val width = input.width
-            val height = input.height
-            val paddedSide = tileSize + 2 * padding
-            val source = IntArray(paddedSide * paddedSide)
-            val tile = IntArray(paddedSide * paddedSide)
-            val resultTile = IntArray(tileSize * tileSize * scale * scale)
-            val total = ((width + tileSize - 1) / tileSize) * ((height + tileSize - 1) / tileSize)
-            var completed = 0
-            val output = Bitmap.createBitmap(width * scale, height * scale, Bitmap.Config.ARGB_8888)
-            try {
-                for (y in 0 until height step tileSize) {
-                    for (x in 0 until width step tileSize) {
-                        currentCoroutineContext().ensureActive()
-                        val tileWidth = minOf(tileSize, width - x)
-                        val tileHeight = minOf(tileSize, height - y)
-                        val tileStride = tileWidth + 2 * padding
-                        val sourceLeft = (x - padding).coerceAtLeast(0)
-                        val sourceTop = (y - padding).coerceAtLeast(0)
-                        val sourceWidth = minOf(x + tileWidth + padding, width) - sourceLeft
-                        val sourceHeight = minOf(y + tileHeight + padding, height) - sourceTop
-                        input.getPixels(source, 0, sourceWidth, sourceLeft, sourceTop, sourceWidth, sourceHeight)
-                        for (row in 0 until tileHeight + 2 * padding) {
-                            val sourceRow = (y + row - padding - sourceTop).coerceIn(0, sourceHeight - 1) * sourceWidth
-                            for (column in 0 until tileStride) {
-                                val sourceColumn = (x + column - padding - sourceLeft).coerceIn(0, sourceWidth - 1)
-                                tile[row * tileStride + column] = source[sourceRow + sourceColumn]
-                            }
-                        }
-                        if (!Waifu2xNative.upscaleTile(handle, tile, tileWidth, tileHeight, resultTile)) {
-                            throw InferenceException()
-                        }
-                        output.setPixels(
-                            resultTile, 0, tileWidth * scale, x * scale, y * scale,
-                            tileWidth * scale, tileHeight * scale,
-                        )
-                        onProgress(++completed * 100 / total)
-                    }
-                }
-                return output
-            } catch (failure: Throwable) {
-                output.recycle()
-                throw failure
-            }
+            upscaleTiles(handle, input, output, onProgress)
+            return output
         } catch (failure: InferenceException) {
+            output.recycle()
             releaseModel(useGpu)
             throw failure
+        } catch (failure: Throwable) {
+            output.recycle()
+            throw failure
+        }
+    }
+
+    private suspend fun upscaleTiles(
+        handle: Long,
+        input: Bitmap,
+        output: Bitmap,
+        onProgress: (Int) -> Unit,
+    ) {
+        val width = input.width
+        val height = input.height
+        val paddedSide = tileSize + 2 * padding
+        val source = IntArray(paddedSide * paddedSide)
+        val tile = IntArray(paddedSide * paddedSide)
+        val resultTile = IntArray(tileSize * tileSize * scale * scale)
+        val total = ((width + tileSize - 1) / tileSize) * ((height + tileSize - 1) / tileSize)
+        var completed = 0
+        for (y in 0 until height step tileSize) {
+            for (x in 0 until width step tileSize) {
+                currentCoroutineContext().ensureActive()
+                val tileWidth = minOf(tileSize, width - x)
+                val tileHeight = minOf(tileSize, height - y)
+                val tileStride = tileWidth + 2 * padding
+                val sourceLeft = (x - padding).coerceAtLeast(0)
+                val sourceTop = (y - padding).coerceAtLeast(0)
+                val sourceWidth = minOf(x + tileWidth + padding, width) - sourceLeft
+                val sourceHeight = minOf(y + tileHeight + padding, height) - sourceTop
+                input.getPixels(source, 0, sourceWidth, sourceLeft, sourceTop, sourceWidth, sourceHeight)
+                for (row in 0 until tileHeight + 2 * padding) {
+                    val sourceRow = (y + row - padding - sourceTop).coerceIn(0, sourceHeight - 1) * sourceWidth
+                    for (column in 0 until tileStride) {
+                        val sourceColumn = (x + column - padding - sourceLeft).coerceIn(0, sourceWidth - 1)
+                        tile[row * tileStride + column] = source[sourceRow + sourceColumn]
+                    }
+                }
+                if (!Waifu2xNative.upscaleTile(handle, tile, tileWidth, tileHeight, resultTile)) {
+                    throw InferenceException()
+                }
+                output.setPixels(
+                    resultTile, 0, tileWidth * scale, x * scale, y * scale,
+                    tileWidth * scale, tileHeight * scale,
+                )
+                onProgress(++completed * 100 / total)
+            }
         }
     }
 

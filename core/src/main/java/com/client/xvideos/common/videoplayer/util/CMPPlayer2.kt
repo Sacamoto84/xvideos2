@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.Effect
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.ui.compose.ContentFrame
@@ -26,18 +25,14 @@ import com.client.xvideos.common.videoplayer.filters.VideoFilterMode
 import com.client.xvideos.common.videoplayer.filters.rememberVideoFilterEffect
 import com.client.xvideos.common.videoplayer.model.PlayerPlaybackCallbacks
 import com.client.xvideos.common.videoplayer.model.PlayerPlaybackConfig
-import com.client.xvideos.common.videoplayer.model.PlayerSpeed
 import com.client.xvideos.common.videoplayer.model.playerBufferWindow
 import com.client.xvideos.common.videoplayer.model.ScreenResize
 import com.client.xvideos.common.applock.LocalAppLockActive
-import com.client.xvideos.common.util.KeepScreenOn
 import com.client.xvideos.common.videoplayer.rememberExoPlayerWithLifecycle
 import com.client.xvideos.common.videoplayer.stats.ObserveExoPlayerFrameStats
 import com.client.xvideos.common.settings.Settings
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -112,27 +107,11 @@ fun CMPPlayer2(
         active = config.url.isNotBlank(),
     )
 
-    val currentCallbacks by rememberUpdatedState(callbacks)
+    val currentCallbacks = rememberUpdatedState(callbacks)
     var isBuffering by remember { mutableStateOf(false) }
 
     LaunchedEffect(isBuffering) {
-        currentCallbacks.bufferCallback(isBuffering)
-    }
-
-    LaunchedEffect(exoPlayer, config.isPause, isAppLockActive, config.seekRequest) {
-        var lastPosition = Float.NaN
-        while (isActive) {
-            val position = (exoPlayer.currentPosition / 1000f).coerceAtLeast(0f)
-            if (position != lastPosition) {
-                lastPosition = position
-                currentCallbacks.currentTime(position)
-            }
-            if (config.isPause || isAppLockActive) {
-                // На паузе или при блокировке не крутим 20 Гц опрос
-                break
-            }
-            delay(50)
-        }
+        currentCallbacks.value.bufferCallback(isBuffering)
     }
 
     // Плеерам с фильтрами конвейер настроен до prepare, чтобы переключать их на ходу.
@@ -147,31 +126,7 @@ fun CMPPlayer2(
         rotationEffectsApplied = rotated
     }
 
-    // При блокировке приложения немедленно снимаем воспроизведение и глушим звук.
-    LaunchedEffect(exoPlayer, config.isPause, isAppLockActive) {
-        val shouldPlay = !config.isPause && !isAppLockActive
-        if (shouldPlay && exoPlayer.playbackState == Player.STATE_ENDED) {
-            exoPlayer.seekTo(0L)
-        }
-        exoPlayer.playWhenReady = shouldPlay
-    }
-    LaunchedEffect(exoPlayer, config.volume, isAppLockActive) {
-        exoPlayer.volume = if (isAppLockActive) 0f else config.volume
-    }
-    LaunchedEffect(exoPlayer, config.speed) { exoPlayer.setPlaybackSpeed(config.speed.toFloat()) }
-    // Перемотка из MediaPlayerHost.seekTo — единственный канал перемотки. Ключ —
-    // запрос с номером: прежний seekToTime сбрасывал опрос позиции, и перемотка
-    // при отпускании ползунка могла не дойти до плеера. После seekTo плеер уже
-    // отдаёт новую позицию, и подтверждение снимает запрет на опрос.
-    LaunchedEffect(exoPlayer, config.seekRequest) {
-        config.seekRequest?.let { request ->
-            exoPlayer.seekTo((request.seconds * 1000).toLong())
-            currentCallbacks.seekApplied(request.id)
-        }
-    }
-
-    // Экран не гасим только пока реально идёт воспроизведение и приложение не заблокировано.
-    KeepScreenOn(active = !config.isPause && !isAppLockActive)
+    CmpPlaybackEffects(exoPlayer, config, currentCallbacks, isAppLockActive)
 
     // modifier — корню: раньше он уходил рамке видео, а чёрная подложка всегда
     // занимала всё доступное место, каким бы ни был заданный размер.
@@ -194,12 +149,12 @@ fun CMPPlayer2(
         DisposableEffect(key1 = exoPlayer) {
             val listener = createPlayerListener(
                 isSliding = { currentIsSliding },
-                totalTime = { currentCallbacks.totalTime(it) },
+                totalTime = { currentCallbacks.value.totalTime(it) },
                 currentTime = {},
                 loadingState = { isBuffering = it },
-                didEndVideo = { currentCallbacks.didEndVideo() },
-                onError = { currentCallbacks.error(it) },
-                poster = { currentCallbacks.poster(it) },
+                didEndVideo = { currentCallbacks.value.didEndVideo() },
+                onError = { currentCallbacks.value.error(it) },
+                poster = { currentCallbacks.value.poster(it) },
             )
 
             exoPlayer.addListener(listener)
@@ -235,8 +190,6 @@ private fun applyCmpVideoEffects(
     exoPlayer.setVideoEffects(listOf(rotateEffect))
     return lastAppliedEffects to true
 }
-
-private fun PlayerSpeed.toFloat(): Float = this.speed
 
 /**
  * На сколько градусов повернуть кадр; `null` — эффекты не трогать.

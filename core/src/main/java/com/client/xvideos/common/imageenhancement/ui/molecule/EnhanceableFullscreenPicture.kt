@@ -2,16 +2,7 @@ package com.client.xvideos.common.imageenhancement.ui.molecule
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,13 +23,48 @@ import coil3.asImage
 import com.client.xvideos.common.coil.UrlImage
 import com.client.xvideos.common.imageenhancement.FullscreenEnhancement
 import com.client.xvideos.common.imageenhancement.PictureEnhancementMode
+import com.client.xvideos.common.imageenhancement.PictureEnhancementPreview
 import com.client.xvideos.common.imageenhancement.PictureEnhancementSettings
 import com.client.xvideos.common.imageenhancement.Waifu2xNoiseLevel
+import com.client.xvideos.common.imageenhancement.Waifu2xPreview
 import com.client.xvideos.common.imageenhancement.rememberFullscreenEnhancement
 import com.client.xvideos.common.imageenhancement.rememberPictureEnhancement
 import com.client.xvideos.common.imageenhancement.rememberWaifu2x
+import timber.log.Timber
+
+private const val originalPictureDetails = "Без автоулучшения"
 
 private data class DisplayedFrame(val bitmap: Bitmap, val details: String)
+
+private class FullscreenPictureDisplay {
+    var originalImage by mutableStateOf<Image?>(null)
+        private set
+    var originalLoadFailed by mutableStateOf(false)
+    var displayedFrame by mutableStateOf<DisplayedFrame?>(null)
+        private set
+    var displayedDetails by mutableStateOf<String?>(null)
+        private set
+
+    fun onImageLoaded(frame: DisplayedFrame?, image: Image) {
+        displayedFrame = frame
+        displayedDetails = frame?.details ?: originalPictureDetails
+        if (frame == null && originalImage == null) originalImage = image
+    }
+
+    fun recoverEnhancedFrame(
+        frame: DisplayedFrame?,
+        autoEnhancement: PictureEnhancementPreview,
+        waifu2x: Waifu2xPreview,
+    ): Boolean {
+        val bitmap = frame?.bitmap ?: return false
+        when {
+            bitmap === autoEnhancement.bitmap -> autoEnhancement.onDisplayFailure()
+            bitmap === waifu2x.bitmap -> waifu2x.onDisplayFailure()
+            else -> displayedFrame = null
+        }
+        return true
+    }
+}
 
 @Preview(widthDp = 240, heightDp = 320)
 @Composable
@@ -65,22 +91,25 @@ fun EnhanceableFullscreenPicture(
     colorFilter: ColorFilter? = null,
     thumbnailOverlap: Dp = 0.dp,
 ) {
-    val waifu2xEnabled = enhancement.waifu2xEnabled
     val waifu2xLimit = enhancement.waifu2xLimit
     val waifu2xNoiseLevel = enhancement.waifu2xNoise
     val enhancementSettings = enhancement.settings
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         var imageUrlIndex by remember(imageUrls) { mutableIntStateOf(0) }
         val imageUrl = imageUrls.getOrNull(imageUrlIndex).orEmpty()
-        var originalImage by remember(imageUrl) { mutableStateOf<Image?>(null) }
-        var originalLoadFailed by remember(imageUrl) { mutableStateOf(false) }
-        var displayedFrame by remember(imageUrl) { mutableStateOf<DisplayedFrame?>(null) }
-        var displayedDetails by remember(imageUrl) { mutableStateOf<String?>(null) }
-        val canEnhance = isSettledPage && allowEnhancement && !isAnimated && imageUrl.isNotBlank()
+        if (imageUrl.isBlank()) {
+            Text("Нет ссылки на изображение", color = Color.Gray)
+            return@Box
+        }
+
+        val display = remember(imageUrl) { FullscreenPictureDisplay() }
+        val supportsEnhancement = allowEnhancement && !isAnimated
+        val canEnhance = isSettledPage && supportsEnhancement
+        val waifu2xEnabled = canEnhance && enhancement.waifu2xEnabled
         val autoEnhancementEnabled = canEnhance && enhancementSettings.enabled
         val waifu2x = rememberWaifu2x(
-            imageUrl, albumName, originalImage,
-            enabled = waifu2xEnabled && canEnhance,
+            imageUrl, albumName, display.originalImage,
+            enabled = waifu2xEnabled,
             maxOutputMegapixels = waifu2xLimit,
             noiseLevel = waifu2xNoiseLevel,
         )
@@ -89,93 +118,61 @@ fun EnhanceableFullscreenPicture(
         val autoEnhancementInput = if (waifu2x.processing || waifu2xBitmap != null) {
             remember(waifu2xBitmap) { waifu2xBitmap?.asImage() }
         } else {
-            originalImage
+            display.originalImage
         }
         val autoEnhancement = rememberPictureEnhancement(
             autoEnhancementInput, autoEnhancementEnabled, enhancementSettings,
         )
-        val displayedEnhancement = autoEnhancement.bitmap
-        val replacement = displayedEnhancement ?: waifu2xBitmap.takeUnless { autoEnhancement.processing }
+        val replacement = autoEnhancement.bitmap ?: waifu2xBitmap.takeUnless { autoEnhancement.processing }
         val pending = waifu2x.processing || autoEnhancement.processing
         val appliedSettings = autoEnhancement.appliedSettings
         val appliedWaifu2xNoise = waifu2xNoiseLevel.takeIf { waifu2xBitmap != null }
         val replacementFrame = remember(replacement, appliedSettings, appliedWaifu2xNoise, waifu2xLimit) {
             replacement?.let { DisplayedFrame(it, appliedEnhancementDetails(appliedSettings, appliedWaifu2xNoise, waifu2xLimit)) }
         }
-        val frame = replacementFrame ?: displayedFrame.takeIf { pending }
+        val frame = replacementFrame ?: display.displayedFrame.takeIf { pending }
 
-        if (imageUrl.isNotBlank()) {
-            UrlImage(
-                rotate = rotate,
-                colorFilter = if (isAnimated) null else colorFilter,
-                contentScale = ContentScale.Fit,
-                url = imageUrl,
-                imageOverride = frame?.bitmap,
-                keepPreviousImageWhileLoading = !isAnimated,
-                modifier = Modifier.fillMaxSize().then(imageModifier),
-                onImageLoaded = if (isAnimated || !allowEnhancement) null else { loaded ->
-                    displayedFrame = frame
-                    displayedDetails = frame?.details ?: appliedEnhancementDetails(null, null, null)
-                    if (frame == null && originalImage == null) originalImage = loaded
-                },
-                onFailure = {
-                    if (frame != null && frame.bitmap === displayedEnhancement) {
-                        autoEnhancement.onDisplayFailure()
-                    } else if (frame != null && frame.bitmap === waifu2xBitmap) {
-                        waifu2x.onDisplayFailure()
-                    } else if (frame != null) {
-                        displayedFrame = null
-                    } else if (imageUrlIndex < imageUrls.lastIndex) {
+        UrlImage(
+            rotate = rotate,
+            colorFilter = if (isAnimated) null else colorFilter,
+            contentScale = ContentScale.Fit,
+            url = imageUrl,
+            imageOverride = frame?.bitmap,
+            keepPreviousImageWhileLoading = !isAnimated,
+            modifier = Modifier.fillMaxSize().then(imageModifier),
+            onImageLoaded = if (supportsEnhancement) { image -> display.onImageLoaded(frame, image) } else null,
+            onFailure = {
+                if (!display.recoverEnhancedFrame(frame, autoEnhancement, waifu2x)) {
+                    if (imageUrlIndex < imageUrls.lastIndex) {
                         imageUrlIndex += 1
-                        timber.log.Timber.w("Fullscreen image fallback ${imageUrlIndex}/${imageUrls.lastIndex}")
+                        Timber.w("Fullscreen image fallback $imageUrlIndex/${imageUrls.lastIndex}")
                     } else {
-                        originalLoadFailed = true
-                    }
-                },
-                albumName = albumName,
-                autoPlay = autoPlay,
-                isAnimated = isAnimated,
-                isFullScreen = true,
-            )
-            val enhancementMessage = when {
-                originalLoadFailed && (waifu2xEnabled && canEnhance || autoEnhancementEnabled) ->
-                    "Исходная картинка не загрузилась"
-                else -> waifu2x.message ?: autoEnhancement.message
-            }
-            val details = displayedDetails.takeIf { allowEnhancement && enhancement.showDetails && isSettledPage }
-            if (details != null) {
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomStart)
-                        .windowInsetsPadding(
-                            WindowInsets.displayCutout.only(WindowInsetsSides.Start + WindowInsetsSides.Bottom),
-                        )
-                        .padding(start = 8.dp, end = 8.dp, bottom = thumbnailOverlap + 8.dp),
-                    shape = MaterialTheme.shapes.small,
-                    color = Color.Black.copy(alpha = 0.72f),
-                    contentColor = Color.White,
-                ) {
-                    Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        enhancementMessage?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
-                        Text(details, style = MaterialTheme.typography.labelSmall)
+                        display.originalLoadFailed = true
                     }
                 }
-            } else if (enhancementMessage != null) {
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
-                    shape = MaterialTheme.shapes.small,
-                ) {
-                    Text(enhancementMessage, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                }
-            }
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Нет ссылки на изображение", color = Color.Gray)
-            }
-        }
+            },
+            albumName = albumName,
+            autoPlay = autoPlay,
+            isAnimated = isAnimated,
+            isFullScreen = true,
+        )
+        val message = enhancementMessage(
+            display.originalLoadFailed, waifu2xEnabled || autoEnhancementEnabled, waifu2x, autoEnhancement,
+        )
+        val showDetails = allowEnhancement && enhancement.showDetails && isSettledPage
+        PictureEnhancementStatus(display.displayedDetails.takeIf { showDetails }, message, thumbnailOverlap)
     }
+}
+
+private fun enhancementMessage(
+    originalLoadFailed: Boolean,
+    enhancementEnabled: Boolean,
+    waifu2x: Waifu2xPreview,
+    autoEnhancement: PictureEnhancementPreview,
+): String? = if (originalLoadFailed && enhancementEnabled) {
+    "Исходная картинка не загрузилась"
+} else {
+    waifu2x.message ?: autoEnhancement.message
 }
 
 private fun appliedEnhancementDetails(
@@ -201,5 +198,5 @@ private fun appliedEnhancementDetails(
         append("waifu2x 2× · ${waifu2xNoiseLevel.label}")
         if (waifu2xLimit != null) append(" · до $waifu2xLimit Мп")
     }
-    if (isEmpty()) append("Без автоулучшения")
+    if (isEmpty()) append(originalPictureDetails)
 }

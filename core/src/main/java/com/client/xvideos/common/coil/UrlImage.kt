@@ -73,7 +73,8 @@ fun resolveUrlImageSource(url: String, albumName: String): Any {
     }
     val path = if (url.startsWith("file://", ignoreCase = true)) url.substring(7) else url
     val file = File(path)
-    if (file.isAbsolute || '/' in path || '\\' in path || albumName != "l_likes") return file
+    val hasExplicitPath = file.isAbsolute || '/' in path || '\\' in path
+    if (hasExplicitPath || albumName != "l_likes") return file
     return File(AppPath.l_likes, path.substringBefore('?'))
 }
 
