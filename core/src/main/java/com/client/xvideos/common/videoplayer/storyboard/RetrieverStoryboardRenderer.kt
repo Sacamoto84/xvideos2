@@ -1,6 +1,5 @@
 package com.client.xvideos.common.videoplayer.storyboard
 
-import com.client.xvideos.common.videoplayer.util.getScaledVideoFrame
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -38,7 +37,7 @@ object RetrieverStoryboardRenderer : StoryboardRenderer {
                 var frames = 0
                 for (index in 0 until STORYBOARD_COLUMNS * STORYBOARD_ROWS) {
                     currentCoroutineContext().ensureActive()
-                    val frame = retriever.getScaledVideoFrame(
+                    val frame = retriever.getScaledFrameAtTime(
                         storyboardFrameTimeUs(index, durationMs),
                         MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
                         LOCAL_STORYBOARD_CELL_WIDTH,

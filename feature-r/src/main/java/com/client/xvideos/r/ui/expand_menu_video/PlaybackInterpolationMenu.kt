@@ -34,14 +34,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.r.ui.explorer.tab.saved.tab.account.accountMenuItemColors
-import com.client.xvideos.common.videoplayer.util.isPlaybackInterpolationSupported
+import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 
 @OptIn(ExperimentalMaterial3Api::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun PlaybackInterpolationMenu(allowInterpolation: Boolean, closeParent: () -> Unit) {
     val context = LocalContext.current
-    val supported = remember(context) { isPlaybackInterpolationSupported(context) }
+    val supported = remember(context) { SmoothMotion.isSupported(context) }
     val enabled by Settings.video_frame_interpolation.field.collectAsStateWithLifecycle()
     val savedFps by Settings.video_frame_interpolation_max_fps.field.collectAsStateWithLifecycle()
     val fpsOptions = supportedInterpolationFps()

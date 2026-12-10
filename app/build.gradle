@@ -20,7 +20,7 @@ plugins {
 // Отчёты compose-компилятора о стабильности классов и пропускаемости
 // composable-функций. По умолчанию выключены — замедляют сборку и пишут файлы.
 // Включить на один прогон:
-//   ./gradlew :app:compileModernDebugKotlin -PcomposeReports --rerun-tasks
+//   ./gradlew :app:compileDebugKotlin -PcomposeReports --rerun-tasks
 // Результат — app/build/compose_compiler/app-classes.txt и app-composables.txt.
 if (project.hasProperty("composeReports")) {
     composeCompiler {
@@ -78,16 +78,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         multiDexEnabled = true
-    }
-
-    flavorDimensions += 'platform'
-    productFlavors {
-        modern { dimension = 'platform' }
-        legacy {
-            dimension = 'platform'
-            minSdk = 23
-            versionNameSuffix = '-android6'
-        }
     }
 
     signingConfigs {
@@ -148,7 +138,7 @@ android {
     lint {
         // Было false — lint для release не запускался никогда, поэтому
         // release-специфичные проблемы не ловились в принципе. Проверено:
-        // `:app:lintModernRelease` проверяет основной вариант.
+        // `:app:lintRelease` проверяет релизную сборку.
         checkReleaseBuilds = true
         // После распила в :app осталось 36 файлов из 517 — остальные уехали в
         // :core и разделы. Без этого флага lint их исходники не смотрит вообще,

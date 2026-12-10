@@ -1,7 +1,6 @@
 package com.client.xvideos.x.feature.auth
 
 import android.annotation.SuppressLint
-import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -189,9 +188,7 @@ private fun createSignInWebView(client: SignInPageClient): WebView {
     val webView = WebView(AppContextHolder.applicationContext)
     // Поля формы сайта заполняет скрипт, службе автозаполнения их видеть незачем:
     // пока форма входа открыта, окно автозаполнению открыто.
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-    }
+    webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
     // Скрипт страницы может поставить фокус в своё поле — фокус и клавиатура
     // должны остаться у полей формы приложения.
     webView.isFocusable = false

@@ -2,13 +2,9 @@ package com.client.xvideos.common.gallery
 
 import android.content.ContentValues
 import android.content.Context
-import android.media.MediaScannerConnection
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
-import androidx.annotation.RequiresApi
 import com.client.xvideos.common.kdownloader.KDownloader
 import com.client.xvideos.common.snackbar.SnackBar
 import kotlinx.coroutines.CancellationException
@@ -31,8 +27,10 @@ import java.util.concurrent.ConcurrentHashMap
  * системной галерее и пережил удаление приложения. Всё остальное хранится во
  * внутренней памяти (`AppPath`).
  *
- * Видео уходят в `Movies/`, картинки — в `Pictures/`. На Android 10+
- * запись идёт через MediaStore, на старых версиях — через общую папку.
+ * Запись идёт через `MediaStore`, поэтому разрешения на хранилище не нужны:
+ * приложение владеет созданными им записями. Видео уходят в `Movies/`,
+ * картинки — в `Pictures/`. `MediaScannerConnection` не нужен, MediaStore
+ * индексирует запись сам.
  */
 object GallerySaver {
 
@@ -53,16 +51,16 @@ object GallerySaver {
             SnackBar.error("Недопустимое имя файла")
             return
         }
-        withGalleryAccess(appContext) {
+        scope.launch {
             try {
                 if (!src.exists() || src.length() == 0L) {
                     Timber.w("GallerySaver: исходный файл пустой или отсутствует: ${src.absolutePath}")
                     SnackBar.error("Файл повреждён или отсутствует")
-                    return@withGalleryAccess
+                    return@launch
                 }
                 if (exists(appContext, cleanFileName)) {
                     SnackBar.info("Уже в галерее")
-                    return@withGalleryAccess
+                    return@launch
                 }
                 publish(appContext, cleanFileName) { output -> src.inputStream().use { it.copyTo(output) } }
                 SnackBar.success("Сохранено в галерею")
@@ -139,7 +137,7 @@ object GallerySaver {
             onFinished(failed)
         }
 
-        withGalleryAccess(appContext, onDenied = { finish(true) }) {
+        scope.launch {
             try {
                 downloadAndPublish(appContext, kDownloader, url, cleanFileName, onProgress, finish)
             } catch (e: CancellationException) {
@@ -148,17 +146,6 @@ object GallerySaver {
                 Timber.e(e, "GallerySaver: сохранение $cleanFileName не началось")
                 SnackBar.error("Ошибка сохранения: ${e.message}")
                 finish(true)
-            }
-        }
-    }
-
-    private fun withGalleryAccess(context: Context, onDenied: () -> Unit = {}, block: suspend () -> Unit) {
-        GalleryPermissionActivity.withPermission(context) { granted ->
-            if (granted) {
-                scope.launch { block() }
-            } else {
-                SnackBar.error("Для сохранения в галерею нужен доступ к хранилищу")
-                onDenied()
             }
         }
     }
@@ -240,42 +227,6 @@ object GallerySaver {
      * оставлять «висящих» пустышек.
      */
     private fun publish(context: Context, fileName: String, write: (OutputStream) -> Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            publishToMediaStore(context, fileName, write)
-        } else {
-            publishToSharedDirectory(context, fileName, write)
-        }
-    }
-
-    private val sharedDirectoryLock = Any()
-
-    private fun publishToSharedDirectory(context: Context, fileName: String, write: (OutputStream) -> Unit) {
-        val target = sharedFile(fileName)
-        val directory = checkNotNull(target.parentFile)
-        check(directory.isDirectory || directory.mkdirs() || directory.isDirectory) {
-            "Не удалось создать папку галереи"
-        }
-        requireInside(directory, target)
-        val temporary = File.createTempFile(".gallery-", ".tmp", directory)
-        try {
-            temporary.outputStream().use(write)
-            synchronized(sharedDirectoryLock) {
-                if (!target.exists()) {
-                    check(temporary.renameTo(target)) { "Не удалось сохранить файл в галерее" }
-                    MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf(mimeType(fileName)), null)
-                }
-            }
-        } finally {
-            temporary.delete()
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun sharedFile(fileName: String): File =
-        File(Environment.getExternalStorageDirectory(), GalleryTarget.relativePath(fileName) + fileName)
-
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun publishToMediaStore(context: Context, fileName: String, write: (OutputStream) -> Unit) {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             mimeType(fileName)?.let { put(MediaStore.MediaColumns.MIME_TYPE, it) }
@@ -299,11 +250,6 @@ object GallerySaver {
 
     /** Есть ли уже такой файл в папке галереи. */
     private fun exists(context: Context, fileName: String): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) existsInMediaStore(context, fileName)
-        else sharedFile(fileName).isFile
-
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun existsInMediaStore(context: Context, fileName: String): Boolean =
         runCatching {
             val relPath = GalleryTarget.relativePath(fileName)
             context.contentResolver.query(
@@ -315,7 +261,6 @@ object GallerySaver {
             )?.use { it.moveToFirst() } ?: false
         }.getOrDefault(false)
 
-    @RequiresApi(Build.VERSION_CODES.Q)
     private fun collectionFor(fileName: String): Uri =
         if (GalleryTarget.isVideo(fileName)) {
             MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)

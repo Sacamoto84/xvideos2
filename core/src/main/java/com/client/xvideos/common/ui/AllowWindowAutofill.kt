@@ -1,6 +1,5 @@
 package com.client.xvideos.common.ui
 
-import android.os.Build
 import android.view.View
 import android.view.ViewParent
 import androidx.compose.runtime.Composable
@@ -26,7 +25,6 @@ import androidx.compose.ui.platform.LocalView
  */
 @Composable
 fun AllowWindowAutofill() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val view = LocalView.current
     DisposableEffect(view) {
         val blocking = buildList {

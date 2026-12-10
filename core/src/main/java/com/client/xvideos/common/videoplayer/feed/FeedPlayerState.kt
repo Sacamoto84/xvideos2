@@ -22,9 +22,8 @@ import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.TargetPreloadStatusControl
 import com.client.xvideos.common.videoplayer.filters.createVideoFilterEffect
 import com.client.xvideos.common.videoplayer.net.VideoHttpDataSource
-import com.client.xvideos.common.videoplayer.util.PlaybackInterpolation
-import com.client.xvideos.common.videoplayer.util.installPlaybackInterpolation
-import com.client.xvideos.common.videoplayer.util.isPlaybackInterpolationSupported
+import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
+import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
 import timber.log.Timber
 
 /**
@@ -46,8 +45,8 @@ class FeedPlayerState(
     enableInterpolation: Boolean = false,
 ) {
     private val appContext = context.applicationContext
-    private val useSmoothMotion = enableInterpolation && isPlaybackInterpolationSupported(appContext)
-    private val smoothMotionPlayers = mutableMapOf<ExoPlayer, PlaybackInterpolation>()
+    private val useSmoothMotion = enableInterpolation && SmoothMotion.isSupported(appContext)
+    private val smoothMotionPlayers = mutableMapOf<ExoPlayer, SmoothMotion>()
 
     private val statusControl =
         object : TargetPreloadStatusControl<Int, DefaultPreloadManager.PreloadStatus> {
@@ -118,9 +117,17 @@ class FeedPlayerState(
     val playerPool: PlayerPool<ExoPlayer> = PlayerPool(poolCapacity) {
         builder.buildExoPlayer().apply {
             if (useSmoothMotion) {
-                installPlaybackInterpolation(this, appContext)?.let { motion ->
-                    smoothMotionPlayers[this] = motion
-                    if (motion.isSupported) effectsTracker.markSmoothMotionInstalled(this)
+                val smoothMotion = SmoothMotion.install(
+                    this,
+                    appContext,
+                    SmoothMotionConfig(
+                        enabled = false,
+                        redrawPausedFrameOnSurfaceChange = false,
+                    ),
+                )
+                smoothMotionPlayers[this] = smoothMotion
+                if (smoothMotion.isSupported) {
+                    effectsTracker.markSmoothMotionInstalled(this)
                 }
             }
             repeatMode = Player.REPEAT_MODE_ONE
@@ -134,7 +141,7 @@ class FeedPlayerState(
 
     val preloadManager: DefaultPreloadManager = builder.build()
 
-    fun smoothMotionFor(player: ExoPlayer): PlaybackInterpolation? {
+    fun smoothMotionFor(player: ExoPlayer): SmoothMotion? {
         verifyMainThread()
         return smoothMotionPlayers[player]
     }
@@ -303,7 +310,7 @@ class FeedPlayerState(
     fun release() {
         verifyMainThread()
         registry.clear()
-        smoothMotionPlayers.values.forEach(PlaybackInterpolation::release)
+        smoothMotionPlayers.values.forEach(SmoothMotion::release)
         smoothMotionPlayers.clear()
         effectsTracker.clear()
         playerPool.release()

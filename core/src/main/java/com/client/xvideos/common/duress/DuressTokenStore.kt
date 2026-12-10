@@ -1,6 +1,5 @@
 package com.client.xvideos.common.duress
 
-import com.client.xvideos.common.util.privateDataDir
 import android.content.Context
 import android.os.SystemClock
 import timber.log.Timber
@@ -76,7 +75,7 @@ object DuressTokenStore {
     }
 
     fun createOneTimeToken(context: Context): String {
-        return createOneTimeToken(context.privateDataDir)
+        return createOneTimeToken(context.dataDir)
     }
 
     /**
@@ -119,6 +118,6 @@ object DuressTokenStore {
     }
 
     fun consumeTokenIfValid(context: Context, tokenFromIntent: String?): Boolean {
-        return consumeTokenIfValid(context.privateDataDir, tokenFromIntent)
+        return consumeTokenIfValid(context.dataDir, tokenFromIntent)
     }
 }

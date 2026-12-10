@@ -15,7 +15,6 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.client.xvideos.common.settings.Settings
 import androidx.core.app.NotificationCompat
-import androidx.core.app.ServiceCompat
 import com.client.xvideos.common.snackbar.SnackBar
 import com.client.xvideos.r.common.downloader.DownloadRed
 import com.client.xvideos.r.common.downloader.downloadedVideoKey
@@ -73,13 +72,10 @@ internal class RedVideoExportService : Service() {
         }
         val notifications = getSystemService(NotificationManager::class.java)
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                notifications.createNotificationChannel(
-                    NotificationChannel(CHANNEL, "Экспорт видео R", NotificationManager.IMPORTANCE_LOW),
-                )
-            }
-            ServiceCompat.startForeground(
-                this,
+            notifications.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Экспорт видео R", NotificationManager.IMPORTANCE_LOW),
+            )
+            startForeground(
                 NOTIFICATION_ID, notification(model, 0),
                 if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
                 else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,

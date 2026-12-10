@@ -2,6 +2,8 @@ package com.client.xvideos.common.coil
 
 import android.graphics.Bitmap
 import android.graphics.drawable.Animatable
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.AnimatedVectorDrawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -244,11 +246,12 @@ fun UrlImage(
         } else {
             null
         }
-        if (drawable is Animatable) {
+        if (drawable is AnimatedImageDrawable || drawable is AnimatedVectorDrawable || drawable is Animatable) {
+            val anim = drawable as Animatable
             if (isPlaying) {
-                drawable.start()
+                anim.start()
             } else {
-                drawable.stop()
+                anim.stop()
             }
         }
         onDispose {

@@ -1,6 +1,5 @@
 package com.client.xvideos.common.applock
 
-import com.client.xvideos.common.util.resetSharedPreferences
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -71,7 +70,7 @@ object AppLockSecureStore {
         }
 
         Timber.w("AppLockSecureStore: keyset повреждён, пересоздаю $FILE_NAME")
-        runCatching { appContext.resetSharedPreferences(FILE_NAME) }
+        runCatching { appContext.deleteSharedPreferences(FILE_NAME) }
         return build(appContext).prefs
     }
 

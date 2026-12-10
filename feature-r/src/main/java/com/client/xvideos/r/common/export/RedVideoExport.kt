@@ -1,7 +1,5 @@
 package com.client.xvideos.r.common.export
 
-import com.client.xvideos.common.videoplayer.util.intOrDefault
-import com.client.xvideos.common.videoplayer.util.longOrDefault
 import android.content.Context
 import android.media.MediaFormat
 import android.media.metrics.LogSessionId
@@ -56,11 +54,11 @@ internal suspend fun exportRedVideo(
             require(width in 1..1920 && height in 1..1920 && width * height <= 1920 * 1080) {
                 "Экспорт поддерживает SDR-видео до 1080p"
             }
-            val colorTransfer = format.intOrDefault(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+            val colorTransfer = format.getInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
             require(colorTransfer != MediaFormat.COLOR_TRANSFER_ST2084 && colorTransfer != MediaFormat.COLOR_TRANSFER_HLG) {
                 "Экспорт HDR пока недоступен"
             }
-            val durationUs = format.longOrDefault(MediaFormat.KEY_DURATION, 0L)
+            val durationUs = format.getLong(MediaFormat.KEY_DURATION, 0L)
             require(durationUs > 0L) { "Не удалось определить длительность видео" }
             when (model) {
                 RedExportModel.REALTIME -> Unit

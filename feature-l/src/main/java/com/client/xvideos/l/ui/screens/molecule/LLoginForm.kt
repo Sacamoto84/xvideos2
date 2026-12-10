@@ -2,7 +2,6 @@ package com.client.xvideos.l.ui.screens.molecule
 
 import com.client.xvideos.common.theme.Theme
 
-import android.os.Build
 import android.view.autofill.AutofillManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -108,10 +107,7 @@ fun LLoginForm(
     var passwordVisible by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-    val autofillManager = remember(context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.getSystemService(AutofillManager::class.java)
-        else null
-    }
+    val autofillManager = remember(context) { context.getSystemService(AutofillManager::class.java) }
     val uriHandler = LocalUriHandler.current
 
     val onTogglePasswordVisible = remember { { passwordVisible = !passwordVisible } }
@@ -123,7 +119,7 @@ fun LLoginForm(
                 SnackBar.warning("Введите логин и пароль L")
             } else {
                 Settings.l_profile.save(normalizedLogin, password)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) autofillManager?.commit()
+                autofillManager?.commit()
                 SnackBar.success("Данные для входа в L сохранены")
                 onSaved()
             }

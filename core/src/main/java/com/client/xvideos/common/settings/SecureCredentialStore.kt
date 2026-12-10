@@ -1,6 +1,5 @@
 package com.client.xvideos.common.settings
 
-import com.client.xvideos.common.util.resetSharedPreferences
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -54,7 +53,7 @@ object SecureCredentialStore {
         }
 
         Timber.w("SecureCredentialStore: keyset повреждён, пересоздаю $FILE_NAME")
-        appContext.resetSharedPreferences(FILE_NAME)
+        appContext.deleteSharedPreferences(FILE_NAME)
         return build(appContext).prefs
     }
 

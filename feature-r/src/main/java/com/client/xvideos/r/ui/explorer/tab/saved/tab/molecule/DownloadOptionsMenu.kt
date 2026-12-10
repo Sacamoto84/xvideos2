@@ -7,6 +7,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,12 +47,16 @@ internal fun <T> DownloadOptionsMenu(
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option.label, style = Theme.ExpandMenu.style) },
-                    leadingIcon = { Icon(option.icon, contentDescription = null, tint = tint) },
+                    leadingIcon = { Icon(option.icon, contentDescription = null) },
                     trailingIcon = {
                         if (option.value == selected) {
-                            Icon(Icons.Outlined.Check, contentDescription = "Выбран", tint = tint)
+                            Icon(Icons.Outlined.Check, contentDescription = "Выбран")
                         }
                     },
+                    colors = MenuDefaults.itemColors(
+                        leadingIconColor = tint,
+                        trailingIconColor = tint,
+                    ),
                     onClick = {
                         expanded = false
                         onSelect(option.value)

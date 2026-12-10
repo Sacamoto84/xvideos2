@@ -24,19 +24,12 @@ Android-клиент для трёх сайтов сразу, с офлайн-б
 ## Сборка
 
 ```bash
-./gradlew :app:assembleModernDebug
-./gradlew :app:assembleLegacyDebug
+./gradlew :app:assembleDebug
 ```
 
-Вариант `modern` рассчитан на Android 10 и новее, `legacy` — на Android 6 и
-новее. APK лежат в `app/build/outputs/apk/modern/debug/` и
-`app/build/outputs/apk/legacy/debug/`. Для релизных APK используйте
-`:app:assembleModernRelease` и `:app:assembleLegacyRelease`.
-
-Оба варианта используют один идентификатор приложения и при одинаковой подписи
-обновляют друг друга. В `legacy` отключён SmoothMotion. Вход в аккаунт R на
-Android 6 недоступен из-за возможностей системного WebView. Для сохранения в
-галерею на Android 6–9 приложение запрашивает доступ к хранилищу.
+Приложение рассчитано на Android 10 и новее. APK лежит в
+`app/build/outputs/apk/debug/`. Для релизной сборки используйте
+`:app:assembleRelease`.
 
 Для релизной подписи положите
 `keystore.properties` в корень (файл в `.gitignore`) — без него release
@@ -48,7 +41,7 @@ Android 6 недоступен из-за возможностей системн
 ### Проверки
 
 ```bash
-./gradlew testModernDebugUnitTest testLegacyDebugUnitTest detekt :app:lintModernRelease :app:lintLegacyRelease
+./gradlew testDebugUnitTest detekt :app:lintRelease
 ```
 
 Это гейт перед каждым коммитом (на Windows — `gradlew.bat`). Красный lint —
@@ -94,7 +87,7 @@ Compose, detekt — лежит в `build-logic/src/main/groovy/xvideos.android-l
 |---|---|
 | Kotlin | 2.4.20 |
 | AGP / Gradle | 9.4.1 / 9.7.1 |
-| minSdk / targetSdk | 29 (modern), 23 (legacy) / 37 |
+| minSdk / targetSdk | 29 / 37 |
 | Java | 17 (с десугарингом) |
 | UI | Compose, Material 3 |
 | Навигация | Voyager |

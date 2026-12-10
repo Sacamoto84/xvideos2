@@ -1,8 +1,5 @@
 package com.client.xvideos.r.common.export
 
-import com.client.xvideos.common.videoplayer.util.intOrDefault
-import com.client.xvideos.common.videoplayer.util.longOrDefault
-import com.client.xvideos.common.videoplayer.util.numberOrNull
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import java.io.File
@@ -17,10 +14,10 @@ internal data class LocalRedVideoInfo(
 )
 
 internal fun readLocalRedVideoInfo(file: File): LocalRedVideoInfo = withVideoTrack(file) { extractor, index, format ->
-    val durationUs = format.longOrDefault(MediaFormat.KEY_DURATION, 0L)
-    val width = format.intOrDefault(MediaFormat.KEY_WIDTH, 0)
-    val height = format.intOrDefault(MediaFormat.KEY_HEIGHT, 0)
-    val rotation = format.intOrDefault(MediaFormat.KEY_ROTATION, 0)
+    val durationUs = format.getLong(MediaFormat.KEY_DURATION, 0L)
+    val width = format.getInteger(MediaFormat.KEY_WIDTH, 0)
+    val height = format.getInteger(MediaFormat.KEY_HEIGHT, 0)
+    val rotation = format.getInteger(MediaFormat.KEY_ROTATION, 0)
     LocalRedVideoInfo(
         width = if (rotation % 180 == 0) width else height,
         height = if (rotation % 180 == 0) height else width,
@@ -48,7 +45,7 @@ internal inline fun readVideoFrameRate(
         }
         if (frames > 0L) return frames * 1_000_000.0 / durationUs
     }
-    return format.numberOrNull(MediaFormat.KEY_FRAME_RATE)?.toDouble()?.takeIf { it.isFinite() && it > 0.0 }
+    return format.getNumber(MediaFormat.KEY_FRAME_RATE)?.toDouble()?.takeIf { it.isFinite() && it > 0.0 }
 }
 
 internal fun <T> withVideoTrack(file: File, read: (MediaExtractor, Int, MediaFormat) -> T): T {

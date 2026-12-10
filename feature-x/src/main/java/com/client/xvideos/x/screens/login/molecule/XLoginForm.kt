@@ -1,6 +1,5 @@
 package com.client.xvideos.x.screens.login.molecule
 
-import android.os.Build
 import android.view.autofill.AutofillManager
 import android.webkit.WebView
 import androidx.compose.foundation.background
@@ -117,16 +116,13 @@ fun XLoginForm(
     val isSigningIn = step != null
 
     val context = LocalContext.current
-    val autofillManager = remember(context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.getSystemService(AutofillManager::class.java)
-        else null
-    }
+    val autofillManager = remember(context) { context.getSystemService(AutofillManager::class.java) }
     val uriHandler = LocalUriHandler.current
     val currentOnSignedIn by rememberUpdatedState(onSignedIn)
 
     LaunchedEffect(signedIn) {
         if (signedIn) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) autofillManager?.commit()
+            autofillManager?.commit()
             SnackBar.success("Вход в X выполнен")
             currentOnSignedIn()
         }

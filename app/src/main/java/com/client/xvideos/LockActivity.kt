@@ -94,9 +94,7 @@ class LockActivity : ComponentActivity() {
 
         window.applyAppWindowStyle()
         window.setStatusBarVisible(hasTopCutout())
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        }
+        window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         hideForeignOverlays()
         applyPrivacy()
 

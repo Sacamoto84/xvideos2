@@ -28,7 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.client.xvideos.common.settings.Settings
-import com.client.xvideos.common.videoplayer.util.isPlaybackInterpolationSupported
+import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,8 +46,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import androidx.media3.common.util.UnstableApi
 import kotlin.math.roundToInt
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun VideoFiltersControl(
     expanded: Boolean,
@@ -84,7 +86,7 @@ fun VideoFiltersControl(
                 val state by preferences.flow.collectAsState()
                 val fpsOptions = supportedInterpolationFps()
                 val interpolationAvailable = showInterpolation && fpsOptions.isNotEmpty() &&
-                    remember(context) { isPlaybackInterpolationSupported(context) }
+                    remember(context) { SmoothMotion.isSupported(context) }
                 val interpolationContent: @Composable () -> Unit = {
                     if (extraControls != null) {
                         Column(content = extraControls)

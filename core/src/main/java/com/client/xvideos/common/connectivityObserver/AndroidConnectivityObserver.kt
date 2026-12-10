@@ -5,8 +5,6 @@ import android.net.ConnectivityManager
 import android.net.ConnectivityManager.NetworkCallback
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
-import android.os.Build
 import androidx.core.content.getSystemService
 import dagger.Module
 import dagger.Provides
@@ -133,10 +131,6 @@ class AndroidConnectivityObserver(
         val cm = connectivityManager ?: return
         val callback = object : NetworkCallback() {
             override fun onAvailable(network: Network) {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-                    updateInitialConnectionState()
-                    return
-                }
                 Timber.d("Network onAvailable: $network")
                 val caps = cm.getNetworkCapabilities(network)
                 if (caps != null) {
@@ -168,10 +162,6 @@ class AndroidConnectivityObserver(
                 network: Network,
                 networkCapabilities: NetworkCapabilities
             ) {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-                    updateInitialConnectionState()
-                    return
-                }
                 val hasInternet = networkCapabilities.hasCapability(
                     NetworkCapabilities.NET_CAPABILITY_INTERNET
                 )
@@ -190,12 +180,7 @@ class AndroidConnectivityObserver(
 
         try {
             Timber.d("Registering default network callback")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                cm.registerDefaultNetworkCallback(callback)
-            } else {
-                val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
-                cm.registerNetworkCallback(request, callback)
-            }
+            cm.registerDefaultNetworkCallback(callback)
         } catch (e: Exception) {
             Timber.e(e, "Failed to register network callback")
         }

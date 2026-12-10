@@ -103,7 +103,7 @@ dependencies {
     api libs.androidx.annotation.experimental
     api libs.androidx.media3.effect
     api libs.androidx.media3.transformer
-    modernApi libs.smoothmotion.media3
+    api libs.smoothmotion.media3
 
     api(libs.coil.compose)
     api(libs.coil.network.okhttp)
@@ -137,8 +137,7 @@ dependencies {
 
     // P2P Nearby Connections. Весь обмен живёт в common/p2p, наружу уходят
     // только собственные типы :core — разделы про Nearby не знают.
-    modernImplementation libs.play.services.nearby
-    legacyImplementation 'com.google.android.gms:play-services-nearby:19.3.0'
+    implementation libs.play.services.nearby
     implementation libs.mlkit.translate
 
     testImplementation libs.junit
