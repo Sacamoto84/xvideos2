@@ -107,7 +107,11 @@ fun AlbumListFilter(
             AlbumFilterSearchHeader(filter.searchQuery)
         }
         Box(modifier = Modifier.filterCard(border = true).padding(8.dp)) {
-            AlbumFilterDisplay(filter.display, onRequestApply = { onFilterApply(filter.copy(display = it)) })
+            AlbumFilterDisplay(
+                startString = filter.display,
+                hasSearchQuery = filter.hasSearchQuery,
+                onRequestApply = { onFilterApply(filter.copy(display = it)) },
+            )
         }
 
         Box(modifier = Modifier.filterCard(border = true).padding(8.dp)) {

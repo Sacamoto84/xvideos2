@@ -14,26 +14,25 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.l.model.DataAlbumFilterDisplay
-import com.client.xvideos.l.model.albumFilterDisplay
+import com.client.xvideos.l.model.albumFilterDisplayOptions
 import com.client.xvideos.l.ui.screens.screenAlbumList.filter.style.StyleGenresTags
 import com.client.xvideos.l.ui.screens.screenAlbumList.molecule.filter.AlbumFilterSelectDialog
-
-private val UNIQUE_PRIMARY_LIST = albumFilterDisplay.map { it.primary }.distinct()
 
 @Preview(showBackground = true, backgroundColor = 0xFF1C1C1C)
 @Composable
 private fun AlbumFilterDisplayPreview() {
     var select by remember { mutableStateOf("date_trending") }
-    AlbumFilterDisplay(select, onRequestApply = { select = it })
+    AlbumFilterDisplay(select, hasSearchQuery = false, onRequestApply = { select = it })
 }
 
 @Composable
 fun AlbumFilterDisplay(
     startString: String,
+    hasSearchQuery: Boolean,
     onRequestApply: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val list = albumFilterDisplay
+    val list = albumFilterDisplayOptions(hasSearchQuery)
     val palette = StyleGenresTags.Palette
 
     var showPrimaryDialog by remember { mutableStateOf(false) }
@@ -44,7 +43,7 @@ fun AlbumFilterDisplay(
     val onDismissPrimary = remember { { showPrimaryDialog = false } }
     val onDismissSecondary = remember { { showSecondaryDialog = false } }
 
-    var selected by remember(startString) {
+    var selected by remember(startString, list) {
         mutableStateOf(list.firstOrNull { it.request == startString } ?: list.first())
     }
 
@@ -94,7 +93,7 @@ fun AlbumFilterDisplay(
     if (showPrimaryDialog) {
         AlbumFilterSelectDialog(
             title = "Sort by",
-            items = UNIQUE_PRIMARY_LIST,
+            items = remember(list) { list.map { it.primary }.distinct() },
             selectedItem = selected.primary,
             itemTitle = { it },
             onDismiss = onDismissPrimary,

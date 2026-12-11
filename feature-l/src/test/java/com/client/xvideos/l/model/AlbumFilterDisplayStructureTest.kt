@@ -42,6 +42,16 @@ class AlbumFilterDisplayStructureTest {
     }
 
     @Test
+    fun `search results offer relevance along with ordinary sorting options`() {
+        val catalogOptions = albumFilterDisplayOptions(hasSearchQuery = false)
+        val searchOptions = albumFilterDisplayOptions(hasSearchQuery = true)
+        val relevance = searchOptions.single { it.request == "search_score" }
+
+        assertEquals("By Relevance", relevance.primary)
+        assertEquals(catalogOptions, searchOptions - relevance)
+    }
+
+    @Test
     fun `first letter filter covers all latin letters plus Any`() {
         val letterItems = albumFilterDisplay.filter { it.primary == byFirstLetter }
         assertEquals(27, letterItems.size)

@@ -1,5 +1,6 @@
 package com.client.xvideos.l.net
 
+import com.client.xvideos.l.model.ALBUM_SEARCH_RELEVANCE
 import com.client.xvideos.l.model.AlbumListFilter
 import com.client.xvideos.l.model.Landing_page_albumSection
 import com.client.xvideos.l.model.Landing_page_albumType
@@ -14,7 +15,11 @@ internal suspend fun loadAlbumSearch(
 ): Result<Landing_page_albumType> {
     val query = search.trim()
     if (query.isBlank()) return Result.failure(IllegalArgumentException("Введите поисковый запрос"))
-    val filter = AlbumListFilter(display = "search_score", searchQuery = query, itemsPerPage = limit.coerceAtLeast(1))
+    val filter = AlbumListFilter(
+        display = ALBUM_SEARCH_RELEVANCE,
+        searchQuery = query,
+        itemsPerPage = limit.coerceAtLeast(1),
+    )
     return loadAlbumLanding(
         title = query,
         sections = listOf("Manga" to filter.copy(album_type = AlbumType.Manga), "Pictures" to filter),

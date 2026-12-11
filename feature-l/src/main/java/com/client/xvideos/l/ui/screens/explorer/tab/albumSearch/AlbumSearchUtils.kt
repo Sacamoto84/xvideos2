@@ -1,5 +1,6 @@
 package com.client.xvideos.l.ui.screens.explorer.tab.albumSearch
 
+import com.client.xvideos.l.model.ALBUM_SEARCH_RELEVANCE
 import com.client.xvideos.l.model.AlbumListFilter
 import com.client.xvideos.l.model.Landing_page_albumSection
 import com.client.xvideos.l.model.Landing_page_albumType
@@ -17,7 +18,7 @@ internal fun createAlbumSearchFilter(section: Landing_page_albumSection, query: 
     }
 
     return AlbumListFilter(
-        display = "search_score",
+        display = ALBUM_SEARCH_RELEVANCE,
         album_type = albumType,
         content_id = ContentId.All,
         searchQuery = query.trim()

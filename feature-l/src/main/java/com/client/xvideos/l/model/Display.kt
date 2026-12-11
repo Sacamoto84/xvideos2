@@ -38,11 +38,16 @@ data class DataAlbumFilterDisplay(
 const val byDate = "By Date"
 const val byTopRated = "By Top Rated"
 const val byFirstLetter = "First Letter"
+internal const val ALBUM_SEARCH_RELEVANCE = "search_score"
 private const val FIRST_ALBUM_CATALOG_YEAR = 2012
+private val albumSearchRelevance = DataAlbumFilterDisplay("By Relevance", "Best Match", ALBUM_SEARCH_RELEVANCE)
 
 /** Полный список доступных вариантов сортировки и фильтрации отображения альбомов L. */
 val albumFilterDisplay: List<DataAlbumFilterDisplay>
     get() = albumFilterDisplayForYear(Year.now().value)
+
+internal fun albumFilterDisplayOptions(hasSearchQuery: Boolean): List<DataAlbumFilterDisplay> =
+    if (hasSearchQuery) listOf(albumSearchRelevance) + albumFilterDisplay else albumFilterDisplay
 
 internal fun albumFilterDisplayForYear(currentYear: Int): List<DataAlbumFilterDisplay> {
     val years = currentYear.coerceAtLeast(FIRST_ALBUM_CATALOG_YEAR) downTo FIRST_ALBUM_CATALOG_YEAR
