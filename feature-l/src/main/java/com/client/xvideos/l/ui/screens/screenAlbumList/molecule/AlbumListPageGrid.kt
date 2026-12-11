@@ -43,8 +43,7 @@ fun AlbumListPageGrid(
     haptic: HapticFeedback,
     onAlbumClick: (Long) -> Unit,
     columns: Int,
-    modifier: Modifier = Modifier,
-    footer: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier
 ) {
     LazyVerticalGridScrollbar(
         state = stateGrid,
@@ -100,10 +99,6 @@ fun AlbumListPageGrid(
                     haptic = haptic,
                     onAlbumClick = onAlbumClick
                 )
-            }
-
-            if (footer != null) {
-                item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { footer() }
             }
         }
     }

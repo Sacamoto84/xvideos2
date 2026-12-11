@@ -45,7 +45,6 @@ data class AlbumListFilter(
     val searchQuery : String = "",
     val selection : String = "",
 ) : Serializable {
-    internal val isAllYears: Boolean get() = display == ALL_YEARS_DISPLAY
     val hasSearchQuery: Boolean get() = searchQuery.isNotBlank()
     val hasTags: Boolean get() = tagPlus.isNotEmpty() || tagMinus.isNotEmpty()
     val hasGenres: Boolean get() = genresPlus.isNotEmpty() || genresMinus.isNotEmpty()
@@ -76,6 +75,10 @@ data class AlbumListFilter(
 
     fun withSearchQuery(query: String?): AlbumListFilter = copy(searchQuery = query.orEmpty())
     fun withDisplay(newDisplay: String): AlbumListFilter = copy(display = newDisplay)
+
+    /** Пресеты с удалённым режимом открываются с обычной сортировкой по дате. */
+    internal fun normalizeDisplay(): AlbumListFilter =
+        if (display == "all_years") withDisplay(DEFAULT.display) else this
 
     companion object {
         val DEFAULT = AlbumListFilter()

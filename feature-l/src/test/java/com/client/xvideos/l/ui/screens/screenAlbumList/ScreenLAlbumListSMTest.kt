@@ -5,7 +5,6 @@ import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.client.xvideos.common.AppPath
 import com.client.xvideos.common.fileDB.folder.AppFileDatabase
-import com.client.xvideos.l.model.ALL_YEARS_DISPLAY
 import com.client.xvideos.l.model.AlbumListFilter
 import com.client.xvideos.l.net.Luscious
 import com.client.xvideos.l.net.albumListRequest
@@ -74,12 +73,6 @@ class ScreenLAlbumListSMTest {
             val genres = """{"field":{"short_name":"genre_ids"},"values":[{"count":5,"term":"$genre","is_active":false}]}"""
             return """{"aggregations":[$genres]}"""
         }
-
-        private fun yearPageJson(page: Int, pages: Int, vararg ids: String, totalItems: Int = ids.size): String {
-            val info = """{"page":$page,"total_pages":$pages,"total_items":$totalItems,"has_next_page":${page < pages}}"""
-            val items = ids.joinToString(",") { id -> """{"id":"$id"}""" }
-            return """{"info":$info,"items":[$items]}"""
-        }
     }
 
     /** Сервер списка альбомов: страницы и счётчики фильтров отвечают так, как велит тест. */
@@ -95,12 +88,11 @@ class ScreenLAlbumListSMTest {
         /** Запрошенные страницы списка: фильтр и номер страницы на сервере (с единицы). */
         val listRequests: MutableList<Pair<AlbumListFilter, Int>> = Collections.synchronizedList(mutableListOf())
         val aggregationRequests: MutableList<AlbumListFilter> = Collections.synchronizedList(mutableListOf())
-        var knownFilters = listOf(OLD, NEW)
 
         override suspend fun getSiteApi(url: String): Result<String> = Result.failure(IOException("нет ответа"))
 
         override suspend fun postSiteApi(url: String, data: String, config: RepositoryUriConfig): Result<String> {
-            for (filter in knownFilters) {
+            for (filter in listOf(OLD, NEW)) {
                 if (url.endsWith("/album/list_with_aggregations") && data == albumAggregationsRequest(1, filter)) {
                     aggregationRequests += filter
                     return aggregations(filter)
@@ -260,121 +252,21 @@ class ScreenLAlbumListSMTest {
     }
 
     @Test
-    fun `все годы сохраняют фильтры и переходят через пустые и повторные страницы`() = runBlocking {
-        val filter = NEW.copy(display = ALL_YEARS_DISPLAY, tagPlus = listOf("sample"), itemsPerPage = 20)
-        val newest = filter.withDisplay(OLD.display)
-        val years = (2026 downTo 2024).map { filter.withDisplay("date_$it") }
-        repository.knownFilters = years + newest
-        repository.list = { requested, page ->
-            val answer = when (requested to page) {
-                years[0] to 1 -> yearPageJson(1, 2, "11", "11", "", totalItems = 5000)
-                years[0] to 2 -> yearPageJson(2, 2, "11")
-                years[1] to 1 -> yearPageJson(1, 0)
-                years[2] to 1 -> yearPageJson(1, 1, "11", "12")
-                else -> error("unexpected page")
-            }
-            Result.success(answer)
-        }
-        val sm = screenModel(filter)
-        val catalog = sm.allYearsCatalog
+    fun `старый пресет все годы использует Newest First и сохраняет остальные фильтры`() = runBlocking {
+        val savedFilter = NEW.withDisplay("all_years")
+        val sm = screenModel(savedFilter)
 
-        sm.loadMoreAlbumsFromYears()
+        sm.loadAlbumList(1)
         awaitScreenModelJobs()
-        assertEquals(listOf("11"), catalog.albums.map { it.id })
-        assertEquals(listOf(years[0] to 1), repository.listRequests)
+        assertEquals(NEW, sm.filter.value)
 
-        sm.loadMoreAlbumsFromYears()
-        awaitScreenModelJobs()
-
-        assertEquals(listOf("11", "12"), catalog.albums.map { it.id })
-        assertEquals(listOf(years[0] to 1, years[0] to 2, years[1] to 1, years[2] to 1), repository.listRequests)
-        assertEquals(listOf(newest), repository.aggregationRequests)
-        assertEquals(listOf(2026), catalog.yearsAtServerLimit)
-    }
-
-    @Test
-    fun `ошибка года сохраняет курсор и повторный запрос не запускается параллельно`() = runBlocking {
-        val filter = OLD.withDisplay(ALL_YEARS_DISPLAY)
-        val year = filter.withDisplay("date_2026")
-        val firstRequest = CompletableDeferred<Unit>()
-        repository.knownFilters = listOf(OLD, year)
-        repository.list = { _, page ->
-            if (page == 1) {
-                Result.success(yearPageJson(1, 2, "11"))
-            } else if (repository.listRequests.size == 2) {
-                firstRequest.await()
-                Result.failure(IOException("обрыв"))
-            } else {
-                Result.success(yearPageJson(2, 2, "12"))
-            }
-        }
-        val sm = screenModel(filter)
-        val catalog = sm.allYearsCatalog
-        sm.loadMoreAlbumsFromYears()
-        awaitScreenModelJobs()
-
-        sm.loadMoreAlbumsFromYears()
-        awaitUntil { year to 2 in repository.listRequests }
-        sm.loadMoreAlbumsFromYears()
-        firstRequest.complete(Unit)
-        awaitScreenModelJobs()
-        assertEquals(listOf(year to 1, year to 2), repository.listRequests)
-        assertEquals(listOf("11"), catalog.albums.map { it.id })
-        assertEquals(AlbumYearPage(2026, 2), catalog.next)
-        assertTrue(catalog.errorMessage != null)
-
-        sm.loadMoreAlbumsFromYears()
-        awaitScreenModelJobs()
-        assertEquals(listOf(year to 1, year to 2, year to 2), repository.listRequests)
-        assertEquals(listOf("11", "12"), catalog.albums.map { it.id })
-        assertNull(catalog.errorMessage)
-    }
-
-    @Test
-    fun `все годы заканчиваются после 2012 года`() = runBlocking {
-        val filter = OLD.withDisplay(ALL_YEARS_DISPLAY)
-        val years = (2026 downTo 2012).map { filter.withDisplay("date_$it") }
-        repository.knownFilters = years + OLD
-        repository.list = { requested, _ ->
-            Result.success(if (requested == years.last()) yearPageJson(1, 1, "11") else yearPageJson(1, 0))
-        }
-        val sm = screenModel(filter)
-
-        sm.loadMoreAlbumsFromYears()
-        awaitScreenModelJobs()
-        sm.loadMoreAlbumsFromYears()
-        awaitScreenModelJobs()
-
-        assertEquals(years.map { it to 1 }, repository.listRequests)
-        assertEquals(listOf("11"), sm.allYearsCatalog.albums.map { it.id })
-        assertNull(sm.allYearsCatalog.next)
-    }
-
-    @Test
-    fun `смена фильтра сбрасывает курсор и дубли режима все годы`() = runBlocking {
-        val filter = OLD.withDisplay(ALL_YEARS_DISPLAY)
-        val oldYear = filter.withDisplay("date_2026")
-        val newYear = NEW.withDisplay("date_2026")
-        val oldReply = CompletableDeferred<Unit>()
-        repository.knownFilters = listOf(OLD, NEW, oldYear, newYear)
-        repository.list = { requested, page ->
-            if (requested == oldYear && page == 2) oldReply.await()
-            Result.success(yearPageJson(page, 2, if (page == 1) "11" else "12"))
-        }
-        val sm = screenModel(filter)
-
-        sm.loadMoreAlbumsFromYears()
-        awaitScreenModelJobs()
-        sm.loadMoreAlbumsFromYears()
-        awaitUntil { oldYear to 2 in repository.listRequests }
-
-        sm.filterUpdate(NEW.withDisplay(ALL_YEARS_DISPLAY))
+        sm.filterUpdate(savedFilter)
         sm.loadInitialData()
-        oldReply.complete(Unit)
         awaitScreenModelJobs()
 
-        assertEquals(listOf(oldYear to 1, oldYear to 2, newYear to 1), repository.listRequests)
-        assertEquals(listOf("11"), sm.allYearsCatalog.albums.map { it.id })
-        assertEquals(AlbumYearPage(2026, 2), sm.allYearsCatalog.next)
+        assertEquals(NEW, sm.filter.value)
+        assertEquals(listOf(NEW to 2, NEW to 1), repository.listRequests)
+        assertEquals(listOf(NEW, NEW), repository.aggregationRequests)
+        assertEquals(NEW_TOTAL_PAGES, sm.info.value?.totalPages)
     }
 }

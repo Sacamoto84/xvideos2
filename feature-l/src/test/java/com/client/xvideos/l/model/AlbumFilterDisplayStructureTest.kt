@@ -13,6 +13,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Year
 
 class AlbumFilterDisplayStructureTest {
 
@@ -53,11 +54,22 @@ class AlbumFilterDisplayStructureTest {
     }
 
     @Test
-    fun `date menu lists all years and the supported individual years`() {
+    fun `date menu offers Newest First and individual years through the device year`() {
         val dateOptions = albumFilterDisplay.filter { it.primary == byDate }
-        assertEquals("Все годы", dateOptions.single { it.request == ALL_YEARS_DISPLAY }.secondary)
+        assertEquals("date_newest", dateOptions.first().request)
+        assertNull(findAlbumFilterDisplayByRequest("all_years"))
         val years = dateOptions.mapNotNull { it.secondary.toIntOrNull() }
-        assertEquals((2026 downTo 2012).toList(), years)
+        assertEquals((Year.now().value downTo 2012).toList(), years)
+    }
+
+    @Test
+    fun `date menu gains the new year on the next read`() {
+        val beforeNewYear = albumFilterDisplayForYear(2026)
+        val afterNewYear = albumFilterDisplayForYear(2027)
+        val newEntry = DataAlbumFilterDisplay(byDate, "2027", "date_2027")
+
+        assertEquals(listOf(newEntry), afterNewYear - beforeNewYear.toSet())
+        assertEquals(newEntry, afterNewYear.first { it.primary == byDate && it.secondary.toIntOrNull() != null })
     }
 
     @Test

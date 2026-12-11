@@ -1,6 +1,7 @@
 package com.client.xvideos.l.model
 
 import androidx.compose.runtime.Immutable
+import java.time.Year
 
 /**
  * Вариант сортировки и отображения списка альбомов.
@@ -37,12 +38,20 @@ data class DataAlbumFilterDisplay(
 const val byDate = "By Date"
 const val byTopRated = "By Top Rated"
 const val byFirstLetter = "First Letter"
-internal const val ALL_YEARS_DISPLAY = "all_years"
-internal const val ALL_YEARS_LABEL = "Все годы"
-internal val albumCatalogYears = 2026 downTo 2012
+private const val FIRST_ALBUM_CATALOG_YEAR = 2012
 
 /** Полный список доступных вариантов сортировки и фильтрации отображения альбомов L. */
-val albumFilterDisplay = listOf(
+val albumFilterDisplay: List<DataAlbumFilterDisplay>
+    get() = albumFilterDisplayForYear(Year.now().value)
+
+internal fun albumFilterDisplayForYear(currentYear: Int): List<DataAlbumFilterDisplay> {
+    val years = currentYear.coerceAtLeast(FIRST_ALBUM_CATALOG_YEAR) downTo FIRST_ALBUM_CATALOG_YEAR
+    return albumFilterDisplayBeforeYears +
+        years.map { DataAlbumFilterDisplay(byDate, it.toString(), "date_$it") } +
+        albumFilterDisplayAfterYears
+}
+
+private val albumFilterDisplayBeforeYears = listOf(
 
     //-- By Top Rated
     DataAlbumFilterDisplay( primary = byTopRated, secondary = "7 Days", request = "rating_7_days" ),
@@ -84,8 +93,9 @@ val albumFilterDisplay = listOf(
 
     //-- By Date
     DataAlbumFilterDisplay( primary = byDate, secondary = "Newest First", request = "date_newest" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = ALL_YEARS_LABEL, request = ALL_YEARS_DISPLAY ),
-    *albumCatalogYears.map { DataAlbumFilterDisplay(byDate, it.toString(), "date_$it") }.toTypedArray(),
+)
+
+private val albumFilterDisplayAfterYears = listOf(
     DataAlbumFilterDisplay( primary = byDate, secondary = "Oldest First", request = "date_oldest" ),
     DataAlbumFilterDisplay( primary = byDate, secondary = "Upcoming", request = "date_upcoming" ),
     DataAlbumFilterDisplay( primary = byDate, secondary = "Trending", request = "date_trending" ),
