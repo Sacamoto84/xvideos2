@@ -4,7 +4,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.hilt.ScreenModelFactory
@@ -128,6 +131,9 @@ class ScreenLAlbumListSM @AssistedInject constructor(
     /** Карта загруженных страниц каталога: номер страницы -> данные и статус. */
     val bigList = mutableStateMapOf<Int, AlbumListImplInfoAndListAndStatus>()
 
+    internal var allYearsCatalog by mutableStateOf(AllYearsAlbumCatalog())
+        private set
+
     /** Состояние шторки (Drawer) боковой панели фильтрации. */
     val drawerState = DrawerState(DrawerValue.Closed)
 
@@ -176,10 +182,15 @@ class ScreenLAlbumListSM @AssistedInject constructor(
         filterTaggedStateCount.value = emptyList()
         filterPictureCountStateCount.value = emptyList()
         bigList.clear()
+        allYearsCatalog = AllYearsAlbumCatalog()
 
         luscious.ensureMediaCategories()
         val filter = filter.value
-        launchForFilter { loadPage(page = 0, filter = filter, notifyFailure = true) }
+        if (filter.isAllYears) {
+            loadMoreAlbumsFromYears()
+        } else {
+            launchForFilter { loadPage(page = 0, filter = filter, notifyFailure = true) }
+        }
         launchForFilter { loadAggregations(filter) }
     }
 
@@ -196,7 +207,39 @@ class ScreenLAlbumListSM @AssistedInject constructor(
     fun loadAlbumList(page: Int) {
         if (page < 0) return
         val filter = filter.value
+        if (filter.isAllYears) return
         launchForFilter { loadPage(page, filter, notifyFailure = false) }
+    }
+
+    internal fun loadMoreAlbumsFromYears() {
+        val filter = filter.value
+        val catalog = allYearsCatalog
+        if (!filter.isAllYears || catalog.next == null || catalog.isLoading) return
+
+        catalog.isLoading = true
+        catalog.errorMessage = null
+        launchForFilter {
+            _requestsInFlight.update { it + 1 }
+            try {
+                loadNextAlbumsFromYears(catalog, filter)
+            } finally {
+                catalog.isLoading = false
+                _requestsInFlight.update { it - 1 }
+            }
+        }
+    }
+
+    private suspend fun loadNextAlbumsFromYears(catalog: AllYearsAlbumCatalog, filter: AlbumListFilter) {
+        while (true) {
+            val next = catalog.next ?: return
+            val yearFilter = filter.withDisplay("date_${next.year}")
+            val response = onIo { luscious.getAlbumList(next.page, yearFilter) }.getOrElse { error ->
+                catalog.errorMessage = error.toLUserMessage()
+                return
+            }
+            // Пустой год или страница из одних дублей не должны останавливать прокрутку.
+            if (catalog.append(response)) return
+        }
     }
 
     /**
@@ -248,7 +291,8 @@ class ScreenLAlbumListSM @AssistedInject constructor(
     }
 
     private suspend fun loadAggregations(filter: AlbumListFilter) {
-        val aggregations = onIo { luscious.getAlbumListAggregations(1, filter) }.getOrElse { error ->
+        val requestFilter = if (filter.isAllYears) filter.withDisplay(AlbumListFilter.DEFAULT.display) else filter
+        val aggregations = onIo { luscious.getAlbumListAggregations(1, requestFilter) }.getOrElse { error ->
             Timber.w("loadAggregations failure: ${error.javaClass.simpleName}")
             return
         }

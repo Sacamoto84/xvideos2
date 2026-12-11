@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,9 +18,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.core.screen.Screen
@@ -33,12 +36,14 @@ import com.client.xvideos.common.ui.scroll.LazyGridPosition
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.atom.TopLoadingBar
 import com.client.xvideos.common.util.getTopInsetDp
+import com.client.xvideos.l.model.ALL_YEARS_LABEL
 import com.client.xvideos.l.model.AlbumListFilter as LAlbumListFilter
 import com.client.xvideos.l.ui.screens.screenAlbum.ScreenLAlbum
 import com.client.xvideos.l.ui.screens.screenAlbumList.bottomBar.AlbumListBottomBar
 import com.client.xvideos.l.ui.screens.screenAlbumList.molecule.AlbumListFilterOverlay
 import com.client.xvideos.l.ui.screens.screenAlbumList.molecule.AlbumListPageGrid
 import com.client.xvideos.l.ui.screens.screenAlbumList.molecule.AlbumListPageWithStatus
+import com.client.xvideos.l.ui.screens.screenAlbumList.molecule.AllYearsAlbumGrid
 import kotlinx.coroutines.launch
 import net.engawapg.lib.zoomable.ExperimentalZoomableApi
 
@@ -79,7 +84,6 @@ private fun Screen.ScreenAlbumListContent(
     val vm = getScreenModel<ScreenLAlbumListSM, ScreenLAlbumListSM.Factory> { factory ->
         factory.create(initialFilter)
     }
-    val bigList = vm.bigList
     val info by vm.info.collectAsStateWithLifecycle()
     val currentFilter by vm.filter.collectAsStateWithLifecycle()
     val requestsInFlight by vm.requestsInFlight.collectAsStateWithLifecycle()
@@ -104,7 +108,8 @@ private fun Screen.ScreenAlbumListContent(
 
     // Пейджер — в композиции, в ScreenModel только страница: состояние пейджера
     // держало бы старую Activity. Число страниц читается лениво и растёт с ответом сети.
-    val pagerState = vm.pagerPosition.rememberState { totalPages }
+    val pagerState = if (currentFilter.isAllYears) null else vm.pagerPosition.rememberState { totalPages }
+    val allYearsCatalog = vm.allYearsCatalog
 
     val onClickVisibleFilter: () -> Unit = remember(haptic) {
         {
@@ -114,9 +119,11 @@ private fun Screen.ScreenAlbumListContent(
     }
     val onPageChange: (Int) -> Unit = remember(vm, scope, haptic, pagerState) {
         { page ->
-            scope.launch { pagerState.scrollToPage(page) }
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            vm.loadAlbumList(page)
+            if (pagerState != null) {
+                scope.launch { pagerState.scrollToPage(page) }
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                vm.loadAlbumList(page)
+            }
         }
     }
     val onAlbumClick: (Long) -> Unit = remember(navigator) {
@@ -145,39 +152,38 @@ private fun Screen.ScreenAlbumListContent(
             bottomBar = {
                 AlbumListBottomBar(
                     onClickVisibleFilter = onClickVisibleFilter,
-                    currentPage = pagerState.currentPage,
+                    currentPage = pagerState?.currentPage ?: 0,
                     totalPages = info?.totalPages ?: 1,
+                    allYearsStatus = ALL_YEARS_LABEL.takeIf { pagerState == null },
                     onChange = onPageChange
                 )
             },
             containerColor = Theme.background
         ) { padding ->
 
-            AlbumListPager(
-                state = pagerState,
-                onLoadPage = vm::loadAlbumList,
-                modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
-            ) { page ->
-
-                val pageState = bigList[page]
-                val pageItems = pageState?.albumListImplInfoAndList?.items.orEmpty()
-
-                AlbumListPageWithStatus(
-                    status = pageState?.status,
-                    isEmpty = pageItems.isEmpty(),
-                    errorMessage = pageState?.errorMessage,
-                    onRetry = remember(vm, page) { { vm.loadAlbumList(page) } },
-                ) {
-                    AlbumListPageGrid(
-                        stateGrid = vm.gridPositions.getOrPut(page) { LazyGridPosition() }.rememberState(),
-                        pageItems = pageItems,
-                        title = title,
-                        topInset = topInset,
-                        haptic = haptic,
-                        onAlbumClick = onAlbumClick,
-                        columns = selectedColumns
-                    )
-                }
+            val gridModifier = Modifier.padding(bottom = padding.calculateBottomPadding())
+            if (pagerState == null) {
+                AllYearsAlbumGrid(
+                    catalog = allYearsCatalog,
+                    title = title,
+                    topInset = topInset,
+                    haptic = haptic,
+                    columns = selectedColumns,
+                    onAlbumClick = onAlbumClick,
+                    onLoadMore = vm::loadMoreAlbumsFromYears,
+                    modifier = gridModifier,
+                )
+            } else {
+                PagedAlbumGrid(
+                    vm = vm,
+                    pagerState = pagerState,
+                    title = title,
+                    topInset = topInset,
+                    haptic = haptic,
+                    columns = selectedColumns,
+                    onAlbumClick = onAlbumClick,
+                    modifier = gridModifier,
+                )
             }
 
         }
@@ -190,6 +196,40 @@ private fun Screen.ScreenAlbumListContent(
             onClose = onFilterClose,
             onApply = onFilterApply
         )
+    }
+}
+
+@Composable
+private fun PagedAlbumGrid(
+    vm: ScreenLAlbumListSM,
+    pagerState: PagerState,
+    title: String,
+    topInset: Dp,
+    haptic: HapticFeedback,
+    columns: Int,
+    onAlbumClick: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AlbumListPager(state = pagerState, onLoadPage = vm::loadAlbumList, modifier = modifier) { page ->
+        val pageState = vm.bigList[page]
+        val pageItems = pageState?.albumListImplInfoAndList?.items.orEmpty()
+
+        AlbumListPageWithStatus(
+            status = pageState?.status,
+            isEmpty = pageItems.isEmpty(),
+            errorMessage = pageState?.errorMessage,
+            onRetry = remember(vm, page) { { vm.loadAlbumList(page) } },
+        ) {
+            AlbumListPageGrid(
+                stateGrid = vm.gridPositions.getOrPut(page) { LazyGridPosition() }.rememberState(),
+                pageItems = pageItems,
+                title = title,
+                topInset = topInset,
+                haptic = haptic,
+                onAlbumClick = onAlbumClick,
+                columns = columns,
+            )
+        }
     }
 }
 

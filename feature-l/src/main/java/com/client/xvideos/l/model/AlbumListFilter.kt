@@ -45,6 +45,7 @@ data class AlbumListFilter(
     val searchQuery : String = "",
     val selection : String = "",
 ) : Serializable {
+    internal val isAllYears: Boolean get() = display == ALL_YEARS_DISPLAY
     val hasSearchQuery: Boolean get() = searchQuery.isNotBlank()
     val hasTags: Boolean get() = tagPlus.isNotEmpty() || tagMinus.isNotEmpty()
     val hasGenres: Boolean get() = genresPlus.isNotEmpty() || genresMinus.isNotEmpty()

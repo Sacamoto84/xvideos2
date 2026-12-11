@@ -105,10 +105,9 @@ fun AlbumListFilter(
 
         if (filter.searchQuery.isNotBlank()) {
             AlbumFilterSearchHeader(filter.searchQuery)
-        } else {
-            Box(modifier = Modifier.filterCard(border = true).padding(8.dp)) {
-                AlbumFilterDisplay(filter.display, onRequestApply = { onFilterApply(filter.copy(display = it)) })
-            }
+        }
+        Box(modifier = Modifier.filterCard(border = true).padding(8.dp)) {
+            AlbumFilterDisplay(filter.display, onRequestApply = { onFilterApply(filter.copy(display = it)) })
         }
 
         Box(modifier = Modifier.filterCard(border = true).padding(8.dp)) {

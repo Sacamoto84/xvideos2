@@ -53,6 +53,14 @@ class AlbumFilterDisplayStructureTest {
     }
 
     @Test
+    fun `date menu lists all years and the supported individual years`() {
+        val dateOptions = albumFilterDisplay.filter { it.primary == byDate }
+        assertEquals("Все годы", dateOptions.single { it.request == ALL_YEARS_DISPLAY }.secondary)
+        val years = dateOptions.mapNotNull { it.secondary.toIntOrNull() }
+        assertEquals((2026 downTo 2012).toList(), years)
+    }
+
+    @Test
     fun `top rated filter options contain expected ranges`() {
         val topRatedItems = albumFilterDisplay.filter { it.primary == byTopRated }
         val secondaries = topRatedItems.map { it.secondary }

@@ -37,6 +37,9 @@ data class DataAlbumFilterDisplay(
 const val byDate = "By Date"
 const val byTopRated = "By Top Rated"
 const val byFirstLetter = "First Letter"
+internal const val ALL_YEARS_DISPLAY = "all_years"
+internal const val ALL_YEARS_LABEL = "Все годы"
+internal val albumCatalogYears = 2026 downTo 2012
 
 /** Полный список доступных вариантов сортировки и фильтрации отображения альбомов L. */
 val albumFilterDisplay = listOf(
@@ -81,19 +84,8 @@ val albumFilterDisplay = listOf(
 
     //-- By Date
     DataAlbumFilterDisplay( primary = byDate, secondary = "Newest First", request = "date_newest" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2025", request = "date_2025" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2024", request = "date_2024" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2023", request = "date_2023" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2022", request = "date_2022" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2021", request = "date_2021" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2020", request = "date_2020" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2019", request = "date_2019" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2018", request = "date_2018" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2017", request = "date_2017" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2016", request = "date_2016" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2015", request = "date_2015" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2014", request = "date_2014" ),
-    DataAlbumFilterDisplay( primary = byDate, secondary = "2013", request = "date_2013" ),
+    DataAlbumFilterDisplay( primary = byDate, secondary = ALL_YEARS_LABEL, request = ALL_YEARS_DISPLAY ),
+    *albumCatalogYears.map { DataAlbumFilterDisplay(byDate, it.toString(), "date_$it") }.toTypedArray(),
     DataAlbumFilterDisplay( primary = byDate, secondary = "Oldest First", request = "date_oldest" ),
     DataAlbumFilterDisplay( primary = byDate, secondary = "Upcoming", request = "date_upcoming" ),
     DataAlbumFilterDisplay( primary = byDate, secondary = "Trending", request = "date_trending" ),
