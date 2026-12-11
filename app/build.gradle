@@ -184,6 +184,9 @@ dependencies {
     // @HiltAndroidApp живёт здесь, поэтому и плагин, и процессор нужны.
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
+    // Hilt 2.61 берёт зависимости из ksp для hiltJavaCompile. Его версия
+    // kotlin-metadata-jvm читает метаданные только до 2.4 включительно.
+    ksp(libs.kotlin.metadata.jvm)
 
     testImplementation libs.junit
     testImplementation libs.kotlinx.coroutines.test
