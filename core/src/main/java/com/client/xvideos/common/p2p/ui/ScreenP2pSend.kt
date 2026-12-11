@@ -160,6 +160,7 @@ data class ScreenP2pSend(val source: P2pSendSource) : Screen {
         }
 
         val state by controller.state.collectAsStateWithLifecycle()
+        val onEnableBluetooth = rememberEnableP2pBluetooth(controller::start)
 
         Scaffold(
             topBar = {
@@ -274,6 +275,11 @@ data class ScreenP2pSend(val source: P2pSendSource) : Screen {
                         ) {
                             Text("Ошибка", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.headlineSmall)
                             Text(s.message, textAlign = TextAlign.Center)
+                            if (s.bluetoothDisabled) {
+                                Button(onClick = onEnableBluetooth, modifier = Modifier.padding(top = 16.dp)) {
+                                    Text("Включить Bluetooth")
+                                }
+                            }
                             Button(onClick = onBack, modifier = Modifier.padding(top = 16.dp)) {
                                 Text("Закрыть")
                             }

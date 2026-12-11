@@ -24,7 +24,7 @@ sealed interface P2pEvent {
     /** Передача payload'а провалена/отменена (Status.FAILURE / CANCELED). */
     data class PayloadTransferFailed(val payloadId: Long) : P2pEvent
 
-    data class Failed(val message: String) : P2pEvent
+    data class Failed(val message: String, val bluetoothDisabled: Boolean = false) : P2pEvent
 }
 
 /** Тонкая обёртка над Nearby Connections. Реализация — [NearbyClientImpl]; в тестах — фейк. */

@@ -26,7 +26,7 @@ sealed interface ShareState {
     data object Connecting : ShareState
     data class Sending(val transferred: Long, val total: Long) : ShareState
     data object Done : ShareState
-    data class Error(val message: String) : ShareState
+    data class Error(val message: String, val bluetoothDisabled: Boolean = false) : ShareState
 }
 
 /**
@@ -157,7 +157,7 @@ class P2pShareController(
                     }
                 }
             }
-            is P2pEvent.Failed -> _state.value = ShareState.Error(event.message)
+            is P2pEvent.Failed -> _state.value = ShareState.Error(event.message, event.bluetoothDisabled)
             else -> Unit
         }
     }

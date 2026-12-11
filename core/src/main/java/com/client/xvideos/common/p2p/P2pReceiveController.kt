@@ -26,7 +26,7 @@ sealed interface ReceiveState {
     data class Connecting(val endpointName: String, val authDigits: String) : ReceiveState
     data class Receiving(val transferred: Long, val total: Long) : ReceiveState
     data object Done : ReceiveState
-    data class Error(val message: String) : ReceiveState
+    data class Error(val message: String, val bluetoothDisabled: Boolean = false) : ReceiveState
 }
 
 /**
@@ -115,7 +115,7 @@ class P2pReceiveController(
                     }
                 }
             }
-            is P2pEvent.Failed -> _state.value = ReceiveState.Error(event.message)
+            is P2pEvent.Failed -> _state.value = ReceiveState.Error(event.message, event.bluetoothDisabled)
             // Недоставленный payload раньше проваливался в `else` и терялся:
             // приём просто ничего не импортировал, молча и без следа на экране.
             is P2pEvent.PayloadTransferFailed -> {

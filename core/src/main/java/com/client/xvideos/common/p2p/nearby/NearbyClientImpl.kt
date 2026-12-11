@@ -1,5 +1,6 @@
 package com.client.xvideos.common.p2p.nearby
 
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import com.client.xvideos.common.AppPath
@@ -135,7 +136,7 @@ class NearbyClientImpl(context: Context) : NearbyClient {
             .addOnFailureListener { e ->
                 Timber.e(e, "P2P: startAdvertising FAILURE")
                 if (e is ApiException && e.statusCode == ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING) return@addOnFailureListener
-                emit(P2pEvent.Failed("Advertising: ${e.message}"))
+                emitStartupFailure("Advertising", e)
             }
     }
 
@@ -148,8 +149,18 @@ class NearbyClientImpl(context: Context) : NearbyClient {
             .addOnFailureListener { e ->
                 Timber.e(e, "P2P: startDiscovery FAILURE")
                 if (e is ApiException && e.statusCode == ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING) return@addOnFailureListener
-                emit(P2pEvent.Failed("Discovery: ${e.message}"))
+                emitStartupFailure("Discovery", e)
             }
+    }
+
+    private fun emitStartupFailure(operation: String, error: Exception) {
+        val radioError = (error as? ApiException)?.statusCode == ConnectionsStatusCodes.STATUS_RADIO_ERROR
+        val bluetoothDisabled = radioError && runCatching {
+            appContext.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == false
+        }.getOrDefault(false)
+        val message = if (bluetoothDisabled) "Включите Bluetooth, чтобы продолжить передачу P2P."
+        else "$operation: ${error.message}"
+        emit(P2pEvent.Failed(message, bluetoothDisabled))
     }
 
     override fun requestConnection(endpointId: String, myName: String) {

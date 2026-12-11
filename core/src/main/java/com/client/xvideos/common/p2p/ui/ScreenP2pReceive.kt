@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
@@ -66,6 +67,11 @@ class ScreenP2pReceive : Screen {
         // случиться рекомпозиции. Подменять источник проще, чем ветку.
         val idleState = remember { MutableStateFlow<ReceiveState>(ReceiveState.Idle) }
         val state by (activeController?.state ?: idleState).collectAsStateWithLifecycle()
+        val onEnableBluetooth = rememberEnableP2pBluetooth {
+            if ((activeController?.state?.value as? ReceiveState.Error)?.bluetoothDisabled == true) {
+                P2pReceiveManager.start(context)
+            }
+        }
 
         val onPop: () -> Unit = remember(navigator) {
             { navigator.pop() }
@@ -85,6 +91,7 @@ class ScreenP2pReceive : Screen {
             onPop = onPop,
             onAccept = onAccept,
             onReject = onReject,
+            onEnableBluetooth = onEnableBluetooth,
         )
     }
 }
@@ -95,6 +102,7 @@ private fun ScreenP2pReceiveContent(
     onPop: () -> Unit,
     onAccept: () -> Unit,
     onReject: () -> Unit,
+    onEnableBluetooth: () -> Unit,
 ) {
     Scaffold(modifier = Modifier.background(Theme.background)) { padding ->
 
@@ -128,8 +136,16 @@ private fun ScreenP2pReceiveContent(
                     Button(onClick = onPop, modifier = Modifier.padding(top = 16.dp)) { Text("Готово") }
                 }
                 is ReceiveState.Error -> {
-                    Text("Ошибка: ${s.message}", color = MaterialTheme.colorScheme.error)
-                    Button(onClick = onPop, modifier = Modifier.padding(top = 16.dp)) { Text("Закрыть") }
+                    if (s.bluetoothDisabled) {
+                        Text(s.message, textAlign = TextAlign.Center)
+                        Button(onClick = onEnableBluetooth, modifier = Modifier.padding(top = 16.dp)) {
+                            Text("Включить Bluetooth")
+                        }
+                        OutlinedButton(onClick = onPop, modifier = Modifier.padding(top = 8.dp)) { Text("Закрыть") }
+                    } else {
+                        Text("Ошибка: ${s.message}", color = MaterialTheme.colorScheme.error)
+                        Button(onClick = onPop, modifier = Modifier.padding(top = 16.dp)) { Text("Закрыть") }
+                    }
                 }
             }
         }
@@ -144,6 +160,7 @@ private fun PreviewScreenP2pReceiveConnecting() {
         onPop = {},
         onAccept = {},
         onReject = {},
+        onEnableBluetooth = {},
     )
 }
 
@@ -155,5 +172,6 @@ private fun PreviewScreenP2pReceiveReceiving() {
         onPop = {},
         onAccept = {},
         onReject = {},
+        onEnableBluetooth = {},
     )
 }
