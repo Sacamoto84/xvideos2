@@ -24,6 +24,9 @@ object P2pPermissions {
                 list.add(Manifest.permission.ACCESS_FINE_LOCATION)
                 list.add(Manifest.permission.ACCESS_COARSE_LOCATION)
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+                list.add(Manifest.permission.ACCESS_LOCAL_NETWORK)
+            }
             list.toTypedArray()
         }
         else -> arrayOf(
