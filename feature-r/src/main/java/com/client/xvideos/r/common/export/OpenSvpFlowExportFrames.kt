@@ -13,7 +13,7 @@ import java.nio.ByteBuffer
 @Keep
 internal object OpenSvpFlow {
     private val available by lazy {
-        Process.is64Bit() && "arm64-v8a" in Build.SUPPORTED_64_BIT_ABIS &&
+        Build.VERSION.SDK_INT >= 29 && Process.is64Bit() && "arm64-v8a" in Build.SUPPORTED_64_BIT_ABIS &&
             runCatching { System.loadLibrary("red_open_svpflow") }.isSuccess
     }
 

@@ -2,6 +2,7 @@ package com.client.xvideos.n.ui.screens.gallery.molecule
 
 import android.icu.text.RelativeDateTimeFormatter
 import android.icu.text.RelativeDateTimeFormatter.RelativeDateTimeUnit
+import android.os.Build
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +58,7 @@ internal fun GalleryUploadDate(uploadDate: Long) {
 }
 
 private fun relativeUploadDate(date: LocalDate, today: LocalDate): String? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
     if (date > today) return null
     val elapsed = Period.between(date, today)
     val formatter = RelativeDateTimeFormatter.getInstance(uploadDateLocale)

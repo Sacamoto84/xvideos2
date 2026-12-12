@@ -14,6 +14,13 @@ android {
     // Пакеты внутри остались прежними (com.client.xvideos.common, .ui) —
     // namespace задаёт только, где сгенерируются R и BuildConfig модуля.
     namespace = 'com.client.xvideos.core'
+    sourceSets.main.kotlin.srcDir(rootProject.legacyAndroid ? 'src/legacy/kotlin' : 'src/modern/kotlin')
+    if (rootProject.legacyAndroid) {
+        sourceSets.main.manifest.srcFile 'src/legacy/AndroidManifest.xml'
+    }
+    testOptions.unitTests.all {
+        systemProperty 'legacyAndroid', rootProject.legacyAndroid
+    }
     ndkVersion = '30.0.15729638'
     defaultConfig {
         consumerProguardFiles "consumer-rules.pro"
@@ -111,7 +118,12 @@ dependencies {
     api libs.androidx.annotation.experimental
     api libs.androidx.media3.effect
     api libs.androidx.media3.transformer
-    api libs.smoothmotion.media3
+    if (!rootProject.legacyAndroid) {
+        api libs.smoothmotion.media3
+    } else {
+        // На API 23–25 SecretKeyFactory ещё не поддерживает PBKDF2 с SHA-256.
+        implementation 'org.bouncycastle:bcprov-jdk18on:1.80.2'
+    }
 
     api(libs.coil.compose)
     api(libs.coil.network.okhttp)

@@ -21,7 +21,7 @@ import com.client.xvideos.screenSettings.components.SettingsDivider
 import com.client.xvideos.screenSettings.components.SettingsGroup
 import com.client.xvideos.screenSettings.components.SettingsListItem
 import com.client.xvideos.screenSettings.components.SettingsSectionTitle
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
+import com.client.xvideos.common.videoplayer.util.isPlaybackInterpolationSupported
 
 @Composable
 @OptIn(UnstableApi::class)
@@ -33,7 +33,7 @@ internal fun VideoInterpolationSettings() {
     val options = remember(settings) { OpenSvpFlowOptions.decode(settings) }
     val context = LocalContext.current
     val preview = LocalInspectionMode.current
-    val smoothSupported = targetFps != null && remember(context, preview) { preview || SmoothMotion.isSupported(context) }
+    val smoothSupported = targetFps != null && remember(context, preview) { preview || isPlaybackInterpolationSupported(context) }
     val openSupported = remember(context, preview) { preview || OpenSvpFlowOptions.isSupported(context) }
     var benchmark by remember { mutableStateOf<InterpolationBenchmarkMode?>(null) }
 

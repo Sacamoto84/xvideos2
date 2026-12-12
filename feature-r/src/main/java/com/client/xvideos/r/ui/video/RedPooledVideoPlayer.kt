@@ -1,3 +1,5 @@
+@file:kotlin.OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.client.xvideos.r.ui.video
 
 import com.client.xvideos.common.videoplayer.util.effectiveInterpolationFps

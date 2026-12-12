@@ -1,5 +1,6 @@
 package com.client.xvideos.common.kdownloader.httpclient
 
+import com.client.xvideos.common.net.applyAppTls
 import com.client.xvideos.common.kdownloader.Constants
 import com.client.xvideos.common.kdownloader.internal.DownloadRequest
 import com.client.xvideos.common.net.doh.AppDns
@@ -43,6 +44,7 @@ class DefaultHttpClient : HttpClient {
          */
         private val baseOkHttpClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
+                .applyAppTls()
                 .dns(AppDns)
                 .followRedirects(false)
                 .followSslRedirects(false)

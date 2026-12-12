@@ -1,3 +1,5 @@
+@file:kotlin.OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.client.xvideos.r.ui.fullscreen.molecule
 
 import androidx.compose.foundation.layout.Box

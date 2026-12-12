@@ -98,7 +98,7 @@ class ScreenLAlbumListSM @AssistedInject constructor(
      * все разом — раньше отменялась только предыдущая первая загрузка, и ответы
      * страниц прежнего фильтра дописывались в список уже под новым.
      */
-    private val filterLoads: MutableSet<Job> = ConcurrentHashMap.newKeySet()
+    private val filterLoads: MutableSet<Job> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
 
     //Глобальный фильтр
     private val _filter = MutableStateFlow((inFilter ?: AlbumListFilter.DEFAULT).normalizeDisplay())

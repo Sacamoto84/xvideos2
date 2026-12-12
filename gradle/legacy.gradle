@@ -1,0 +1,32 @@
+// Только для -Plegacy=true. Закрепляем также транзитивные модули для всех
+// потребителей :core, иначе BOM и зависимости UI поднимут их обратно до API 24.
+def versions = [
+    'io.coil-kt.coil3': '3.6.3',
+    'androidx.compose.material3': '1.5.0-alpha25',
+    'androidx.emoji2': '1.6.0',
+    'androidx.webkit:webkit': '1.15.0',
+    'net.engawapg.lib:zoomable': '2.16.0',
+    'net.engawapg.lib:zoomable-android': '2.16.0',
+    'com.google.android.gms:play-services-nearby': '19.3.0',
+    'com.microsoft.onnxruntime:onnxruntime-android': '1.20.0',
+]
+subprojects {
+    if (name == 'baselineprofile') return
+    configurations.configureEach {
+        resolutionStrategy.eachDependency { details ->
+            def dep = details.requested
+            def version = versions["${dep.group}:${dep.name}"] ?: versions[dep.group]
+            if (dep.group in ['androidx.compose.ui', 'androidx.compose.runtime',
+                              'androidx.compose.foundation', 'androidx.compose.animation',
+                              'androidx.compose.material'] &&
+                !dep.name.startsWith('material-icons') && !dep.name.startsWith('runtime-saved-instance-state')) {
+                version = '1.12.1'
+            } else if (dep.group in ['org.jetbrains.compose.ui', 'org.jetbrains.compose.runtime',
+                                     'org.jetbrains.compose.foundation', 'org.jetbrains.compose.animation',
+                                     'org.jetbrains.compose.components']) {
+                version = '1.12.2'
+            }
+            if (version) details.useVersion(version)
+        }
+    }
+}

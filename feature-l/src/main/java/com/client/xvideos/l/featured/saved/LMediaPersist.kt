@@ -1,5 +1,6 @@
 package com.client.xvideos.l.featured.saved
 
+import com.client.xvideos.common.net.applyAppTls
 import com.client.xvideos.common.io.isUnsafeItemName
 import com.client.xvideos.common.net.doh.AppDns
 import com.client.xvideos.common.util.runCatchingCancellable
@@ -66,6 +67,7 @@ internal val lMediaClient: HttpClient by lazy { lCreateMediaClient() }
 private fun lCreateMediaClient(): HttpClient = HttpClient(OkHttp) {
     engine {
         config {
+            applyAppTls()
             dns(AppDns)
         }
     }

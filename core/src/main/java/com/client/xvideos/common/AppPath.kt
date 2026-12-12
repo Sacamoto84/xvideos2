@@ -5,7 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
-import java.nio.file.Files
+import java.util.UUID
 
 private enum class Folder(val value: String) {
     CACHE_DOWNLOAD_RED("Download"),
@@ -196,9 +196,9 @@ object AppPath {
                 continue
             }
             val ready = runCatching {
-                val directoryPath = directory.toPath()
-                if (!Files.newDirectoryStream(directoryPath).use { it.iterator().hasNext() }) return@runCatching true
-                val trash = Files.createTempDirectory(directoryPath.parent, STARTUP_TRASH_PREFIX).toFile()
+                if (directory.list()?.isEmpty() == true) return@runCatching true
+                val trash = File(directory.parentFile, STARTUP_TRASH_PREFIX + UUID.randomUUID())
+                check(trash.mkdir())
                 directory.renameTo(File(trash, directory.name)) && directory.mkdirs()
             }.onFailure { Timber.w(it, "AppPath: не удалось отделить старую временную папку") }
                 .getOrDefault(false)

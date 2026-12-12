@@ -10,7 +10,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
+import com.client.xvideos.common.net.AppWebViewClient
 import androidx.core.net.toUri
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebMessageCompat
@@ -134,7 +134,7 @@ private suspend fun readRenewedSession(view: WebView): RWebSessionResult = suspe
     view.loadUrl("$R_WEB_ORIGIN/")
 }
 
-private class RSessionRenewalClient(private val onError: () -> Unit) : WebViewClient() {
+private class RSessionRenewalClient(private val onError: () -> Unit) : AppWebViewClient() {
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
         (request.isForMainFrame && !request.url.isRHttpsHost(R_WEB_HOST)).also { blocked ->
             if (blocked) onError()

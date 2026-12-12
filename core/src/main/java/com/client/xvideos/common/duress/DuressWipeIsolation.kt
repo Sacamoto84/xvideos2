@@ -1,5 +1,6 @@
 package com.client.xvideos.common.duress
 
+import com.client.xvideos.common.util.privateDataDir
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -65,7 +66,7 @@ object DuressWipeIsolation {
     }
 
     fun isolate(context: Context): Boolean {
-        val dataDir = context.dataDir
+        val dataDir = context.privateDataDir
         val defaultPrefs = runCatching { context.defaultSharedPreferences() }.getOrNull()
         val externalDirs = externalDirsFor(context)
         return isolateInternal(
@@ -255,10 +256,10 @@ object DuressWipeIsolation {
 
     fun ensureIsolatedBeforeStartup(context: Context) {
         if (!hasInterruptedWipe(context)) return
-        ensureIsolatedBeforeStartup(context.dataDir)
+        ensureIsolatedBeforeStartup(context.privateDataDir)
         deleteExternalDirs(externalDirsFor(context))
         val defaultPrefs = runCatching { context.defaultSharedPreferences() }.getOrNull()
-        cleanSharedPrefs(context.dataDir, defaultPrefs)
+        cleanSharedPrefs(context.privateDataDir, defaultPrefs)
     }
 
     /**
@@ -282,10 +283,10 @@ object DuressWipeIsolation {
         if (hasInterruptedWipe(context)) {
             deleteExternalDirs(externalDirsFor(context))
         }
-        cleanPendingWipe(context.dataDir)
+        cleanPendingWipe(context.privateDataDir)
     }
 
     fun hasInterruptedWipe(context: Context): Boolean {
-        return File(context.dataDir, MARKER_FILE_NAME).exists()
+        return File(context.privateDataDir, MARKER_FILE_NAME).exists()
     }
 }

@@ -328,7 +328,7 @@ class SavedL_Collection(
     private val reloadMutex = Mutex()
 
     /** Коллекции, перечитывание которых поставлено, но ещё не начало читать диск. */
-    private val pendingReloads = ConcurrentHashMap.newKeySet<String>()
+    private val pendingReloads = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
     /**
      * Перечитывает коллекцию с диска.

@@ -1,11 +1,14 @@
 package com.client.xvideos.common.coil
 
+import com.client.xvideos.common.net.applyAppTls
 import android.content.Context
+import android.os.Build
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowHardware
@@ -67,6 +70,7 @@ object CoilImageLoaderFactory {
 
         val okHttpBuilder = OkHttpClient.Builder()
             .dispatcher(dispatcher)
+            .applyAppTls()
             .dns(AppDns)
             .addNetworkInterceptor(
                 ProgressInterceptor { requestUrl, bytes, total, done ->
@@ -79,10 +83,6 @@ object CoilImageLoaderFactory {
                 }
             )
 
-        // Совместимость со старыми корневыми сертификатами обеспечивается через
-        // res/xml/network_security_config.xml (ISRG Root X1). Глобальное trust-all
-        // отключение проверки TLS удалено как небезопасное.
-
         // Try to build OkHttpClient safely. In LayoutLib (Compose Preview), building OkHttpClient
         // can fail with NoClassDefFoundError for Android-specific classes like conscrypt.
         val okHttpClient = try {
@@ -94,7 +94,11 @@ object CoilImageLoaderFactory {
 
         return ImageLoader.Builder(appContext)
             .components {
-                add(AnimatedImageDecoder.Factory())
+                if (Build.VERSION.SDK_INT >= 28) {
+                    add(AnimatedImageDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
                 // Use custom OkHttpClient only if it was built successfully.
                 // If not, Coil will fallback to its default network fetcher.
                 okHttpClient?.let {
@@ -118,7 +122,7 @@ object CoilImageLoaderFactory {
                     .maxSizePercent(appContext, ramCachePercent)
                     .build()
             }
-            .allowHardware(true)
+            .allowHardware(Build.VERSION.SDK_INT >= 26)
             // .logger(DebugLogger()) // включи при отладке
             .build()
     }

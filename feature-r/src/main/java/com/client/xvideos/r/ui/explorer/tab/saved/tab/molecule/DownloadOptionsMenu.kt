@@ -50,12 +50,11 @@ internal fun <T> DownloadOptionsMenu(
                     leadingIcon = { Icon(option.icon, contentDescription = null) },
                     trailingIcon = {
                         if (option.value == selected) {
-                            Icon(Icons.Outlined.Check, contentDescription = "Выбран")
+                            Icon(Icons.Outlined.Check, contentDescription = "Выбран", tint = tint)
                         }
                     },
                     colors = MenuDefaults.itemColors(
                         leadingIconColor = tint,
-                        trailingIconColor = tint,
                     ),
                     onClick = {
                         expanded = false

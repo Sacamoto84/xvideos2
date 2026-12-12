@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import com.client.xvideos.R
 import timber.log.Timber
 
@@ -93,9 +95,12 @@ object LauncherAliasManager {
                     // и перед экраном замка вспыхивал белый экран.
                     .setBackgroundColor(Color.BLACK)
                     .build()
-            } else {
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 @Suppress("DEPRECATION")
                 ActivityManager.TaskDescription(label, icon)
+            } else {
+                @Suppress("DEPRECATION")
+                ActivityManager.TaskDescription(label, ContextCompat.getDrawable(activity, icon)?.toBitmap())
             }
             activity.setTaskDescription(taskDescription)
         } catch (e: Exception) {

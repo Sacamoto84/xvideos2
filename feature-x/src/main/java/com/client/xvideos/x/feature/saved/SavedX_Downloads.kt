@@ -115,7 +115,7 @@ class SavedX_Downloads(
     /** Сериализует завершение скачивания (запись `.info`) и удаление файлов с диска. */
     private val cacheMutationLock = ReentrantLock()
     private val itemGenerations = ConcurrentHashMap<Long, AtomicLong>()
-    private val completionJobs = ConcurrentHashMap.newKeySet<TrackedCompletion>()
+    private val completionJobs = java.util.Collections.newSetFromMap(ConcurrentHashMap<TrackedCompletion, Boolean>())
 
     private class TrackedCompletion(val itemId: Long, val job: Job)
 

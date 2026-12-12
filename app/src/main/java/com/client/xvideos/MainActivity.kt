@@ -388,7 +388,9 @@ class MainActivity : ComponentActivity()//, ImageLoaderFactory
         // паролей нужен (форма входа L), снимает его на время своего показа —
         // см. AllowWindowAutofill. Диалоги — отдельные окна, на них он не
         // распространяется.
-        currentWindow.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            currentWindow.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        }
 
         val isCamouflageAtStart = Settings.isInitialized && Settings.camouflage_calculator_enabled.field.value
         val isLockShownAtStart = AppLockRepository.shouldShowLock(this)

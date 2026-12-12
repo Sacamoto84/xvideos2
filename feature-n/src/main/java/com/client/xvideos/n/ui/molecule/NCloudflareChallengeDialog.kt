@@ -9,6 +9,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.client.xvideos.common.net.AppWebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -184,7 +185,7 @@ private fun setupCloudflareWebView(
     }
 
     webView.webChromeClient = WebChromeClient()
-    webView.webViewClient = object : WebViewClient() {
+    webView.webViewClient = object : AppWebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
             return !isNAllowedNavigationUri(request?.url, request?.isForMainFrame == true)
         }

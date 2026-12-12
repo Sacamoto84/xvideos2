@@ -1,5 +1,6 @@
 package com.client.xvideos.debug
 
+import com.client.xvideos.common.net.applyAppTls
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.net.Uri
@@ -8,6 +9,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.client.xvideos.common.net.AppWebViewClient
 import com.client.xvideos.common.net.doh.AppDns
 import com.client.xvideos.l.repository.LusciousEndpoints
 import okhttp3.OkHttpClient
@@ -41,6 +43,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class LWebProbeActivity : Activity() {
 
     private val client = OkHttpClient.Builder()
+        .applyAppTls()
         .dns(AppDns)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
@@ -67,7 +70,7 @@ class LWebProbeActivity : Activity() {
         webView.loadUrl("${siteUri.scheme}://${siteUri.host}$path")
     }
 
-    private inner class ProbeClient : WebViewClient() {
+    private inner class ProbeClient : AppWebViewClient() {
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val host = request.url.host.orEmpty()

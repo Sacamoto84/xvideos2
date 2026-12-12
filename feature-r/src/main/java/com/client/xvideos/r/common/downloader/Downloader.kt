@@ -121,7 +121,7 @@ class Downloader @Inject constructor(
     private val cacheMutationMutex = Mutex()
     private val globalCacheGeneration = AtomicLong(0L)
     private val itemGenerations = ConcurrentHashMap<String, AtomicLong>()
-    private val completionJobs = ConcurrentHashMap.newKeySet<TrackedCompletion>()
+    private val completionJobs = java.util.Collections.newSetFromMap(ConcurrentHashMap<TrackedCompletion, Boolean>())
 
     private class TrackedCompletion(val itemId: String, val job: Job)
 

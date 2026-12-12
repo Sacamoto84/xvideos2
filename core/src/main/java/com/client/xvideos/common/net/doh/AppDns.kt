@@ -1,5 +1,6 @@
 package com.client.xvideos.common.net.doh
 
+import com.client.xvideos.common.net.applyAppTls
 import com.client.xvideos.common.settings.Settings
 import kotlinx.serialization.json.Json
 import okhttp3.Dns
@@ -60,6 +61,7 @@ object AppDns : Dns {
      */
     private val dohHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .applyAppTls()
             .dns(Dns.SYSTEM)
             .connectTimeout(DOH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(DOH_TIMEOUT_MS, TimeUnit.MILLISECONDS)

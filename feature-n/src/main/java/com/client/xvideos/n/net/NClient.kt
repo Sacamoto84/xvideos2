@@ -1,5 +1,6 @@
 package com.client.xvideos.n.net
 
+import com.client.xvideos.common.net.applyAppTls
 import com.client.xvideos.common.net.doh.AppDns
 import com.client.xvideos.common.settings.element.NAccessCredentials
 
@@ -28,6 +29,7 @@ object NClient {
     private val rateLimit = NRateLimit()
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .applyAppTls()
         .dns(AppDns)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)

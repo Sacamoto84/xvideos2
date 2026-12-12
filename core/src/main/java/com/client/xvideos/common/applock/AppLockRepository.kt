@@ -14,7 +14,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
-import javax.crypto.SecretKeyFactory
+import com.client.xvideos.common.util.pbkdf2Sha256
 import javax.crypto.spec.PBEKeySpec
 
 /**
@@ -38,7 +38,6 @@ object AppLockRepository {
     private const val KEY_SECURE_LOCK_ENABLED = "app_lock_secure_enabled"
     private const val KEY_LEGACY_SETTINGS_ENABLED = "app_lock_enabled"
     private const val KEY_ARMED = "app_lock_armed"
-    private const val PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256"
     private const val HASH_BITS = 256
     private const val ITERATIONS = 120_000
     private const val SALT_BYTES = 16
@@ -545,7 +544,7 @@ object AppLockRepository {
     private fun hashPassword(password: String, salt: ByteArray): ByteArray {
         val spec = PBEKeySpec(password.toCharArray(), salt, ITERATIONS, HASH_BITS)
         return try {
-            SecretKeyFactory.getInstance(PBKDF2_ALGORITHM).generateSecret(spec).encoded
+            pbkdf2Sha256(spec)
         } finally {
             // Затирает копию пароля внутри spec. Сам по себе не панацея — строка
             // с паролем всё равно живёт в пуле, — но копию, которой мы владеем,

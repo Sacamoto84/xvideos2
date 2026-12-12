@@ -2,6 +2,15 @@ package com.client.xvideos.common.util
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import java.io.File
+
+internal val Context.privateDataDir: File
+    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) dataDir else File(applicationInfo.dataDir)
+
+internal fun Context.resetSharedPreferences(name: String): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) deleteSharedPreferences(name)
+    else getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
 
 /**
  * Доступ к тем же `SharedPreferences`, что отдавал устаревший

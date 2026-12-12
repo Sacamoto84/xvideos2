@@ -10,6 +10,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.client.xvideos.common.net.AppWebViewClient
 import com.client.xvideos.common.AppContextHolder
 import com.client.xvideos.common.net.SiteMaintenanceReporter
 import com.client.xvideos.common.net.isMaintenanceStatus
@@ -139,7 +140,7 @@ private suspend fun loadHtmlInWebView(url: String): String =
         }
 
         val targetHost = url.toHttpUrlOrNull()?.host
-        webView.webViewClient = object : WebViewClient() {
+        webView.webViewClient = object : AppWebViewClient() {
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val nextUrl = request?.url ?: return true

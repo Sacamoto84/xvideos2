@@ -1,9 +1,12 @@
 package com.client.xvideos
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import com.client.xvideos.common.duress.DuressWipeIsolation
 import com.client.xvideos.common.util.defaultSharedPreferences
 import androidx.compose.runtime.ExperimentalComposeRuntimeApi
@@ -71,7 +74,13 @@ class App : Application(), SingletonImageLoader.Factory {
         super.onCreate()
 
         // Процесс перезапуска после кода уничтожения не инициализирует сервисы и Hilt
-        if (getProcessName().endsWith(":restart")) {
+        val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            getProcessName()
+        } else {
+            getSystemService(ActivityManager::class.java)?.runningAppProcesses
+                ?.firstOrNull { it.pid == Process.myPid() }?.processName
+        }
+        if (processName?.endsWith(":restart") == true) {
             return
         }
 
@@ -115,10 +124,6 @@ class App : Application(), SingletonImageLoader.Factory {
             }
 
         scope.launch { networkTrafficMonitor.value.startMonitoring() }
-
-        // Совместимость со старыми корневыми сертификатами обеспечивается через
-        // res/xml/network_security_config.xml (доверие к ISRG Root X1), а НЕ через
-        // глобальное отключение проверки TLS. Прежний trust-all код удалён.
 
         val prefs = defaultSharedPreferences()
         // Обычные настройки нужны экрану замка. Профили открываются при обращении.

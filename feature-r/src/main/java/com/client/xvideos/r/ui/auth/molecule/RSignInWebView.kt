@@ -8,7 +8,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import android.webkit.WebViewClient
+import com.client.xvideos.common.net.AppWebViewClient
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -169,7 +169,7 @@ private fun handleSignInPayload(
 private class RSignInClient(
     private val onLoading: (Boolean) -> Unit,
     private val onError: (String) -> Unit,
-) : WebViewClient() {
+) : AppWebViewClient() {
     private var openedSignInRoute = false
     var isReturningFromProvider = false
         private set

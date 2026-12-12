@@ -113,7 +113,7 @@ class ScreenLSubscribedAlbumsSM @Inject constructor(
     }
 
     /** Альбомы, отписка от которых уже в пути. */
-    private val unlikesInFlight: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val unlikesInFlight: MutableSet<String> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
 }
 
 /**

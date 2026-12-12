@@ -16,7 +16,7 @@ plugins.withId('com.android.library') {
         compileSdkMinor = 1
 
         defaultConfig {
-            minSdk = 29
+            minSdk = rootProject.androidMinSdk
             testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
         }
 

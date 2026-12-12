@@ -10,6 +10,7 @@ import timber.log.Timber
 private val VIBRATION_PATTERN = longArrayOf(0, 25, 50, 50)
 private val VIBRATION_AMPLITUDES = intArrayOf(0, 255, 0, 127)
 
+@Suppress("DEPRECATION")
 fun vibrateWithPatternAndAmplitude(context: Context) {
     val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
@@ -21,6 +22,10 @@ fun vibrateWithPatternAndAmplitude(context: Context) {
     if (!vibrator.hasVibrator()) return
 
     runCatching {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            vibrator.vibrate(VIBRATION_PATTERN, -1)
+            return
+        }
         val effect = if (vibrator.hasAmplitudeControl()) {
             VibrationEffect.createWaveform(VIBRATION_PATTERN, VIBRATION_AMPLITUDES, -1)
         } else {

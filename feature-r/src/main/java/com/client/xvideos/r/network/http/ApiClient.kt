@@ -1,5 +1,6 @@
 package com.client.xvideos.r.network.http
 
+import com.client.xvideos.common.net.applyAppTls
 import com.client.xvideos.common.net.SiteMaintenanceInterceptor
 import com.client.xvideos.common.net.SiteMaintenanceReporter
 import com.client.xvideos.common.net.UserAgentProvider
@@ -66,6 +67,7 @@ object ApiClient {
     val client = HttpClient(OkHttp) {
         engine {
             config {
+                applyAppTls()
                 dns(AppDns)
                 connectTimeout(30, TimeUnit.SECONDS)
                 readTimeout(30, TimeUnit.SECONDS)

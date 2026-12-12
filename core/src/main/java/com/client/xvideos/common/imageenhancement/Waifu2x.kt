@@ -23,8 +23,6 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import kotlin.math.sqrt
 
@@ -138,7 +136,7 @@ internal class Waifu2x @javax.inject.Inject constructor() {
         } else {
             input
         }
-        if (bounded.config != Bitmap.Config.HARDWARE) return bounded
+        if (android.os.Build.VERSION.SDK_INT < 26 || bounded.config != Bitmap.Config.HARDWARE) return bounded
         try {
             return bounded.copy(Bitmap.Config.ARGB_8888, false)
                 ?: throw IOException("Не удалось прочитать пиксели картинки")
@@ -236,10 +234,7 @@ internal class Waifu2x @javax.inject.Inject constructor() {
                 if (!result.compress(Bitmap.CompressFormat.PNG, 100, it)) throw IOException("Не удалось сохранить результат")
             }
             currentCoroutineContext().ensureActive()
-            Files.move(
-                temporary.toPath(), destination.toPath(),
-                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
-            )
+            android.system.Os.rename(temporary.path, destination.path)
         } finally {
             temporary.delete()
         }

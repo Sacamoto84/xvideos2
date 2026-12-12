@@ -1,5 +1,6 @@
 package com.client.xvideos.xlive.record
 
+import com.client.xvideos.common.videoplayer.util.getScaledVideoFrame
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +86,7 @@ object RetrieverFrameGrabber : XLiveFrameGrabber {
         for (timeUs in FRAME_TIMES_US) {
             // Точный кадр, а не ближайший ключевой: для части файлов ключевой
             // отдавался почти однотонным.
-            val frame = retriever.getScaledFrameAtTime(
+            val frame = retriever.getScaledVideoFrame(
                 timeUs,
                 MediaMetadataRetriever.OPTION_CLOSEST,
                 FRAME_WIDTH,

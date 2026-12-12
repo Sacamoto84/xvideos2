@@ -1,5 +1,6 @@
 package com.client.xvideos.xlive.network
 
+import com.client.xvideos.common.net.applyAppTls
 import com.client.xvideos.common.net.UserAgentProvider
 import com.client.xvideos.common.net.doh.AppDns
 import com.client.xvideos.xlive.auth.CSRF_COOKIE
@@ -58,6 +59,7 @@ object XLiveApi {
         HttpClient(OkHttp) {
             engine {
                 config {
+                    applyAppTls()
                     dns(AppDns)
                     cookieJar(XLiveWebViewCookieJar)
                 }

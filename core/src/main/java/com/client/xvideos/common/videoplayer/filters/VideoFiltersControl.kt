@@ -38,7 +38,7 @@ import androidx.media3.common.util.UnstableApi
 import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.common.videoplayer.util.effectiveInterpolationFps
 import com.client.xvideos.common.videoplayer.util.supportedInterpolationFps
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
+import com.client.xvideos.common.videoplayer.util.isPlaybackInterpolationSupported
 import kotlin.math.roundToInt
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -78,7 +78,7 @@ fun VideoFiltersControl(
                 val state by preferences.flow.collectAsState()
                 val fpsOptions = supportedInterpolationFps()
                 val interpolationAvailable = showInterpolation && fpsOptions.isNotEmpty() &&
-                    remember(context) { SmoothMotion.isSupported(context) }
+                    remember(context) { isPlaybackInterpolationSupported(context) }
                 val interpolationContent: @Composable () -> Unit = {
                     if (extraControls != null) {
                         Column(content = extraControls)

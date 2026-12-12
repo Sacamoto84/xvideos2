@@ -59,7 +59,7 @@ internal class ImageEnhancement @javax.inject.Inject constructor() {
                     cached?.softwareCopy?.recycle()
                     InputAnalysis(input, generation).also { lastInput = it }
                 }
-                val pixels = if (input.config == Bitmap.Config.HARDWARE) {
+                val pixels = if (android.os.Build.VERSION.SDK_INT >= 26 && input.config == Bitmap.Config.HARDWARE) {
                     inputAnalysis.softwareCopy ?: checkNotNull(input.copy(Bitmap.Config.ARGB_8888, false)).also {
                         if (it.allocationByteCount <= softwareCopyLimit) inputAnalysis.softwareCopy = it
                     }

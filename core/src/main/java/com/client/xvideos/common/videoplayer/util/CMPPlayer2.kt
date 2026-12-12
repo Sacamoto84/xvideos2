@@ -33,8 +33,6 @@ import com.client.xvideos.common.applock.LocalAppLockActive
 import com.client.xvideos.common.videoplayer.rememberExoPlayerWithLifecycle
 import com.client.xvideos.common.videoplayer.stats.ObserveExoPlayerFrameStats
 import com.client.xvideos.common.settings.Settings
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
-import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -54,7 +52,7 @@ fun CMPPlayer2(
     val maxBufferMs = bufferWindow.maxMs
     val supportsFilters = videoFilterMode != VideoFilterMode.Disabled && config.drmConfig == null
     val filter = if (supportsFilters) rememberVideoFilterEffect(videoFilterMode == VideoFilterMode.Active) else null
-    val motionHolder = remember { arrayOfNulls<SmoothMotion>(1) }
+    val motionHolder = remember { arrayOfNulls<PlaybackInterpolation>(1) }
     val baseEffects = remember(filter, config.autoRotate) {
         val rotation = rotationToApply(config.autoRotate, effectsApplied = false)?.let { degrees ->
             ScaleAndRotateTransformation.Builder().setRotationDegrees(degrees).build()
@@ -80,11 +78,8 @@ fun CMPPlayer2(
         onPlayerCreated = { player ->
             player.volume = if (isAppLockActive) 0f else config.volume
             if (supportsFilters) {
-                val motion = if (SmoothMotion.isSupported(context)) {
-                    SmoothMotion.install(
-                        player, context,
-                        SmoothMotionConfig(enabled = false, redrawPausedFrameOnSurfaceChange = false),
-                    )
+                val motion = if (isPlaybackInterpolationSupported(context)) {
+                    installPlaybackInterpolation(player, context)
                 } else {
                     null
                 }

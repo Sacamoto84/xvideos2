@@ -5,7 +5,7 @@ plugins {
 
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.google.gms.google.services)
+    alias(libs.plugins.google.gms.google.services) apply false
 
     // serialization и parcelize уехали вместе с моделями в :feature-*:
     // в :app не осталось ни одного @Serializable и ни одного @Parcelize.
@@ -15,6 +15,13 @@ plugins {
 
     alias(libs.plugins.detekt)
 
+}
+
+// Для отдельного пакета legacy нет клиента в google-services.json.
+if (!rootProject.legacyAndroid) {
+    apply plugin: 'com.google.gms.google-services'
+} else {
+    layout.buildDirectory.set(file('build/legacy'))
 }
 
 // Отчёты compose-компилятора о стабильности классов и пропускаемости
@@ -65,9 +72,14 @@ android {
 
     defaultConfig {
         applicationId = "com.client.xvideos"
-        // 29 (Android 10): нижняя граница MediaStore с RELATIVE_PATH/IS_PENDING.
-        // На нём «В галерею» работает без единого разрешения на хранилище.
-        minSdk = 29
+        minSdk = rootProject.androidMinSdk
+        buildConfigField 'boolean', 'LEGACY', rootProject.legacyAndroid.toString()
+        manifestPlaceholders.appLabel = '@string/app_name'
+        if (rootProject.legacyAndroid) {
+            applicationIdSuffix = '.legacy'
+            versionNameSuffix = '-legacy'
+            manifestPlaceholders.appLabel = 'xvideos Legacy'
+        }
         targetSdk = 37
         // versionCode кодирует versionName: 159.19 -> 15919. Раньше он был
         // намертво равен 1, поэтому обновление поверх установленной версии

@@ -1,5 +1,6 @@
 package com.client.xvideos.common.videoplayer.net
 
+import com.client.xvideos.common.net.applyAppTls
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
@@ -31,6 +32,7 @@ object VideoHttpDataSource {
         HttpClient(OkHttp) {
             engine {
                 config {
+                    applyAppTls()
                     dns(AppDns)
                 }
             }

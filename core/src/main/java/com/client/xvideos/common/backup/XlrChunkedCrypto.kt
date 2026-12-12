@@ -13,7 +13,7 @@ import java.util.Arrays
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
-import javax.crypto.SecretKeyFactory
+import com.client.xvideos.common.util.pbkdf2Sha256
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
@@ -79,7 +79,6 @@ object XlrChunkedCrypto {
     const val GCM_TAG_LENGTH_BYTES = GCM_TAG_LENGTH_BITS / 8
 
     const val CIPHER_ALGORITHM = "AES/GCM/NoPadding"
-    private const val PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256"
     private const val PBKDF2_ITERATIONS = 120_000
     private const val KEY_BITS = 256
 
@@ -109,9 +108,7 @@ object XlrChunkedCrypto {
     fun deriveKey(password: CharArray, salt: ByteArray): SecretKey {
         val spec = PBEKeySpec(password, salt, PBKDF2_ITERATIONS, KEY_BITS)
         return try {
-            val keyBytes = SecretKeyFactory.getInstance(PBKDF2_ALGORITHM)
-                .generateSecret(spec)
-                .encoded
+            val keyBytes = pbkdf2Sha256(spec)
             SecretKeySpec(keyBytes, "AES")
         } finally {
             spec.clearPassword()

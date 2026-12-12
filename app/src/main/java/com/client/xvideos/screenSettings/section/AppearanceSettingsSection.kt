@@ -16,6 +16,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.client.xvideos.BuildConfig
 import com.client.xvideos.common.rotation.SystemRotationSettings
 import com.client.xvideos.common.settings.ScrollButtonEffect
 import com.client.xvideos.common.settings.Settings
@@ -81,9 +82,10 @@ internal fun AppearanceSettingsSection(
 
         Spacer(Modifier.height(8.dp))
 
-        VideoInterpolationSettings()
-
-        Spacer(Modifier.height(8.dp))
+        if (!BuildConfig.LEGACY) {
+            VideoInterpolationSettings()
+            Spacer(Modifier.height(8.dp))
+        }
 
         SettingsSectionTitle("Диагностика плеера")
         SettingsGroup {

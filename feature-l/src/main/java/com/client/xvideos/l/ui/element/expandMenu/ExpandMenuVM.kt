@@ -68,7 +68,7 @@ class ExpandMenuViewModel @Inject constructor(
      * до ответа ничего не шлёт: раньше второй запрос на снятие отвечал ошибкой,
      * и за «Лайк удалён» следом шло «Не удалось удалить лайк».
      */
-    private val serverActionsInFlight: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val serverActionsInFlight: MutableSet<String> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
 
     fun likeOnServer(item: PicsDetails) = launchServerAction(item) { pictureId ->
         serverFavorites.likePicture(pictureId)

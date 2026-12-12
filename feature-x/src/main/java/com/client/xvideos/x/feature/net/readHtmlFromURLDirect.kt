@@ -1,5 +1,6 @@
 package com.client.xvideos.x.feature.net
 
+import com.client.xvideos.common.net.applyAppTls
 import com.client.xvideos.common.net.SiteMaintenanceInterceptor
 import com.client.xvideos.common.net.SiteMaintenanceReporter
 import com.client.xvideos.common.net.doh.AppDns
@@ -42,6 +43,7 @@ private fun buildXHtmlClient(cookieJar: CookieJar): HttpClient =
     HttpClient(OkHttp) {
         engine {
             config {
+                applyAppTls()
                 dns(AppDns)
                 cookieJar(cookieJar)
                 // Сайт на техобслуживании отвечает 503 — плашка вместо безликой ошибки.

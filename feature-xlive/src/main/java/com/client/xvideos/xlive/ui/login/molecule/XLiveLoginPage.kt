@@ -9,6 +9,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.client.xvideos.common.net.AppWebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -187,7 +188,7 @@ private class LoginPageClient(
     private val onFailed: () -> Unit,
     private val flushCookiesAsync: () -> Unit,
     private val onLeftSignInPages: () -> Unit,
-) : WebViewClient() {
+) : AppWebViewClient() {
 
     // Ссылки в другие приложения (`intent:`, `mailto:`, `http:`) не открываются: окно — только для входа по HTTPS.
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
