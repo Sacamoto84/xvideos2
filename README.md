@@ -85,8 +85,8 @@ Compose, detekt — лежит в `build-logic/src/main/groovy/xvideos.android-l
 
 | | |
 |---|---|
-| Kotlin | 2.4.20 |
-| AGP / Gradle | 9.4.1 / 9.7.1 |
+| Kotlin | 2.5.0 |
+| AGP / Gradle | 9.5.3 / 9.9.4 |
 | minSdk / targetSdk | 29 / 37 |
 | Java | 17 (с десугарингом) |
 | UI | Compose, Material 3 |

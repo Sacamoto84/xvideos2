@@ -72,7 +72,7 @@ internal enum class SettingsPage(
     ),
     P2P(
         title = "P2P",
-        icon = R.drawable.icon_red,
+        icon = com.client.xvideos.core.R.drawable.members,
         subtitle = "Передача файлов рядом"
     );
 
