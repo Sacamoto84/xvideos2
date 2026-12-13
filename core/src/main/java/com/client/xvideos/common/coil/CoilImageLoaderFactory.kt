@@ -86,6 +86,7 @@ object CoilImageLoaderFactory {
         return ImageLoader.Builder(appContext)
             .withImageDiagnostics()
             .components {
+                addAvifDecoder()
                 if (Build.VERSION.SDK_INT >= 28) {
                     add(AnimatedImageDecoder.Factory())
                 } else {

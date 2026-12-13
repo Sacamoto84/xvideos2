@@ -120,6 +120,7 @@ dependencies {
     api(libs.coil.compose)
     api(libs.coil.network.okhttp)
     api(libs.coil.gif)
+    legacyImplementation libs.avif
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
 
     api(libs.ktor.client.core)
