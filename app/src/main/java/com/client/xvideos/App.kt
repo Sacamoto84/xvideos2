@@ -17,6 +17,7 @@ import com.client.xvideos.common.AppContextHolder
 import com.client.xvideos.common.AppPath
 import com.client.xvideos.common.backup.XlrBackupManager
 import com.client.xvideos.common.coil.CoilImageLoaderFactory
+import com.client.xvideos.common.net.initAppProxy
 import com.client.xvideos.common.p2p.P2pReceiveManager
 import com.client.xvideos.common.p2p.P2pSendPreparers
 import com.client.xvideos.common.applock.AppLockLifecycleObserver
@@ -128,6 +129,7 @@ class App : Application(), SingletonImageLoader.Factory {
         val prefs = defaultSharedPreferences()
         // Обычные настройки нужны экрану замка. Профили открываются при обращении.
         Settings.init(prefs, this)
+        initAppProxy(prefs)
         scope.launch { AppLockRepository.warmUp(this@App) }
         AppLockLifecycleObserver.install(this)
         val mainHandler = Handler(Looper.getMainLooper())

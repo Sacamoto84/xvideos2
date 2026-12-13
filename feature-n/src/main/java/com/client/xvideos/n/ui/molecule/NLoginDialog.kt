@@ -10,6 +10,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.client.xvideos.common.net.AppWebViewClient
+import com.client.xvideos.common.net.loadAppUrl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -192,7 +193,7 @@ private fun setupNLoginWebView(
         }
     }
 
-    webView.loadUrl("https://nhentai.net/login/")
+    webView.loadAppUrl("https://nhentai.net/login/")
 }
 
 private fun checkNLogin(

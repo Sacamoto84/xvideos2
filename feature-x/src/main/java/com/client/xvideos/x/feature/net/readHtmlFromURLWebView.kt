@@ -11,6 +11,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.client.xvideos.common.net.AppWebViewClient
+import com.client.xvideos.common.net.loadAppUrl
+import com.client.xvideos.common.net.needsProxiedHtmlFallback
 import com.client.xvideos.common.AppContextHolder
 import com.client.xvideos.common.net.SiteMaintenanceReporter
 import com.client.xvideos.common.net.isMaintenanceStatus
@@ -64,6 +66,9 @@ suspend fun readHtmlFromURLWebView(url: String = "https://www.xvideos.com"): Str
         Timber.w("readHtmlFromURLWebView: invalid scheme, url length ${trimmed.length}")
         return ""
     }
+    // У старого WebView нет настройки прокси. Получаем серверный HTML тем же
+    // клиентом, что и остальные запросы X, без прямого соединения с сайтом.
+    if (needsProxiedHtmlFallback()) return readHtmlFromURLDirect(trimmed)
     return withContext(Dispatchers.Main) {
         withTimeoutOrNull(WEB_VIEW_LOAD_TIMEOUT_MS) {
             loadHtmlInWebView(trimmed)
@@ -210,7 +215,7 @@ private suspend fun loadHtmlInWebView(url: String): String =
                 }
             }
         }
-        webView.loadUrl(url)
+        webView.loadAppUrl(url)
         continuation.invokeOnCancellation { destroyWebView() }
     }
 

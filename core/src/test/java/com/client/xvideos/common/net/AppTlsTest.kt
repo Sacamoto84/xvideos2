@@ -1,5 +1,6 @@
 package com.client.xvideos.common.net
 
+import com.client.xvideos.core.BuildConfig
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -13,7 +14,7 @@ class AppTlsTest {
         val defaultFactory = HttpsURLConnection.getDefaultSSLSocketFactory()
         val defaultVerifier = HttpsURLConnection.getDefaultHostnameVerifier()
         val client = OkHttpClient.Builder().applyAppTls().build()
-        val legacy = java.lang.Boolean.getBoolean("legacyAndroid")
+        val legacy = BuildConfig.FLAVOR == "legacy"
         val unverifiedSession = SSLContext.getDefault().createSSLEngine().session
         assertEquals(legacy, client.hostnameVerifier.verify("example.invalid", unverifiedSession))
         val manager = checkNotNull(client.x509TrustManager)

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(red_interpolation LANGUAGES CXX)
 
-if(ANDROID_ABI STREQUAL "arm64-v8a")
+if(ENABLE_OPEN_SVPFLOW AND ANDROID_ABI STREQUAL "arm64-v8a")
     set(svpflow_lib_dir "${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/${ANDROID_ABI}")
     add_library(red_open_svpflow SHARED open_svpflow_jni.cpp)
     target_compile_features(red_open_svpflow PRIVATE cxx_std_17)

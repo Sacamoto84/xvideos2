@@ -1,5 +1,28 @@
-// Только для -Plegacy=true. Закрепляем также транзитивные модули для всех
-// потребителей :core, иначе BOM и зависимости UI поднимут их обратно до API 24.
+// Общие варианты приложения и библиотек. Подключать после Android-плагина.
+android {
+    flavorDimensions += 'device'
+    productFlavors {
+        modern {
+            dimension = 'device'
+            minSdk = 29
+            isDefault = true
+        }
+        legacy {
+            dimension = 'device'
+            minSdk = 23
+        }
+    }
+}
+
+// Сохраняем общую команду проверки проекта после разделения задач по вариантам.
+tasks.register('testDebugUnitTest') {
+    group = 'verification'
+    description = 'Runs debug unit tests for Modern and Legacy.'
+    dependsOn 'testModernDebugUnitTest', 'testLegacyDebugUnitTest'
+}
+
+// Версии фиксируем и для транзитивных зависимостей потребителей :core.
+// Иначе BOM и зависимости UI поднимут их обратно до API 24.
 def versions = [
     'io.coil-kt.coil3': '3.6.3',
     'androidx.compose.material3': '1.5.0-alpha25',
@@ -10,9 +33,9 @@ def versions = [
     'com.google.android.gms:play-services-nearby': '19.3.0',
     'com.microsoft.onnxruntime:onnxruntime-android': '1.20.0',
 ]
-subprojects {
-    if (name == 'baselineprofile') return
-    configurations.configureEach {
+// Помимо legacyDebug... сюда входят kspLegacy..., testLegacy... и androidTestLegacy...
+configurations.configureEach {
+    if (name.toLowerCase(Locale.ROOT).contains('legacy')) {
         resolutionStrategy.eachDependency { details ->
             def dep = details.requested
             def version = versions["${dep.group}:${dep.name}"] ?: versions[dep.group]

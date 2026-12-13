@@ -11,6 +11,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import com.client.xvideos.common.net.AppWebViewClient
+import com.client.xvideos.common.net.loadAppUrl
 import androidx.core.net.toUri
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebMessageCompat
@@ -131,7 +132,7 @@ private suspend fun readRenewedSession(view: WebView): RWebSessionResult = suspe
         }
         complete(renewal)
     }
-    view.loadUrl("$R_WEB_ORIGIN/")
+    view.loadAppUrl("$R_WEB_ORIGIN/")
 }
 
 private class RSessionRenewalClient(private val onError: () -> Unit) : AppWebViewClient() {

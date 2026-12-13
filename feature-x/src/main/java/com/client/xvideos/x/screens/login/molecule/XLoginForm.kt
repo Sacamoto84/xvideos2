@@ -1,7 +1,5 @@
 package com.client.xvideos.x.screens.login.molecule
 
-import android.os.Build
-import android.view.autofill.AutofillManager
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +57,7 @@ import com.client.xvideos.common.applock.atom.SecurePasswordToolbar
 import com.client.xvideos.common.snackbar.SnackBar
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.AllowWindowAutofill
+import com.client.xvideos.common.ui.commitWindowAutofill
 import com.client.xvideos.common.ui.IncognitoKeyboard
 import com.client.xvideos.common.ui.adaptive.adaptiveContentWidth
 import com.client.xvideos.common.ui.adaptive.capOutsideCompactDp
@@ -117,16 +116,12 @@ fun XLoginForm(
     val isSigningIn = step != null
 
     val context = LocalContext.current
-    val autofillManager = remember(context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.getSystemService(AutofillManager::class.java)
-        else null
-    }
     val uriHandler = LocalUriHandler.current
     val currentOnSignedIn by rememberUpdatedState(onSignedIn)
 
     LaunchedEffect(signedIn) {
         if (signedIn) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) autofillManager?.commit()
+            context.commitWindowAutofill()
             SnackBar.success("Вход в X выполнен")
             currentOnSignedIn()
         }

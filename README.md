@@ -23,13 +23,24 @@ Android-клиент для трёх сайтов сразу, с офлайн-б
 
 ## Сборка
 
-```bash
-./gradlew :app:assembleDebug
-```
+После синхронизации Gradle откройте **View → Tool Windows → Build Variants**
+и выберите **Active Build Variant** для модуля `:app`. Android Studio подберёт
+соответствующие варианты библиотек. По умолчанию выбран Modern.
 
-Обычная сборка рассчитана на Android 10 и новее. APK лежит в
-`app/build/outputs/apk/debug/`. Для релизной сборки используйте
-`:app:assembleRelease`.
+| Вариант | Android | Команда Gradle |
+|---|---|---|
+| `modernDebug` | 10+ (API 29) | `./gradlew :app:assembleModernDebug` |
+| `modernRelease` | 10+ (API 29) | `./gradlew :app:assembleModernRelease` |
+| `legacyDebug` | 6.0+ (API 23) | `./gradlew :app:assembleLegacyDebug` |
+| `legacyRelease` | 6.0+ (API 23) | `./gradlew :app:assembleLegacyRelease` |
+
+На Windows используйте `.\gradlew.bat`. APK попадают в отдельные каталоги
+`app/build/outputs/apk/<modern|legacy>/<debug|release>/`. Команды
+`:app:assembleDebug` и `:app:assembleRelease` собирают сразу оба варианта.
+Старый флаг `-Plegacy=true` больше не нужен.
+В списке также есть служебные варианты `*BenchmarkRelease` и
+`*NonMinifiedRelease` от плагина Baseline Profile. Для запуска с отладкой
+выбирайте `legacyDebug` или `modernDebug`.
 
 Для релизной подписи положите
 `keystore.properties` в корень (файл в `.gitignore`) — без него release
@@ -40,14 +51,11 @@ Android-клиент для трёх сайтов сразу, с офлайн-б
 
 ### Android 6.0 (API 23)
 
-```bash
-./gradlew -Plegacy=true :app:assembleRelease
-```
-
-Файл `app/build/legacy/outputs/apk/release/app-release.apk` устанавливается
+Файл `app/build/outputs/apk/legacy/release/app-legacy-release.apk` устанавливается
 как **xvideos Legacy** (`com.client.xvideos.legacy`) со своими данными.
 Обычная сборка остаётся на Coil 3.7.0. В Legacy Gradle выбирает Coil 3.6.3
-и совместимые версии зависимостей из `gradle/legacy.gradle`.
+и совместимые версии зависимостей из
+`build-logic/src/main/groovy/xvideos.android-flavors.gradle`.
 SmoothMotion и OpenSVPFlow недоступны. На Android 6–9 сохранение в галерею запрашивает
 доступ к хранилищу. Возможности входа через WebView зависят от его версии.
 
@@ -58,17 +66,42 @@ OkHttp приложения, включая Ktor, Coil, видео, загруз
 входа в аккаунты в этой сборке. Настройки Android и обычного APK не меняются.
 Сайты, требующие более новой версии TLS или браузера, всё ещё могут не открыться.
 
+#### HTTP-прокси в Legacy
+
+1. На телефоне включите VPN и HTTP-прокси в Every Proxy без авторизации.
+2. Подключите планшет к той же сети Wi-Fi или к точке доступа телефона.
+3. На планшете откройте **Настройки → Сеть и DNS → IP-адрес и порт**.
+   Введите IP телефона из Every Proxy без `http://` и порт (по умолчанию `8080`).
+   Нажмите **Включить**.
+4. **Проверить порт** проверяет доступность телефона по TCP. Для проверки
+   выхода в интернет через VPN откройте страницу в приложении.
+
+Настройки сохраняются на планшете. Новые запросы идут через указанный прокси,
+уже начатые загрузки продолжаются по старому соединению. Имена сайтов разрешает
+сам прокси. При его остановке приложение не переключает эти запросы на прямую
+связь. Выключить прокси можно тем же переключателем, адрес и порт сохранятся.
+
+При включённом прокси Coil пытается загрузить картинки, даже если Android
+сообщает об отсутствии сети. При сбое в разделе **Сеть и DNS** появляется
+последняя ошибка загрузки за сеанс. Сохраняется только тип ошибки или HTTP-код
+в памяти приложения, без адреса картинки.
+
+На старых версиях Android System WebView без поддержки прокси вход через
+встроенный браузер при включённом прокси недоступен. Страницы X в этом
+случае загружаются через HTTP-клиент без выполнения JavaScript.
+
 ### Проверки
 
 ```bash
 ./gradlew testDebugUnitTest detekt :app:lintRelease
 ```
 
-Это гейт перед каждым коммитом (на Windows — `gradlew.bat`). Красный lint —
-красный гейт, как и упавший тест.
+Команда проверяет оба варианта перед коммитом. Для проверки только Legacy
+используйте `./gradlew testLegacyDebugUnitTest :app:lintLegacyRelease`.
+Для Modern замените `Legacy` на `Modern` в именах задач.
 
-- **1641 юнит-тест** в 295 файлах (на 22.10.2026), включая сторожей архитектуры
-- **detekt** — во всех шести модулях, `ignoreFailures = false`
+- **Юнит-тесты** — общие из `src/test` и дополнительные для Legacy из `core/src/testLegacy`
+- **detekt** — в приложении и шести библиотеках, `ignoreFailures = false`
 - **lint** — с `checkDependencies = true`, то есть смотрит и библиотечные модули
 
 ---
@@ -80,9 +113,11 @@ OkHttp приложения, включая Ktor, Coil, видео, загруз
 :core          базовый слой: тема, плеер, Coil, сеть и DoH, P2P, файловая БД, настройки
 :feature-x     раздел X
 :feature-l     раздел L
+:feature-n     раздел N
 :feature-r     раздел R
 :feature-xlive раздел XLive
-build-logic    convention-плагин xvideos.android-library
+:baselineprofile  профили запуска и замеры производительности Modern
+build-logic    общие плагины сборки
 ```
 
 Разделы не знают друг о друге и не знают про `:app`; общее живёт в `:core`.
@@ -95,9 +130,10 @@ build-logic    convention-плагин xvideos.android-library
 У первых двух пустой BASELINE, и они падают в обе стороны: и на новом
 нарушении, и на записи, которая больше не нарушается.
 
-Общая настройка библиотечных модулей — `compileSdk`, `minSdk`, Java 17,
-Compose, detekt — лежит в `build-logic/src/main/groovy/xvideos.android-library.gradle`,
-а не дублируется по четырём файлам сборки.
+В `build-logic/src/main/groovy/` плагин `xvideos.android-library` настраивает
+`compileSdk`, Java 17, Compose и detekt для библиотек. Плагин
+`xvideos.android-flavors` задаёт варианты и их `minSdk` для приложения и библиотек.
+Общий код хранится в `src/main`, различия — в `src/modern` и `src/legacy`.
 
 ---
 

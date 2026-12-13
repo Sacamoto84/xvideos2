@@ -11,12 +11,12 @@
 
 // --- Android ---
 plugins.withId('com.android.library') {
+    pluginManager.apply('xvideos.android-flavors')
     android {
         compileSdk = 37
         compileSdkMinor = 1
 
         defaultConfig {
-            minSdk = rootProject.androidMinSdk
             testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
         }
 

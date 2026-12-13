@@ -11,6 +11,8 @@ android {
     experimentalProperties['android.experimental.self-instrumenting'] = true
 
     defaultConfig {
+        // Сценарии AppJourneys запускают пакет com.client.xvideos.
+        missingDimensionStrategy 'device', 'modern'
         minSdk = 29
         targetSdk = 37
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'

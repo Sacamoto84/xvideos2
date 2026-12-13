@@ -1,6 +1,5 @@
 package com.client.xvideos.common.coil
 
-import com.client.xvideos.common.net.applyAppTls
 import android.content.Context
 import android.os.Build
 import coil3.ImageLoader
@@ -12,6 +11,7 @@ import coil3.gif.GifDecoder
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowHardware
+import com.client.xvideos.common.net.applyAppTls
 import com.client.xvideos.common.net.doh.AppDns
 import com.client.xvideos.common.settings.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,27 +83,20 @@ object CoilImageLoaderFactory {
                 }
             )
 
-        // Try to build OkHttpClient safely. In LayoutLib (Compose Preview), building OkHttpClient
-        // can fail with NoClassDefFoundError for Android-specific classes like conscrypt.
-        val okHttpClient = try {
-            okHttpBuilder.build()
-        } catch (e: Throwable) {
-            Timber.e(e, "Failed to build custom OkHttpClient (likely in Preview)")
-            null
-        }
-
         return ImageLoader.Builder(appContext)
+            .withImageDiagnostics()
             .components {
                 if (Build.VERSION.SDK_INT >= 28) {
                     add(AnimatedImageDecoder.Factory())
                 } else {
                     add(GifDecoder.Factory())
                 }
-                // Use custom OkHttpClient only if it was built successfully.
-                // If not, Coil will fallback to its default network fetcher.
-                okHttpClient?.let {
-                    add(OkHttpNetworkFetcherFactory(callFactory = { it }))
-                }
+                // Coil создаёт клиент лениво один раз. В Preview без сетевых запросов
+                // он не нужен, а на устройстве нельзя обойти настройки TLS и прокси.
+                add(OkHttpNetworkFetcherFactory(
+                    callFactory = { okHttpBuilder.build() },
+                    connectivityChecker = ::imageConnectivityChecker,
+                ))
             }
             .apply {
                 if (diskCacheEnabled) {

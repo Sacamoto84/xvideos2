@@ -2,8 +2,6 @@ package com.client.xvideos.l.ui.screens.molecule
 
 import com.client.xvideos.common.theme.Theme
 
-import android.os.Build
-import android.view.autofill.AutofillManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +57,7 @@ import com.client.xvideos.common.applock.atom.SecurePasswordToolbar
 import com.client.xvideos.common.settings.Settings
 import com.client.xvideos.common.snackbar.SnackBar
 import com.client.xvideos.common.ui.AllowWindowAutofill
+import com.client.xvideos.common.ui.commitWindowAutofill
 import com.client.xvideos.common.ui.HintTooltip
 import com.client.xvideos.common.ui.IncognitoKeyboard
 import com.client.xvideos.common.ui.adaptive.adaptiveContentWidth
@@ -108,22 +107,18 @@ fun LLoginForm(
     var passwordVisible by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-    val autofillManager = remember(context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.getSystemService(AutofillManager::class.java)
-        else null
-    }
     val uriHandler = LocalUriHandler.current
 
     val onTogglePasswordVisible = remember { { passwordVisible = !passwordVisible } }
 
-    val onSaveCredentials = remember(login, password, autofillManager, onSaved) {
+    val onSaveCredentials = remember(login, password, context, onSaved) {
         {
             val normalizedLogin = login.trim()
             if (normalizedLogin.isBlank() || password.isBlank()) {
                 SnackBar.warning("Введите логин и пароль L")
             } else {
                 Settings.l_profile.save(normalizedLogin, password)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) autofillManager?.commit()
+                context.commitWindowAutofill()
                 SnackBar.success("Данные для входа в L сохранены")
                 onSaved()
             }

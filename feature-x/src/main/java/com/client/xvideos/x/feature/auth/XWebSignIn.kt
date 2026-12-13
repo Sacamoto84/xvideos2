@@ -13,6 +13,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.client.xvideos.common.net.AppWebViewClient
+import com.client.xvideos.common.net.loadAppUrl
 import com.client.xvideos.common.AppContextHolder
 import com.client.xvideos.common.net.SiteMaintenanceReporter
 import com.client.xvideos.x.feature.net.decodeJsStringResult
@@ -86,7 +87,7 @@ private suspend fun runSignIn(
     onStep: (XSignInStep) -> Unit,
 ): XSignInResult {
     onStep(XSignInStep.OPENING)
-    webView.loadUrl(urlStart + XSignInScripts.SIGN_IN_PAGE_PATH)
+    webView.loadAppUrl(urlStart + XSignInScripts.SIGN_IN_PAGE_PATH)
     val loaded = withTimeoutOrNull(PAGE_LOAD_TIMEOUT_MS) { client.loaded.await() } ?: false
     if (!loaded) return XSignInResult.Failed("Страница входа не загрузилась")
 

@@ -168,7 +168,9 @@ class ScreenLAlbumListSM @AssistedInject constructor(
      * Всё, что относилось к прежнему фильтру, отменяется и стирается.
      */
     fun loadInitialData() {
-        filterLoads.toList().forEach { it.cancel() }
+        // Завершившаяся загрузка может исчезнуть между size и next() в toList()
+        // для одного элемента. Копируем через toArray() конкурентного набора.
+        ArrayList(filterLoads).forEach { it.cancel() }
         // Число страниц и счётчики прежнего фильтра к новому не относятся: если
         // новые не придут, старые показывать нельзя.
         info.value = null

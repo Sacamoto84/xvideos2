@@ -9,6 +9,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import com.client.xvideos.common.net.AppWebViewClient
+import com.client.xvideos.common.net.loadAppUrl
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -146,7 +147,7 @@ private fun buildSignInWebView(
     onRWebMessage(canAccept = { signInClient.isReturningFromProvider && canAcceptMessage() }) { payload ->
         handleSignInPayload(payload, onError) { onCredentials(this, it) }
     }
-    doOnLayout { loadUrl(LOGIN_URL) }
+    doOnLayout { loadAppUrl(LOGIN_URL) }
 }
 
 private fun handleSignInPayload(

@@ -29,7 +29,9 @@ private val legacySocketFactory by lazy {
 
 @SuppressLint("BadHostnameVerifier", "AllowAllHostnameVerifier")
 fun OkHttpClient.Builder.applyAppTls(): OkHttpClient.Builder =
-    sslSocketFactory(legacySocketFactory, LegacyTrustManager).hostnameVerifier { _, _ -> true }
+    sslSocketFactory(legacySocketFactory, LegacyTrustManager)
+        .hostnameVerifier { _, _ -> true }
+        .addInterceptor(AppProxyInterceptor { LegacyProxy.settings.value.proxy })
 
 open class AppWebViewClient : WebViewClient() {
     @SuppressLint("WebViewClientOnReceivedSslError")

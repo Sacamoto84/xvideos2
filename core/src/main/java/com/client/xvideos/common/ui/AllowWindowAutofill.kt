@@ -1,11 +1,21 @@
 package com.client.xvideos.common.ui
 
+import android.content.Context
 import android.os.Build
 import android.view.View
 import android.view.ViewParent
+import android.view.autofill.AutofillManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
+
+// На API 23–25 даже приведение результата remember к AutofillManager
+// при отрисовке формы приводит к NoClassDefFoundError.
+fun Context.commitWindowAutofill() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        getSystemService(AutofillManager::class.java)?.commit()
+    }
+}
 
 /**
  * Пока вызвана, окно открыто системной службе автозаполнения.

@@ -10,6 +10,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.client.xvideos.common.net.AppWebViewClient
+import com.client.xvideos.common.net.loadAppUrl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -102,7 +103,7 @@ fun XLiveLoginPage(
                 ).also { view ->
                     webView = view
                     if (url.startsWith("https://", ignoreCase = true)) {
-                        view.loadUrl(url)
+                        view.loadAppUrl(url)
                     }
                 }
             },
@@ -138,7 +139,7 @@ fun XLiveLoginPage(
                     onRetry = {
                         if (url.startsWith("https://", ignoreCase = true)) {
                             failed = false
-                            webView?.loadUrl(url)
+                            webView?.loadAppUrl(url)
                         }
                     },
                 )

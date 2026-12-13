@@ -10,6 +10,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.client.xvideos.common.net.AppWebViewClient
+import com.client.xvideos.common.net.loadAppUrl
 import com.client.xvideos.common.net.doh.AppDns
 import com.client.xvideos.l.repository.LusciousEndpoints
 import okhttp3.OkHttpClient
@@ -67,7 +68,7 @@ class LWebProbeActivity : Activity() {
         }
         webView.webViewClient = ProbeClient()
         Timber.tag(TAG).i("start path=%s", path)
-        webView.loadUrl("${siteUri.scheme}://${siteUri.host}$path")
+        webView.loadAppUrl("${siteUri.scheme}://${siteUri.host}$path")
     }
 
     private inner class ProbeClient : AppWebViewClient() {

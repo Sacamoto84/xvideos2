@@ -17,12 +17,6 @@ plugins {
 
 }
 
-ext.legacyAndroid = providers.gradleProperty('legacy').map { it.toBoolean() }.getOrElse(false)
-ext.androidMinSdk = legacyAndroid ? 23 : 29
-if (legacyAndroid) {
-    apply from: 'gradle/legacy.gradle'
-}
-
 subprojects {
     plugins.withId('com.android.base') {
         afterEvaluate {

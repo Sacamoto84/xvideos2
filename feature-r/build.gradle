@@ -13,16 +13,14 @@ plugins {
 
 android {
     namespace = 'com.client.xvideos.feature.r'
-    sourceSets.main.kotlin.srcDir(rootProject.legacyAndroid ? 'src/legacy/kotlin' : 'src/modern/kotlin')
     ndkVersion = '30.0.15729638'
-    if (rootProject.legacyAndroid) {
-        // Плагины OpenSVPFlow собраны под API 29 и требуют LIBC_P.
-        sourceSets.main.jniLibs.setSrcDirs([])
-    } else {
-        externalNativeBuild.cmake {
-            path = file('src/main/cpp/CMakeLists.txt')
-            version = '3.22.1'
-        }
+    // Плагины OpenSVPFlow собраны под API 29 и требуют LIBC_P.
+    sourceSets.main.jniLibs.setSrcDirs([])
+    sourceSets.modern.jniLibs.srcDir 'src/main/jniLibs'
+    productFlavors.modern.externalNativeBuild.cmake.arguments '-DENABLE_OPEN_SVPFLOW=ON'
+    externalNativeBuild.cmake {
+        path = file('src/main/cpp/CMakeLists.txt')
+        version = '3.22.1'
     }
 }
 

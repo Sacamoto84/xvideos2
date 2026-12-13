@@ -88,6 +88,7 @@ internal fun NetworkSettingsSection(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
+        ProxySettingsGroup()
         SettingsSectionTitle("DNS-over-HTTPS (DoH)")
         SettingsGroup {
             SettingsSwitchRow(
