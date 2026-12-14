@@ -17,6 +17,7 @@ import com.client.xvideos.n.model.NTag
 import com.client.xvideos.n.model.NTagCondition
 import com.client.xvideos.n.model.NTagSort
 import com.client.xvideos.n.model.NTagType
+import com.client.xvideos.n.model.isLanguageTag
 import com.client.xvideos.n.repository.NRepository
 import com.client.xvideos.n.ui.screens.explorer.tab.list.NGalleryPages
 import dagger.Binds
@@ -73,12 +74,12 @@ class N_ScreenGallerySearchSM @Inject constructor(
         _tagSuggestions.value = emptyList()
         if (!newQuery.selection.collapsed) return
         val token = activeNTagToken(newQuery.text, newQuery.selection.start)
-        if (token.searchTerm.length >= 2) {
+        if (token.searchTerm.length >= 2 && token.type != NTagType.LANGUAGE) {
             tagSearchJob = screenModelScope.launch {
                 delay(300)
                 val result = repository.searchTags(token.searchTerm, limit = 8, type = token.type)
                 ensureActive()
-                _tagSuggestions.value = result.getOrDefault(emptyList())
+                _tagSuggestions.value = result.getOrDefault(emptyList()).filterNot { it.isLanguageTag }
             }
         }
     }

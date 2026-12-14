@@ -124,7 +124,6 @@ fun NAlbumFilterDialog(
 private fun NAlbumFilterDialogPreview() {
     NAlbumFilterDialog(
         initialFilter = NAlbumFilter(
-            language = "english",
             tags = listOf(NTagCondition(NTag(id = 1, type = "tag", name = "full color"), excluded = false)),
             minPages = 12,
             maxPages = 48

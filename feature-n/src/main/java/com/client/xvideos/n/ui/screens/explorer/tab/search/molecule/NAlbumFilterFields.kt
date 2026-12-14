@@ -13,9 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.n.model.NAlbumFilter
 import com.client.xvideos.n.model.NSortType
-import com.client.xvideos.n.model.NUploadPeriod
 import com.client.xvideos.n.ui.model.hasValidPageRange
-import com.client.xvideos.n.ui.model.nAlbumFilterLanguages
 
 @Composable
 internal fun NAlbumFilterFields(
@@ -25,7 +23,6 @@ internal fun NAlbumFilterFields(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        NFilterChoices("Язык перевода", nAlbumFilterLanguages, draft.language) { onChange(draft.copy(language = it)) }
         NFilterChoices("Сортировка", NSortType.entries.map { it to it.title }, draft.sort) {
             onChange(draft.copy(sort = it))
         }
@@ -49,9 +46,6 @@ internal fun NAlbumFilterFields(
             draft.minFavorites, "Добавлений в избранное от",
             { onChange(draft.copy(minFavorites = it)) }, Modifier.fillMaxWidth()
         )
-        NFilterChoices("Загружено", NUploadPeriod.entries.map { it to it.title }, draft.uploadedWithin) {
-            onChange(draft.copy(uploadedWithin = it))
-        }
     }
 }
 

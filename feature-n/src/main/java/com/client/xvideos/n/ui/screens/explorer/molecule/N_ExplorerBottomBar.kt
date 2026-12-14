@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.client.xvideos.common.theme.Theme
 import com.client.xvideos.common.ui.TabRow
-import com.client.xvideos.common.ui.atom.DownloadIndicator
 import com.client.xvideos.common.ui.atom.TabBarPoints
 import kotlinx.collections.immutable.persistentListOf
 
@@ -39,7 +38,6 @@ private val EXPLORER_TAGS = persistentListOf(
 @Composable
 fun N_ExplorerBottomBar(
     screenType: Int,
-    percentDownload: Float,
     columnCount: Int,
     onTabChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -49,7 +47,6 @@ fun N_ExplorerBottomBar(
     }
 
     Column(modifier = modifier) {
-        DownloadIndicator(percentDownload)
         TabRow(
             containerColor = Theme.tabLevel0,
             titlesIcon = EXPLORER_ICONS,
@@ -67,7 +64,6 @@ fun N_ExplorerBottomBar(
 private fun N_ExplorerBottomBarPreview() {
     N_ExplorerBottomBar(
         screenType = 0,
-        percentDownload = 0f,
         columnCount = 2,
         onTabChange = {}
     )

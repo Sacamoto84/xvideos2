@@ -34,13 +34,14 @@ import com.client.xvideos.n.model.NTagCondition
 import com.client.xvideos.n.model.NTagPage
 import com.client.xvideos.n.model.NTagSort
 import com.client.xvideos.n.model.NTagType
+import com.client.xvideos.n.model.isLanguageTag
 import com.client.xvideos.n.repository.CloudflareBlockedException
 import com.client.xvideos.n.ui.atom.NCloudflareBanner
 import com.client.xvideos.n.ui.molecule.NRequestChallengeDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 
-private val tagTypes = NTagType.entries.map { it to it.title }
+private val tagTypes = NTagType.entries.filterNot { it == NTagType.LANGUAGE }.map { it to it.title }
 private val tagSorts = NTagSort.entries.map { it to it.title }
 
 @Composable
@@ -51,7 +52,8 @@ internal fun NTagCatalog(
     findTags: suspend (String, NTagType) -> Result<List<NTag>>,
     modifier: Modifier = Modifier,
 ) {
-    var type by rememberSaveable { mutableStateOf(NTagType.TAG) }
+    var selectedType by rememberSaveable { mutableStateOf(NTagType.TAG) }
+    val type = if (selectedType == NTagType.LANGUAGE) NTagType.TAG else selectedType
     var sort by rememberSaveable { mutableStateOf(NTagSort.POPULAR) }
     var query by rememberSaveable { mutableStateOf("") }
     var page by rememberSaveable { mutableIntStateOf(1) }
@@ -76,7 +78,7 @@ internal fun NTagCatalog(
     val matchedPage = result?.getOrNull()
     val challenge = result?.exceptionOrNull() as? CloudflareBlockedException
     val tags = remember(matchedPage, browsing, sort) {
-        val items = matchedPage?.tags.orEmpty()
+        val items = matchedPage?.tags.orEmpty().filterNot { it.isLanguageTag }
         when {
             browsing -> items
             sort == NTagSort.NAME -> items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
@@ -99,7 +101,7 @@ internal fun NTagCatalog(
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             NTagCatalogMenu("Тип тега", type.title, tagTypes, Modifier.weight(1f)) {
                 if (type != it) page = 1
-                type = it
+                selectedType = it
             }
             NTagCatalogMenu("Сортировка", sort.title, tagSorts, Modifier.weight(1f)) {
                 if (sort != it) page = 1

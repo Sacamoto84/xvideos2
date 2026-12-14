@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.client.xvideos.n.model.NSortType
 import com.client.xvideos.n.ui.screens.explorer.tab.search.atom.NFilterChip
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -38,9 +39,9 @@ internal fun <T> NFilterChoices(
 @Composable
 private fun NFilterChoicesPreview() {
     NFilterChoices(
-        title = "Язык перевода",
-        options = listOf("" to "Все", "english" to "English", "russian" to "Русский"),
-        selected = "english",
+        title = "Сортировка",
+        options = NSortType.entries.map { it to it.title },
+        selected = NSortType.RECENT,
         onSelect = {},
     )
 }
