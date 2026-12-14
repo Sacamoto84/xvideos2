@@ -68,7 +68,6 @@ fun N_ScreenExplorerContent(
         bottomBar = {
             N_ExplorerBottomBar(
                 screenType = screenType,
-                percentDownload = 0f,
                 columnCount = columnCount,
                 onTabChange = onTabChange
             )

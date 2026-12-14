@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,8 +43,20 @@ fun AlbumInfoButtonServerFavorite(
 ) {
     val buttonText = label ?: if (isFavorite) "Удалить альбом с сервера" else "Добавить альбом на сервер"
     val iconVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder
-    val iconTint = if (isFavorite) Theme.L.red else Color.White
-    val backgroundColor = if (isFavorite) Theme.L.grey6 else Theme.L.red
+    AlbumInfoActionButton(buttonText, iconVector, isFavorite, isLoading, onClick, modifier)
+}
+
+@Composable
+internal fun AlbumInfoActionButton(
+    buttonText: String,
+    iconVector: ImageVector,
+    isSelected: Boolean,
+    isLoading: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val iconTint = if (isSelected) Theme.L.red else Color.White
+    val backgroundColor = if (isSelected) Theme.L.grey6 else Theme.L.red
     val buttonTextStyle = remember(Theme.L.Type.button) {
         Theme.L.Type.button.copy(color = Color.White)
     }
@@ -60,7 +74,7 @@ fun AlbumInfoButtonServerFavorite(
     // Подпись в ряду из трёх на широком окне обрезается — подсказка даёт её целиком.
     HintTooltip(text = buttonText, modifier = modifier) {
         Box(
-            modifier = styledBase.clickable(enabled = !isLoading, onClick = onClick),
+            modifier = styledBase.clickable(enabled = !isLoading, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
             if (isLoading) {

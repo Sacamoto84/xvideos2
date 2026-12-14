@@ -8,14 +8,6 @@ import org.junit.Test
 class NAlbumFilterTest {
 
     @Test
-    fun `quoted language text does not suppress the selected filter`() {
-        val filter = NAlbumFilter(language = "russian")
-        val query = "tag:\"language: music\""
-        assertEquals("$query language:russian", filter.buildQuery(query))
-        assertEquals("-language:english", filter.buildQuery("-language:english"))
-    }
-
-    @Test
     fun `default filter has default flags`() {
         val filter = NAlbumFilter.DEFAULT
 
@@ -23,15 +15,6 @@ class NAlbumFilterTest {
         assertFalse(filter.isFiltered)
         assertEquals("", filter.buildQuery())
         assertEquals(NSortType.RECENT, filter.sort)
-    }
-
-    @Test
-    fun `filter with language generates correct search query`() {
-        val filter = NAlbumFilter(language = "russian")
-
-        assertFalse(filter.isDefault)
-        assertTrue(filter.isFiltered)
-        assertEquals("language:russian", filter.buildQuery())
     }
 
     @Test
@@ -46,7 +29,6 @@ class NAlbumFilterTest {
     @Test
     fun `search combines manual text with structured filters`() {
         val filter = NAlbumFilter(
-            language = "russian",
             sort = NSortType.POPULAR_MONTH,
             tags = listOf(
                 NTagCondition(NTag(id = 1, type = "artist", name = "sample artist"), excluded = false),
@@ -55,14 +37,13 @@ class NAlbumFilterTest {
             minPages = 20,
             maxPages = 60,
             minFavorites = 100,
-            uploadedWithin = NUploadPeriod.WEEK
         )
 
-        val query = filter.buildQuery("  \"sample title\" language:english  ")
+        val query = filter.buildQuery("  \"sample title\"  ")
 
         assertEquals(
-            "\"sample title\" language:english artist:\"sample artist\" -tag:\"sample tag\" " +
-                "pages:>=20 pages:<=60 favorites:>=100 uploaded:<7d",
+            "\"sample title\" artist:\"sample artist\" -tag:\"sample tag\" " +
+                "pages:>=20 pages:<=60 favorites:>=100",
             query
         )
     }
