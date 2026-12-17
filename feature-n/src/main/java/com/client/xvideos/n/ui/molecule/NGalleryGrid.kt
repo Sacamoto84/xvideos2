@@ -16,8 +16,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.theme.Theme
-import com.client.xvideos.common.ui.adaptive.adaptiveListPadding
-import com.client.xvideos.common.ui.adaptive.adaptiveUserGridColumns
 import com.client.xvideos.n.model.NGalleryPreview
 import com.client.xvideos.n.ui.NCardColumns
 import com.client.xvideos.n.ui.NCardLayout
@@ -42,15 +40,13 @@ fun NGalleryGrid(
         horizontalArrangement = Arrangement.spacedBy(Theme.Content.itemSpacing, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(Theme.Content.itemSpacing),
         state = gridState,
-        columns = NCardColumns(adaptiveUserGridColumns(columns)),
+        columns = NCardColumns(columns),
         modifier = modifier,
-        contentPadding = adaptiveListPadding(
-            PaddingValues(
-                start = basePadding.calculateStartPadding(layoutDirection),
-                top = basePadding.calculateTopPadding() + topInset,
-                end = basePadding.calculateEndPadding(layoutDirection),
-                bottom = basePadding.calculateBottomPadding()
-            )
+        contentPadding = PaddingValues(
+            start = basePadding.calculateStartPadding(layoutDirection),
+            top = basePadding.calculateTopPadding() + topInset,
+            end = basePadding.calculateEndPadding(layoutDirection),
+            bottom = basePadding.calculateBottomPadding()
         )
     ) {
         items(items, key = { it.id }) { item ->
@@ -63,14 +59,12 @@ fun NGalleryGrid(
     }
 }
 
-@Preview
+@Preview(name = "Телефон", widthDp = 360, heightDp = 640)
+@Preview(name = "Планшет", widthDp = 768, heightDp = 1024)
 @Composable
 private fun NGalleryGridPreview() {
     NGalleryGrid(
-        items = listOf(
-            NGalleryPreview(id = 1L, title = "Manga 1", numPages = 20),
-            NGalleryPreview(id = 2L, title = "Manga 2", numPages = 35)
-        ),
+        items = (1L..6L).map { NGalleryPreview(id = it, title = "Альбом $it", numPages = 20) },
         columns = 2,
         onItemClick = {}
     )

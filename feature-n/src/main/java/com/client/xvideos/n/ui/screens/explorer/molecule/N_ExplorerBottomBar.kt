@@ -55,6 +55,7 @@ fun N_ExplorerBottomBar(
             overlay = renderOverlay,
             tags = EXPLORER_TAGS,
             tooltips = EXPLORER_HINTS,
+            limitContentWidth = false,
         )
     }
 }

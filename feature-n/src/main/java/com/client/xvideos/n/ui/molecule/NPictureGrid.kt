@@ -11,8 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.client.xvideos.common.theme.Theme
-import com.client.xvideos.common.ui.adaptive.adaptiveListPadding
-import com.client.xvideos.common.ui.adaptive.adaptiveUserGridColumns
 import com.client.xvideos.n.model.NPicture
 import com.client.xvideos.n.ui.NCardColumns
 import com.client.xvideos.n.ui.NCardLayout
@@ -32,9 +30,9 @@ fun NPictureGrid(
 ) {
     LazyVerticalGrid(
         state = gridState,
-        columns = NCardColumns(adaptiveUserGridColumns(columns)),
+        columns = NCardColumns(columns),
         modifier = modifier,
-        contentPadding = adaptiveListPadding(NCardLayout.gridPadding),
+        contentPadding = NCardLayout.gridPadding,
         horizontalArrangement = Arrangement.spacedBy(Theme.Content.itemSpacing, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(Theme.Content.itemSpacing)
     ) {

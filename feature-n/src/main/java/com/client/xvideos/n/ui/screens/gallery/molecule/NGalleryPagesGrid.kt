@@ -26,8 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.client.xvideos.common.coil.UrlImage
 import com.client.xvideos.common.theme.Theme
-import com.client.xvideos.common.ui.adaptive.adaptiveListPadding
-import com.client.xvideos.common.ui.adaptive.adaptiveUserGridColumns
 import com.client.xvideos.n.model.NPage
 import com.client.xvideos.n.ui.NCardColumns
 import com.client.xvideos.n.ui.NCardLayout
@@ -51,10 +49,10 @@ fun NGalleryPagesGrid(
     LazyVerticalGrid(
         horizontalArrangement = Arrangement.spacedBy(Theme.Content.itemSpacing, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(Theme.Content.itemSpacing),
-        columns = NCardColumns(adaptiveUserGridColumns(columns)),
+        columns = NCardColumns(columns),
         state = gridState,
         modifier = modifier,
-        contentPadding = adaptiveListPadding(NCardLayout.gridPadding)
+        contentPadding = NCardLayout.gridPadding
     ) {
         if (header != null) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }) {

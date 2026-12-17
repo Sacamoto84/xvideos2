@@ -16,7 +16,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.client.xvideos.common.theme.Theme
-import com.client.xvideos.common.ui.adaptive.adaptiveUserGridColumns
 import com.client.xvideos.common.ui.atom.FloatingScrollButtons
 import com.client.xvideos.common.ui.scroll.LazyGridFastScroll
 import com.client.xvideos.common.ui.scroll.rememberVisibleRangePercentIgnoringFirstNForGrid
@@ -45,7 +44,7 @@ internal fun NGallerySuccessContent(
     val scrollPercent = rememberVisibleRangePercentIgnoringFirstNForGrid(
         gridState,
         itemsToIgnore = 1,
-        numberOfColumns = adaptiveUserGridColumns(columns),
+        numberOfColumns = columns,
     )
 
     Box(modifier = modifier.fillMaxSize()) {

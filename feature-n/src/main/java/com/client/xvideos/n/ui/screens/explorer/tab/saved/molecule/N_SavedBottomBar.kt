@@ -70,6 +70,7 @@ fun N_SavedBottomBar(
             onChangeState = onTabChange,
             overlay = renderOverlay,
             tooltips = visibleHints,
+            limitContentWidth = false,
         )
     }
 }

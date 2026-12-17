@@ -56,6 +56,7 @@ import kotlinx.collections.immutable.toPersistentList
  *   поведение ровно как у прежней L-версии.
  * @param tooltips подсказки вкладок по номеру: всплывают по долгому нажатию и
  *   служат описанием значка. Пустой список — подсказок нет, как раньше.
+ * @param limitContentWidth ограничивает ширину ряда вкладок на широких экранах.
  */
 @Composable
 fun TabRow(
@@ -66,6 +67,7 @@ fun TabRow(
     overlay: @Composable (index: Int) -> Unit = {},
     tags: ImmutableList<String> = persistentListOf(),
     tooltips: ImmutableList<String> = persistentListOf(),
+    limitContentWidth: Boolean = true,
 ) {
 
     val haptic = LocalHapticFeedback.current
@@ -73,7 +75,7 @@ fun TabRow(
     var state by remember(value) { mutableIntStateOf(value) }
     val selectedIndex = if (titlesIcon.isEmpty()) 0 else state.coerceIn(0, titlesIcon.lastIndex)
 
-    // Фон и разделитель — на всю ширину, вкладки — не шире 640dp по центру.
+    // Фон и разделитель занимают всю ширину.
     // Цвет рисует внешний Box, а не сам ряд: при прозрачном ряде цвет не
     // ложится дважды. Разделитель ряда выключен и нарисован первым в Box:
     // индикатор лежит поверх него, как и прежде.
@@ -82,7 +84,7 @@ fun TabRow(
         if (titlesIcon.isEmpty()) return@Box
         SecondaryTabRow(
             modifier = Modifier
-                .adaptiveContentWidth()
+                .then(if (limitContentWidth) Modifier.adaptiveContentWidth() else Modifier)
                 .height(48.dp),
             selectedTabIndex = selectedIndex,
             containerColor = Color.Transparent,

@@ -47,7 +47,11 @@ object N_ScreenGallerySearch : Screen {
 
         Column(Modifier.fillMaxSize().background(Theme.background)) {
             NSearchBar(vm.query, vm::updateQuery, vm::search, topInset = getTopInsetDp())
-            NTagSuggestionsRow(suggestions = tagSuggestions, onTagClick = vm::selectTagSuggestion)
+            NTagSuggestionsRow(
+                suggestions = tagSuggestions,
+                onTagClick = vm::selectTagSuggestion,
+                modifier = Modifier.background(Theme.tabLevel0).padding(horizontal = 12.dp)
+            )
             NTagConditionChips(filter.tags, onRemove = vm::removeTagCondition, modifier = Modifier.padding(4.dp))
             NGalleryPager(
                 pages = vm.pages,

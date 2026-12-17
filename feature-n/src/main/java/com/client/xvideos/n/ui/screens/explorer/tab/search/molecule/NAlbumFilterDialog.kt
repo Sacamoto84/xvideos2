@@ -48,13 +48,11 @@ fun NAlbumFilterDialog(
     onApply: (NAlbumFilter) -> Unit,
     loadTagPage: suspend (NTagType, NTagSort, Int) -> Result<NTagPage>,
     findTags: suspend (String, NTagType) -> Result<List<NTag>>,
-    searchContent: (@Composable (apply: () -> Unit) -> Unit)? = null,
 ) {
     var draft by rememberSaveable(initialFilter) { mutableStateOf(initialFilter) }
     var showTags by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val close = { if (showTags) showTags = false else onDismiss() }
-    val apply = { if (draft.hasValidPageRange) onApply(draft) }
 
     Dialog(onDismissRequest = close) {
         val shape = RoundedCornerShape(16.dp)
@@ -70,11 +68,7 @@ fun NAlbumFilterDialog(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = when {
-                        showTags -> "Каталог тегов"
-                        searchContent != null -> "Поиск и фильтры"
-                        else -> "Фильтры поиска"
-                    },
+                    text = if (showTags) "Каталог тегов" else "Фильтры поиска",
                     modifier = Modifier.weight(1f),
                     color = Color.White,
                     fontSize = 18.sp,
@@ -102,24 +96,19 @@ fun NAlbumFilterDialog(
                 )
                 OutlinedButton(onClick = close, modifier = Modifier.fillMaxWidth()) { Text("К фильтрам") }
             } else {
-                Column(
-                    modifier = Modifier.weight(1f).verticalScroll(scroll),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    searchContent?.invoke(apply)
-                    NAlbumFilterFields(
-                        draft = draft,
-                        onChange = { draft = it },
-                        onOpenTags = { showTags = true }
-                    )
-                }
+                NAlbumFilterFields(
+                    draft = draft,
+                    onChange = { draft = it },
+                    onOpenTags = { showTags = true },
+                    modifier = Modifier.weight(1f).verticalScroll(scroll)
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { draft = NAlbumFilter.DEFAULT },
                         modifier = Modifier.weight(1f)
                     ) { Text("Сбросить") }
                     Button(
-                        onClick = apply,
+                        onClick = { onApply(draft) },
                         enabled = draft.hasValidPageRange,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFED2553))

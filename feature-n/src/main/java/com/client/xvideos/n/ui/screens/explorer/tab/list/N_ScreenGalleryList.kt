@@ -23,7 +23,7 @@ import com.client.xvideos.n.ui.molecule.NSortMenuButton
 import com.client.xvideos.n.ui.screens.explorer.tab.list.atom.NFeedSortIcon
 import com.client.xvideos.n.ui.screens.explorer.tab.search.NTagAutocomplete
 import com.client.xvideos.n.ui.screens.explorer.tab.search.atom.NSearchField
-import com.client.xvideos.n.ui.screens.explorer.tab.search.molecule.NAlbumFilterDialog
+import com.client.xvideos.n.ui.screens.explorer.tab.search.molecule.NAlbumFilterSheet
 import com.client.xvideos.n.ui.screens.explorer.tab.search.molecule.NTagSuggestionsRow
 import com.client.xvideos.n.ui.screens.explorer.tab.search.replaceActiveNTagToken
 import com.client.xvideos.n.ui.screens.gallery.ScreenNGallery
@@ -79,7 +79,7 @@ object N_ScreenGalleryList : Screen {
                 mutableStateOf(TextFieldValue(vm.query, TextRange(vm.query.length)))
             }
 
-            NAlbumFilterDialog(
+            NAlbumFilterSheet(
                 initialFilter = vm.filter,
                 onDismiss = { showSearch = false },
                 onApply = { filter ->
@@ -88,6 +88,10 @@ object N_ScreenGalleryList : Screen {
                 },
                 loadTagPage = vm::loadTagPage,
                 findTags = vm::findTags,
+                onResetQuery = {
+                    draftQuery = TextFieldValue()
+                    autocomplete.clear()
+                },
                 searchContent = { apply ->
                     NSearchField(
                         query = draftQuery,
@@ -95,6 +99,7 @@ object N_ScreenGalleryList : Screen {
                             autocomplete.update(draftQuery, query)
                             draftQuery = query
                         },
+                        placeholder = "Название или тег",
                         onSearch = apply
                     )
                     NTagSuggestionsRow(suggestions = suggestions, onTagClick = { tag ->

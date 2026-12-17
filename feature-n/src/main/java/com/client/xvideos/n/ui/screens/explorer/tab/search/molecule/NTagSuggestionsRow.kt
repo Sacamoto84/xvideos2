@@ -39,7 +39,7 @@ fun NTagSuggestionsRow(
     val chipShape = RoundedCornerShape(16.dp)
 
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
             .fillMaxWidth()

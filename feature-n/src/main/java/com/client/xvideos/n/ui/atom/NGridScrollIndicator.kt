@@ -15,7 +15,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.client.xvideos.common.ui.adaptive.adaptiveUserGridColumns
 import com.client.xvideos.common.ui.atom.VerticalScrollbar
 import com.client.xvideos.common.ui.scroll.rememberVisibleRangePercentIgnoringFirstNForGrid
 import com.client.xvideos.n.ui.model.LocalNGridScrollIndicator
@@ -26,7 +25,7 @@ import kotlin.math.roundToInt
 internal fun BoxScope.NGridScrollIndicator(state: LazyGridState, columns: Int) {
     val visibleRange = rememberVisibleRangePercentIgnoringFirstNForGrid(
         state,
-        numberOfColumns = adaptiveUserGridColumns(columns),
+        numberOfColumns = columns,
     )
     val host = LocalNGridScrollIndicator.current
     val track = Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(2.dp)
