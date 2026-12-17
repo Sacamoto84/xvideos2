@@ -17,7 +17,6 @@ import com.client.xvideos.n.model.NTag
 import com.client.xvideos.n.model.NTagCondition
 import com.client.xvideos.n.model.NTagSort
 import com.client.xvideos.n.model.NTagType
-import com.client.xvideos.n.model.isLanguageTag
 import com.client.xvideos.n.repository.NRepository
 import com.client.xvideos.n.ui.screens.explorer.tab.list.NGalleryPages
 import dagger.Binds
@@ -26,13 +25,9 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
 import javax.inject.Inject
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 /**
  * ScreenModel вкладки поиска манги с постраничной пагинацией.
@@ -45,15 +40,16 @@ class N_ScreenGallerySearchSM @Inject constructor(
     var query by mutableStateOf(TextFieldValue())
         private set
 
-    private val _tagSuggestions = MutableStateFlow<List<NTag>>(emptyList())
-    val tagSuggestions: StateFlow<List<NTag>> = _tagSuggestions.asStateFlow()
+    private val autocomplete = NTagAutocomplete(screenModelScope) { query, type ->
+        repository.searchTags(query, limit = 8, type = type)
+    }
+    val tagSuggestions = autocomplete.suggestions
 
     private val _filter = MutableStateFlow(NAlbumFilter.DEFAULT)
     val filter: StateFlow<NAlbumFilter> = _filter.asStateFlow()
 
     val columns = Settings.n_galleriesTab_column_current_count.field
 
-    private var tagSearchJob: Job? = null
     private var submittedSearch by mutableStateOf(NSubmittedSearch("", NSortType.RECENT))
     val hasQuery: Boolean get() = submittedSearch.isActive
     val pages = NGalleryPages(screenModelScope) { number ->
@@ -69,33 +65,20 @@ class N_ScreenGallerySearchSM @Inject constructor(
     fun updateQuery(newQuery: TextFieldValue) {
         val previous = query
         query = newQuery
-        if (previous.text == newQuery.text && previous.selection == newQuery.selection) return
-        tagSearchJob?.cancel()
-        _tagSuggestions.value = emptyList()
-        if (!newQuery.selection.collapsed) return
-        val token = activeNTagToken(newQuery.text, newQuery.selection.start)
-        if (token.searchTerm.length >= 2 && token.type != NTagType.LANGUAGE) {
-            tagSearchJob = screenModelScope.launch {
-                delay(300)
-                val result = repository.searchTags(token.searchTerm, limit = 8, type = token.type)
-                ensureActive()
-                _tagSuggestions.value = result.getOrDefault(emptyList()).filterNot { it.isLanguageTag }
-            }
-        }
+        autocomplete.update(previous, newQuery)
     }
 
     /**
      * Подставляет выбранный тег из подсказок и запускает поиск.
      */
     fun selectTagSuggestion(tag: NTag) {
-        if (tag !in _tagSuggestions.value) return
+        if (tag !in tagSuggestions.value) return
         query = replaceActiveNTagToken(query, tag)
         search()
     }
 
     fun search() {
-        tagSearchJob?.cancel()
-        _tagSuggestions.value = emptyList()
+        autocomplete.clear()
         val filter = _filter.value
         submittedSearch = NSubmittedSearch(filter.buildQuery(query.text), filter.sort)
         pages.reset()
@@ -114,9 +97,13 @@ class N_ScreenGallerySearchSM @Inject constructor(
 internal data class NSubmittedSearch(private val query: String, private val sort: NSortType) {
     val isActive get() = query.isNotEmpty() || sort != NSortType.RECENT
 
-    suspend fun loadPage(repository: NRepository, page: Int): Result<NGalleryPageResult> = when {
+    suspend fun loadPage(
+        repository: NRepository,
+        page: Int,
+        browseWhenEmpty: Boolean = false
+    ): Result<NGalleryPageResult> = when {
         query.isNotEmpty() -> repository.searchPage(query, page, sort)
-        isActive -> repository.getGalleriesPage(page, sort)
+        browseWhenEmpty || isActive -> repository.getGalleriesPage(page, sort)
         else -> Result.success(NGalleryPageResult())
     }
 }

@@ -119,4 +119,26 @@ class NRepositoryGalleryTest {
         assertEquals(2, search.loadPage(repository, 2).getOrThrow().page)
         assertEquals(listOf("/api/v2/search?query=-nonexisttag&sort=popular-week&page=2"), calls)
     }
+
+    @Test
+    fun `clearing an album list search returns to the catalog`() = runTest {
+        val calls = mutableListOf<String>()
+        val repository = NRepository { path ->
+            calls += path
+            NNetworkResult.Success("""{"result":[],"num_pages":4}""", "https://nhentai.net$path")
+        }
+
+        val filteredPage = NSubmittedSearch("example pages:>=12", NSortType.RECENT)
+            .loadPage(repository, 2, browseWhenEmpty = true).getOrThrow()
+        val cleared = NSubmittedSearch("", NSortType.RECENT)
+        val catalogPage = cleared.loadPage(repository, 1, browseWhenEmpty = true).getOrThrow()
+        val emptySearchPage = cleared.loadPage(repository, 1).getOrThrow()
+
+        assertEquals(2, filteredPage.page)
+        assertEquals(4, catalogPage.totalPages)
+        assertTrue(emptySearchPage.items.isEmpty())
+        assertEquals(2, calls.size)
+        assertEquals("example pages:>=12", ("https://nhentai.net" + calls.first()).toHttpUrl().queryParameter("query"))
+        assertEquals("/api/v2/galleries?page=1&per_page=25", calls.last())
+    }
 }

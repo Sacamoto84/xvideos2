@@ -45,7 +45,8 @@ fun NGalleryPager(
     allowChallenge: Boolean = true,
     gridTopInset: Dp = 0.dp,
     showVerticalScrollbar: Boolean = false,
-    leadingContent: @Composable () -> Unit = {}
+    leadingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     val pager = pages.position.rememberState { pages.totalPages }
@@ -94,7 +95,8 @@ fun NGalleryPager(
             onPageChange = { number -> scope.launch { pager.scrollToPage(number - 1) } },
             onFilterClick = onFilterClick,
             hasActiveFilter = hasActiveFilter,
-            leadingContent = leadingContent
+            leadingContent = leadingContent,
+            trailingContent = trailingContent
         )
     }
 
